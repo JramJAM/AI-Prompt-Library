@@ -14,6 +14,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'library', privileges: {
 } }]);
 
 const assets = new Map([
+  ['/modern-color-schemes.json', ['modern-color-schemes.json', 'application/json']],
   ['/appearance.js', ['appearance.js', 'text/javascript']],
   ['/', ['index.html', 'text/html']],
   ['/app.js', ['app.js', 'text/javascript']],

@@ -18,6 +18,12 @@ These instructions apply to every Codex development task in this checkout, inclu
 - Preserve application behavior, settings and data. Follow Windows personalization, native controls and typography, system light/dark mode, accent, transparency, contrast and accessibility. Support live updates. Do not add independent themes or hardcoded palettes unless explicitly requested.
 - Test only with synthetic data in an isolated `PROMPT_LIBRARY_DATA` directory and a separate port for server tests. Clean up your own temporary files, directories and processes in a finally block, including after failures or interruption. Verify cleanup and report leftovers. Never clean the user's existing data or runtime.
 
+## Theme integration
+
+- Use the centralized semantic tokens in `App/public/style.css` for every new or changed screen, control, menu, dialog, notification and interaction state. Pair foreground, background, border and focus colors for each surface, including navigation and selected rows.
+- `App/public/modern-color-schemes.json` is the only source of custom themes. Keep the entire collection in this one local file, loaded through `App/public/appearance.js` in both browser and offline desktop modes. Generate cards in file order. Never duplicate definitions, hardcode theme IDs or colors in components, derive extra shades, or depend on an external theme app.
+- Keep System Default separate and active on fresh profiles. Preserve existing light/dark overrides, immediate switching, saved IDs, fallback for unavailable themes, live Windows updates in system mode, forced colors and reduced transparency. Test affected UI in both launch modes with System Default and representative light and dark custom themes. For catalog or token changes, check every theme and verify restoration of System Default.
+
 ## Finish every development task
 
 1. Test affected behavior and check the diff. See [README.md](README.md) for setup. Commit completed, validated changes locally with a descriptive message. Do not publish broken, incomplete or unrelated work.

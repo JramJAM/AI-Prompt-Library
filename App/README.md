@@ -35,8 +35,12 @@ Choose **Story Mode** beside search to open the story list. Create a story with 
 
 The library starts with six editable example prompts.
 
-### Light and dark mode
+### Themes and Windows appearance
 
-The library follows your system appearance by default. The sun or moon beside search shows the current mode. Click it to switch between light and dark, or hold **Shift** while clicking it to follow the system again. Each browser profile remembers your choice for that address. The offline app remembers its own choice.
+Open **Themes** using the palette button immediately left of the sun or moon. **System Default** follows the viewing device on a fresh profile. Choose any Modern Color Schemes preview to apply it immediately. Use the arrow keys to move between choices and **Esc** to close. Choose **System Default** to resume automatic updates.
 
-Windows contrast settings take priority. The offline app uses the Windows accent color. Browsers use the system accent when available and otherwise use their native selection color.
+The sun or moon still switches to a fixed light or dark appearance, leaving any custom theme. **Shift**-click it to follow the system again. Existing fixed preferences remain in effect until you change them. Each browser profile remembers its choice for that address. The offline app remembers its own choice. If storage is blocked, changes last for the session. These settings stay out of the library and its exports.
+
+The offline app reads the Windows accent directly. Browsers use the device accent when exposed and otherwise use the browser’s selection color. A custom theme ignores ordinary system mode and accent changes. Windows contrast themes take priority and temporarily suspend the custom colors. Reduced transparency is respected where reported. Native window frames, file pickers, text-editing menus and some control details remain under Windows or browser control. Custom themes display category markers with their own palette while retaining the saved category color names.
+
+Both modes load the same bundled [Modern Color Schemes collection](public/modern-color-schemes.json). To update it, replace that one file with a compatible schema version 2 collection and reload or reopen the library. The picker follows the file’s order and saved IDs. Unusable entries are skipped. An unavailable selection falls back to System Default. The collection works offline without the Modern Color Schemes app.

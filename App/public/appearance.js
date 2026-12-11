@@ -1,25 +1,88 @@
-// Apply a saved mode before the first paint. Otherwise follow the system.
+// Start loading the local catalog before first paint. No library data is involved.
 (() => {
   'use strict';
   const root = document.documentElement;
   const key = 'prompt-library.appearance';
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const contrast = matchMedia('(forced-colors: active)');
-  let preference = null;
-  let nativeSource;
-  let toggle;
+  const modes = ['light', 'dark'];
+  const themes = new Map();
+  const roles = [
+    'appBackground', 'navigationBackground', 'surface', 'alternateSurface', 'elevatedSurface',
+    'primaryText', 'secondaryText', 'navigationText', 'disabledText', 'decorativeBorder',
+    'controlBorder', 'selectedBorder', 'focusIndicator', 'navigationFocus',
+    'primaryAction', 'onPrimaryAction', 'primaryHover', 'onPrimaryHover',
+    'primaryPressed', 'onPrimaryPressed', 'secondaryAction', 'onSecondaryAction',
+    'inputBackground', 'inputText', 'placeholder', 'inputBorder', 'selectedBackground',
+    'selectedForeground', 'linkText', 'linkHover', 'modalScrim', 'graphicAccent',
+    'successBackground', 'successForeground', 'warningBackground', 'warningForeground',
+    'errorBackground', 'errorForeground', 'informationBackground', 'informationForeground',
+  ];
+
+  function validTheme(theme) {
+    return theme?.schemaVersion === 2 && typeof theme.id === 'string' && theme.id.trim() &&
+      !['system', ...modes].includes(theme.id) && typeof theme.name === 'string' && theme.name.trim() &&
+      modes.includes(theme.appearance) && theme.swatches && typeof theme.swatches === 'object' && !Array.isArray(theme.swatches) &&
+      Object.values(theme.swatches).every(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)) &&
+      roles.every(role => typeof theme.roles?.[role] === 'string' && Object.hasOwn(theme.swatches, theme.roles[role])) &&
+      Number.isFinite(theme.treatments?.scrimOpacity) && theme.treatments.scrimOpacity >= 0 &&
+      theme.treatments.scrimOpacity <= 1;
+  }
+
+  async function loadThemes() {
+    try {
+      const response = await fetch('/modern-color-schemes.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      const catalog = await response.json();
+      if (catalog?.schemaVersion !== 2 || !Array.isArray(catalog.themes)) return;
+      for (const theme of catalog.themes) {
+        if (validTheme(theme) && !themes.has(theme.id)) themes.set(theme.id, theme);
+      }
+    } catch { /* The system and manual modes also work without the catalog. */ }
+  }
+
+  function setPalette(element, theme) {
+    for (const role of roles) {
+      const name = '--scheme-' + role;
+      if (theme) element.style.setProperty(name, theme.swatches[theme.roles[role]]);
+      else element.style.removeProperty(name);
+    }
+    if (theme) element.style.setProperty('--scrim-opacity', theme.treatments.scrimOpacity);
+    else element.style.removeProperty('--scrim-opacity');
+  }
 
   function readPreference() {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+
+  let preference = readPreference();
+  let nativeSource;
+  let toggle;
+  let options;
+  let status;
+  let loaded = false;
+  let sessionOnly = false;
+
+  function choose(value) {
+    preference = value === 'system' ? null : value;
     try {
-      const saved = localStorage.getItem(key);
-      if (saved === 'light' || saved === 'dark') return saved;
-      if (saved !== null) localStorage.removeItem(key);
-    } catch { /* Storage can be unavailable in a restricted browser profile. */ }
-    return null;
+      if (preference) localStorage.setItem(key, preference);
+      else localStorage.removeItem(key);
+      sessionOnly = false;
+    } catch { sessionOnly = true; }
+    apply();
   }
 
   function apply() {
-    const mode = contrast.matches ? null : preference;
+    const selected = themes.get(preference);
+    const manual = modes.includes(preference) ? preference : null;
+    const theme = contrast.matches ? undefined : selected;
+    const mode = contrast.matches ? null : theme?.appearance ?? manual;
+    if (root.dataset.customTheme !== theme?.id) {
+      setPalette(root, theme);
+      if (theme) root.dataset.customTheme = theme.id;
+      else delete root.dataset.customTheme;
+    }
     if (mode) root.dataset.theme = mode;
     else delete root.dataset.theme;
 
@@ -34,29 +97,75 @@
     toggle.disabled = contrast.matches;
     toggle.title = contrast.matches ? 'Windows contrast colors are active' :
       'Switch to ' + (isDark ? 'light' : 'dark') + ' mode' +
-      (mode ? '. Shift-click to follow the system.' : ' (following the system)');
+      (theme ? ' and leave ' + theme.name : mode ? '. Shift-click to follow the system.' : ' (following the system)');
+
+    // A pinned light/dark override is distinct from automatically following Windows.
+    for (const radio of options.querySelectorAll('input')) {
+      radio.checked = !manual && radio.value === (selected?.id ?? 'system');
+    }
+    status.textContent = !loaded ? 'Loading themes…' :
+      !themes.size ? 'Custom themes unavailable' :
+      contrast.matches ? 'Windows contrast colors are active' :
+      sessionOnly ? 'Saved for this session only' :
+      manual ? (isDark ? 'Dark' : 'Light') + ' mode override' :
+      selected ? selected.name + ' selected' : 'System Default selected';
   }
 
-  preference = readPreference();
+  function addCards() {
+    const grid = document.getElementById('theme-grid');
+    const template = document.getElementById('theme-card');
+    document.getElementById('theme-count').textContent = themes.size ? '(' + themes.size + ')' : '';
+    for (const theme of themes.values()) {
+      const card = template.content.firstElementChild.cloneNode(true);
+      card.querySelector('input').value = theme.id;
+      card.querySelector('strong').textContent = theme.name;
+      setPalette(card.querySelector('.theme-preview'), theme);
+      const swatches = card.querySelector('.theme-swatches');
+      for (const color of Object.values(theme.swatches)) {
+        const swatch = document.createElement('span');
+        swatch.style.backgroundColor = color;
+        swatch.title = color;
+        swatches.append(swatch);
+      }
+      grid.append(card);
+    }
+  }
+
+  loadThemes().then(() => {
+    loaded = true;
+    if (options) addCards();
+    apply();
+  });
   apply();
   for (const query of [dark, contrast]) query.addEventListener('change', apply);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
   window.addEventListener('storage', event => {
     if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
       preference = readPreference();
+      sessionOnly = false;
       apply();
     }
   });
   document.addEventListener('DOMContentLoaded', () => {
     toggle = document.getElementById('theme-toggle');
+    options = document.getElementById('theme-options');
+    status = document.getElementById('theme-status');
+    if (loaded) addCards();
+    const dialog = document.getElementById('themes-dialog');
+    document.getElementById('themes-button').addEventListener('click', () => {
+      dialog.showModal();
+      (options.querySelector(':checked') ?? options.querySelector('input')).focus();
+    });
+    document.getElementById('close-themes').addEventListener('click', () => dialog.close());
+    options.addEventListener('change', event => choose(event.target.value));
+    // A temporary fallback already checks System Default. Explicitly choosing it
+    // should still clear a saved ID if the catalog becomes available again.
+    options.querySelector('[value="system"]').addEventListener('click', () => {
+      if (preference && !modes.includes(preference) && !themes.has(preference)) choose('system');
+    });
     toggle.addEventListener('click', event => {
       const next = toggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
-      preference = event.shiftKey ? null : next;
-      try {
-        if (preference) localStorage.setItem(key, preference);
-        else localStorage.removeItem(key);
-      } catch { /* Keep the choice for this session. */ }
-      apply();
+      choose(event.shiftKey ? 'system' : next);
     });
     apply();
   });

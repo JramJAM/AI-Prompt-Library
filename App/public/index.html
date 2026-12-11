@@ -18,6 +18,7 @@
       <span>AI Prompt Library</span>
     </a>
     <div class="search-tools">
+    <button type="button" id="themes-button" class="icon-button" aria-label="Themes" title="Themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
     <button type="button" id="theme-toggle" class="icon-button" aria-label="Dark mode" aria-pressed="false"><span data-icon="sun"></span><span data-icon="moon"></span></button>
     <div class="search-box" role="search">
       <span data-icon="search"></span>
@@ -62,6 +63,39 @@
 
   <dialog id="form-dialog" class="dialog"></dialog>
   <dialog id="history-dialog" class="dialog history-dialog"></dialog>
+  <dialog id="themes-dialog" class="dialog themes-dialog" aria-labelledby="themes-title">
+    <div class="dialog-header">
+      <h2 id="themes-title">Themes</h2>
+      <button type="button" class="icon-button small" id="close-themes" aria-label="Close themes" data-icon="close"></button>
+    </div>
+    <div id="theme-options" role="radiogroup" aria-labelledby="themes-title">
+      <label class="theme-card system-card">
+        <input type="radio" name="theme" value="system" aria-label="System Default" checked>
+        <span class="system-symbol" data-icon="monitor"></span>
+        <span><strong>System Default</strong><small>Follow your device’s light or dark mode and accent color.</small></span>
+        <span class="theme-check" aria-hidden="true"></span>
+      </label>
+      <div class="theme-heading">
+        <h3>Modern Color Schemes <span id="theme-count"></span></h3>
+        <span id="theme-status" role="status"></span>
+      </div>
+      <div class="theme-grid" id="theme-grid"></div>
+    </div>
+    <template id="theme-card">
+      <label class="theme-card">
+        <input type="radio" name="theme">
+        <span class="theme-preview" aria-hidden="true">
+          <span class="preview-nav"><i></i><i></i><i></i></span>
+          <span class="preview-page">
+            <span class="preview-heading"></span>
+            <span class="preview-content"><i></i><i></i><i></i></span>
+          </span>
+        </span>
+        <span class="theme-caption"><strong></strong><span class="theme-check" aria-hidden="true"></span></span>
+        <span class="theme-swatches" aria-hidden="true"></span>
+      </label>
+    </template>
+  </dialog>
   <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
   <input id="import-file" type="file" accept=".json,application/json" hidden>
 </body>

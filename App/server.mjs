@@ -4,6 +4,7 @@ import { libraryRequest } from './store.mjs';
 
 const port = Number(process.env.PROMPT_LIBRARY_PORT || 8765);
 const assets = new Map([
+  ['/modern-color-schemes.json', ['modern-color-schemes.json', 'application/json; charset=utf-8']],
   ['/appearance.js', ['appearance.js', 'text/javascript; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],

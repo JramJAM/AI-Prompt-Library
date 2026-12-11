@@ -2,6 +2,8 @@ import { compareLines, editExactText, lineCount, normalizeNewlines } from './tex
 import { installContextMenu } from './context-menu.js';
 
 const paths = {
+  palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4l-.4-.4a1.9 1.9 0 0 1 1.3-3.2H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="12" r="1.35"/><circle cx="9.4" cy="8" r="1.35"/><circle cx="14" cy="7.5" r="1.35"/><circle cx="17.4" cy="10.5" r="1.35"/></g>',
+  monitor: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -554,7 +556,7 @@ function openCategory(id) {
   openForm({
     title: category ? 'Edit category' : 'New category',
     content: `<div class="form-fields"><label class="field">Name<input name="name" required maxlength="120" value="${html(category?.name ?? '')}" autofocus></label>
-      <div class="field" role="group" aria-label="Category color">Color<div class="color-options">${colors.map(color => `<label class="color-option tone-${color}" title="${color}"><input type="radio" name="color" value="${color}" aria-label="${color}" ${(category?.color ?? 'violet') === color ? 'checked' : ''}><span>${icon('check')}</span></label>`).join('')}</div></div></div>`,
+      <div class="field" role="group" aria-label="Category color">Color<div class="color-options">${colors.map(color => `<label class="color-option tone-${color}" title="${color}"><input type="radio" name="color" value="${color}" aria-label="${color}" ${(category?.color ?? 'violet') === color ? 'checked' : ''}><span>${icon('check')}</span><small>${color}</small></label>`).join('')}</div></div></div>`,
     submit: category ? 'Save category' : 'Create category',
     secondary: category ? button('Delete', 'delete-category', 'trash', 'button quiet danger push', `data-id="${id}"`) : '',
     onSubmit: async data => {

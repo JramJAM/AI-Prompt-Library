@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Organize, reuse and version your prompts.">
+  <meta name="color-scheme" content="light dark">
+  <title>AI Prompt Library</title>
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button id="sidebar-toggle" class="icon-button mobile-menu" aria-label="Show library navigation" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
+    <a class="brand" href="/" aria-label="AI Prompt Library home">
+      <span class="brand-mark" data-icon="layers"></span>
+      <span>AI Prompt Library</span>
+    </a>
+    <div class="search-tools">
+    <button type="button" id="theme-toggle" class="icon-button" aria-label="Dark mode" aria-pressed="false"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+    <div class="search-box" role="search">
+      <span data-icon="search"></span>
+      <input id="search" type="search" placeholder="Search prompts…" aria-label="Search prompts" autocomplete="off" spellcheck="false">
+      <button id="clear-search" class="icon-button small" aria-label="Clear search" data-icon="close" hidden></button>
+      <kbd id="search-shortcut">Ctrl K</kbd>
+    </div>
+    <button id="mode-switch" class="button" title="Switch to Story Mode">Story Mode</button></div>
+    <div class="top-actions">
+      <button id="new-prompt" class="button primary new-prompt" data-icon="plus"><span>New prompt</span></button>
+      <button id="close-library" class="button" data-icon="close" title="Stop the library server for all devices" aria-label="End AI Prompt Library"><span>End</span></button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="sidebar" id="sidebar" aria-label="Library navigation">
+      <button type="button" id="sidebar-position" class="button quiet" data-icon="move-sidebars"><span>Move sidebars right</span></button>
+      <nav id="navigation" class="navigation" aria-label="Collections"></nav>
+      <div class="sidebar-footer">
+        <div class="file-actions">
+          <button id="import" class="button quiet" data-icon="upload">Import</button>
+          <button id="export" class="button quiet" data-icon="download">Export</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="collection" aria-label="Prompt list">
+      <div class="collection-heading">
+        <div><h1 id="collection-title">All prompts</h1><p id="collection-count" aria-live="polite" aria-busy="true">Loading library…</p></div>
+        <label class="sort-control" title="Sort prompts"><span data-icon="sort"></span>
+          <select id="sort" aria-label="Sort prompts">
+            <option value="recent">Recent</option><option value="title">Title</option><option value="oldest">Oldest</option>
+          </select>
+        </label>
+      </div>
+      <div id="prompt-list" class="prompt-list"></div>
+    </section>
+
+    <section id="detail" class="detail" aria-label="Selected prompt"></section>
+    <aside id="story-controls" aria-label="Story controls" hidden></aside>
+  </main>
+
+  <dialog id="form-dialog" class="dialog"></dialog>
+  <dialog id="history-dialog" class="dialog history-dialog"></dialog>
+  <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
+  <input id="import-file" type="file" accept=".json,application/json" hidden>
+</body>
+</html>

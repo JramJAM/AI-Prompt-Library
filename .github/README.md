@@ -106,7 +106,7 @@ By default, the app saves your library in `App\data\library.json` on your PC. Gi
 
 5. Select **Import JSON**.
 
-To use the same live library on another device, follow the [optional Tailscale instructions](App/README.md#open-the-app). Keep the host PC awake and the browser library running.
+To use the same live library on another device, follow the [optional Tailscale instructions](../App/README.md#open-the-app). Keep the host PC awake and the browser library running.
 
 ## Troubleshooting
 

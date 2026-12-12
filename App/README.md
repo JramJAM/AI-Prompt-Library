@@ -4,7 +4,7 @@ AI Prompt Library runs in your browser and keeps a shared library on the Windows
 
 ## Open the app
 
-For local use on Windows x64, follow the [one-time desktop setup](../README.md#offline-desktop) after cloning, then double-click **AI Prompt Library Offline.exe** in the project root. It opens a desktop window and reads and writes `App/data/library.json` directly. Close the window or click **End** to exit. The desktop app starts no web server and needs no Tailscale connection, Node.js installation, or separate browser. The desktop runtime lives in `App/desktop/runtime`. Use **Export** and **Import** to transfer personal library content privately between computers.
+For local use on Windows x64, follow the [one-time desktop setup](../.github/README.md#offline-desktop) after cloning, then double-click **AI Prompt Library Offline.exe** in the project root. It opens a desktop window and reads and writes `App/data/library.json` directly. Close the window or click **End** to exit. The desktop app starts no web server and needs no Tailscale connection, Node.js installation, or separate browser. The desktop runtime lives in `App/desktop/runtime`. Use **Export** and **Import** to transfer personal library content privately between computers.
 
 The browser launcher below starts the separate network-enabled mode. Both modes share saved library content. Desktop preferences and unfinished drafts use the desktop profile in `App/data/desktop-profile`. Closing one mode only ends that mode.
 

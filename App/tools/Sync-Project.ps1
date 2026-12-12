@@ -10,7 +10,7 @@ function Invoke-ProjectGit {
     $output
 }
 
-function Assert-PrivateOrigin {
+function Assert-PublicOrigin {
     $urls = @("https://github.com/$repository.git", "https://github.com/$repository",
               "git@github.com:$repository.git", "ssh://git@github.com/$repository.git")
     foreach ($address in @(@(Invoke-ProjectGit remote get-url --all origin),
@@ -21,16 +21,18 @@ function Assert-PrivateOrigin {
     }
     $info = & gh api --hostname github.com "repos/$repository" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $info.id -ne 1492994681 -or $info.full_name -cne $repository -or
-        $info.visibility -ne 'private' -or !$info.private -or $info.archived -or $info.default_branch -ne 'main') {
-        throw 'Could not confirm the original private GitHub repository and default branch. Sync stopped.'
+        $info.visibility -cne 'public' -or $info.default_branch -cne 'main' -or
+        ![object]::Equals($info.private, $false) -or ![object]::Equals($info.archived, $false) -or
+        ![object]::Equals($info.disabled, $false)) {
+        throw 'Could not confirm the original public GitHub repository with main as its default branch. Sync stopped.'
     }
 }
 
 Push-Location (Join-Path $PSScriptRoot '..\..')
 try {
     Invoke-ProjectGit status --short --branch
-    if ((Invoke-ProjectGit branch --show-current) -ne 'main' -or
-        (Invoke-ProjectGit rev-parse --symbolic-full-name '@{upstream}') -ne 'refs/remotes/origin/main') {
+    if ((Invoke-ProjectGit branch --show-current) -cne 'main' -or
+        (Invoke-ProjectGit rev-parse --symbolic-full-name '@{upstream}') -cne 'refs/remotes/origin/main') {
         throw 'Automatic sync requires main tracking origin/main. Preserve the current checkout.'
     }
     foreach ($state in 'MERGE_HEAD','CHERRY_PICK_HEAD','REVERT_HEAD','rebase-apply','rebase-merge','sequencer') {
@@ -38,7 +40,7 @@ try {
             throw 'A Git operation is in progress. Resolve it before syncing.'
         }
     }
-    Assert-PrivateOrigin
+    Assert-PublicOrigin
     Invoke-ProjectGit fetch --no-prune --no-tags origin refs/heads/main:refs/remotes/origin/main
     $ahead, $behind = (Invoke-ProjectGit rev-list --left-right --count main...origin/main) -split '\s+'
     if ([int]$behind) {
@@ -66,15 +68,16 @@ try {
         if ($emails | Where-Object { $_ -notmatch '^[^@ ]+@users\.noreply\.github\.com$' }) {
             throw 'An outgoing commit has a non-GitHub-noreply address. Review its metadata before sharing.'
         }
+        # Scan every outgoing object even in checkouts without a local pre-push hook.
         & (Join-Path $PSScriptRoot 'Check-LibraryPrivacy.ps1') -Head $ReviewedHead -Base (Invoke-ProjectGit rev-parse origin/main)
-        Assert-PrivateOrigin
+        Assert-PublicOrigin
         Invoke-ProjectGit push --no-follow-tags --recurse-submodules=no origin "${ReviewedHead}:refs/heads/main"
     }
     $remote = (Invoke-ProjectGit ls-remote --exit-code origin refs/heads/main) -split '\s+'
     if ($remote[0] -ne (Invoke-ProjectGit rev-parse main) -or $remote[0] -ne (Invoke-ProjectGit rev-parse origin/main)) {
         throw 'GitHub and local refs differ. Fetch and review again before continuing.'
     }
-    Write-Output "Verified private main at $($remote[0])."
+    Write-Output "Verified public $repository main at $($remote[0])."
 } finally {
     Pop-Location
 }

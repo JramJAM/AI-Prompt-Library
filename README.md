@@ -21,7 +21,7 @@ After setup, the desktop app works without internet access, Node.js or a browser
 
 ## Installation
 
-1. Sign in to GitHub with an account that has access to [JAM AI Prompt Library](https://github.com/JramJAM/JAM-AI-Prompt-Library).
+1. Open [JAM AI Prompt Library on GitHub](https://github.com/JramJAM/JAM-AI-Prompt-Library). You can download the app without signing in.
 2. Select **Code** → **Download ZIP**.
 3. In File Explorer, right-click the downloaded ZIP and select **Extract All**. Choose a permanent location such as **Documents**.
 4. Find the folder containing both `App` and `Start AI Prompt Library.cmd`. Keep them together. From this folder, follow either the [browser](#browser) or [offline desktop](#offline-desktop) steps.

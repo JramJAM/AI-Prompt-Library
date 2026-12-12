@@ -66,6 +66,7 @@ try {
         if ($emails | Where-Object { $_ -notmatch '^[^@ ]+@users\.noreply\.github\.com$' }) {
             throw 'An outgoing commit has a non-GitHub-noreply address. Review its metadata before sharing.'
         }
+        & (Join-Path $PSScriptRoot 'Check-LibraryPrivacy.ps1') -Head $ReviewedHead -Base (Invoke-ProjectGit rev-parse origin/main)
         Assert-PrivateOrigin
         Invoke-ProjectGit push --no-follow-tags --recurse-submodules=no origin "${ReviewedHead}:refs/heads/main"
     }

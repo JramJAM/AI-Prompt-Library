@@ -22,12 +22,12 @@ For optional browser mode, you also need Windows PowerShell 5.1, a current brows
 
 ### Portable Windows app
 
-1. Open [GitHub Releases](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases). Under **Assets** on the latest release, choose **JAM AI Prompt Library-YYYYMMDD.zip**. The eight digits are the release date. You can skip the FFmpeg source and GitHub source code downloads.
+1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** Windows ZIP. Skip the FFmpeg source ZIP and GitHub’s **Source code** downloads.
 2. In File Explorer, right-click the ZIP and choose **Extract All**. Choose a new folder in a location such as **Documents**.
 3. Open the extracted `JAM AI Prompt Library` folder. Keep `AI Prompt Library Offline.exe` beside the `App` folder. Double-click the executable to start the library.
 4. To read this guide offline, open `App\README.md` in a text editor or Markdown viewer.
 
-The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). The [release assets](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases) include the matching source ZIP ending in `-FFmpeg-source.zip`. See `App\ThirdParty.md` for license details.
+The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). For the matching source code, look under **Assets** on the [latest release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest) for the file ending in `-FFmpeg-source.zip`. If you use an older copy, get the source from the release you installed. See `App\ThirdParty.md` for license details.
 
 ### Browser
 

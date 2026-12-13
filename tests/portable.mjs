@@ -3,18 +3,27 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { access, cp, mkdir, readFile, readdir, rename } from 'node:fs/promises';
+import { constants, createReadStream } from 'node:fs';
+import { access, copyFile, cp, mkdir, readFile, readdir, realpath, rename } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isolate } from './backend-fixture.mjs';
 
 const { _electron } = createRequire(import.meta.url)('playwright');
 const project = 'JAM AI Prompt Library';
 const root = resolve(import.meta.dirname, '..');
-const [baseline, reviewed] = process.argv.slice(2);
+const [baseline, reviewed, output, ...extra] = process.argv.slice(2);
+assert.equal(extra.length, 0, 'Expected previous commit, optional reviewed commit and optional output directory.');
 assert.match(baseline, /^[a-f0-9]{40}$/, 'Pass the full trusted previous revision for the upgrade test.');
 if (reviewed) assert.match(reviewed, /^[a-f0-9]{40}$/);
+const destination = output && await realpath(output);
+if (destination) {
+  assert.ok(reviewed, 'Only retain packages built from a reviewed commit.');
+  const path = relative(await realpath(root), destination);
+  assert.ok(isAbsolute(path) || path === '..' || path.startsWith('..' + sep), 'Choose a directory outside the checkout.');
+  assert.deepEqual(await readdir(destination), [], 'Choose an empty output directory.');
+}
 const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
 assert.ok(archive, 'Set PROMPT_LIBRARY_ELECTRON_ARCHIVE to the official Electron ZIP.');
 const { dir, cleanup } = await isolate('JAM portabilité ');
@@ -25,6 +34,12 @@ const ps = (...args) => execFileSync('powershell.exe', ['-NoProfile', '-Executio
 });
 const dataPath = path => join(path, 'App', 'data');
 const bytes = path => readFile(join(dataPath(path), 'library.json'));
+
+async function checksum(file) {
+  const hash = createHash('sha256');
+  for await (const block of createReadStream(file)) hash.update(block);
+  return hash.digest('hex');
+}
 
 async function launch(path) {
   env.PROMPT_LIBRARY_DATA = dataPath(path);
@@ -126,7 +141,8 @@ try {
   ps('-File', join(root, 'tools/Build-Portable.ps1'), ...revision, '-OutputDirectory', dir, '-ElectronArchive', resolve(archive));
   const [zip] = await readdir(dir);
   assert.match(zip, /^JAM AI Prompt Library-\d{8}\.zip$/);
-  console.log(zip, 'SHA-256', createHash('sha256').update(await readFile(join(dir, zip))).digest('hex'));
+  const digest = await checksum(join(dir, zip));
+  console.log(zip, 'SHA-256', digest);
   execFileSync('git', ['archive', '--format=zip', '--output=' + join(dir, 'previous.zip'), baseline, '--', 'App'],
     { cwd: root, windowsHide: true });
   ps('-Command', `$ErrorActionPreference='Stop'
@@ -185,6 +201,12 @@ try {
   assert.deepEqual(await bytes(moved), previous);
   assert.deepEqual(await bytes(old), previous);
   console.log('Moved launcher, upgrade, profile preferences, prompt history and story passed. Library bytes unchanged.');
+  if (destination) {
+    const retained = join(destination, zip);
+    await copyFile(join(dir, zip), retained, constants.COPYFILE_EXCL);
+    assert.equal(await checksum(retained), digest);
+    console.log('Retained the tested ZIP and verified its checksum.');
+  }
 } finally {
   await cleanup();
   console.log('Temporary package, applications and profiles removed.');

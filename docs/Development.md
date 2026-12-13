@@ -22,7 +22,13 @@ The builder accepts the same optional `-ElectronArchive` as setup. It reads the 
 
 For the automated Windows launch and upgrade check, set `PROMPT_LIBRARY_ELECTRON_ARCHIVE` and make Playwright available as above. Run `node tests/portable.mjs <previous-commit> <reviewed-commit>` using full, trusted commit IDs from this project. Leave off the second ID only for a working-tree preview. This opens the extracted executable, tests repeated launches and relocation, then runs the older application source with the packaged runtime and copies its synthetic profile into the update. It removes the test ZIP and profiles. Test a previous published distribution separately when available.
 
-- `JAM AI Prompt Library-YYYYMMDD.zip` contains one `JAM AI Prompt Library` folder with `AI Prompt Library Offline.exe` and `App`.
+For publication, set `$previous` to the previous trusted commit and pass an empty directory outside the checkout as the third argument. This retains the exact ZIP after all checks pass and verifies its SHA-256. Use a separate empty folder for the source companion. Upload the tested copy without rebuilding it.
+
+```powershell
+node tests/portable.mjs $previous $reviewed $outputDirectory
+```
+
+- `JAM AI Prompt Library-YYYYMMDD.zip` contains one `JAM AI Prompt Library` folder with `AI Prompt Library Offline.exe` and `App`. Use the intended filenames as asset labels. Check the filenames GitHub assigns and use the resulting download URLs in the release notes.
 - The browser scripts, shared modules, runtime, licenses, manual and linked screenshots are inside `App`. Add new runtime files to the builder and its tests together. Keep profiles, libraries, backups, exports, logs, tests and build tools out.
 - Extract the complete candidate to a fresh location. Inspect every path and configuration, check offline images in `App/README.md`, and start the actual launcher. Exercise both modes with isolated data, then move the extracted folder and repeat. For upgrades use an isolated previous release, retain an untouched copy, close both modes and copy the old `App/data` to the fresh package. Check saved entries, versions, stories, preferences, recovery and clean defaults. Keep browser preferences on the same test origin and profile.
 

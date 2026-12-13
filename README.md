@@ -12,32 +12,35 @@ The browser and offline desktop app share your saved library when you run them f
 
 ## System Requirements
 
-Use a Windows PC and a folder where you can save files. You need internet access for the initial download. Choose one way to run the library.
+Use a Windows x64 PC with .NET Framework 4.x and a folder where you can save files. You need internet access to download the app. The portable desktop app includes its runtime and works offline without installing Node.js or opening a browser.
 
-| Option | What you need |
-| --- | --- |
-| Browser | Windows PowerShell 5.1, a current web browser such as Microsoft Edge and Node.js 22 or newer |
-| Offline desktop | Windows (x64), Windows PowerShell 5.1 and the 64-bit .NET Framework 4.x C# compiler for setup |
-
-After setup, the desktop app works without internet access, a separate Node.js installation or a browser. Local browser use also works offline once Node.js is installed.
+For optional browser mode, you also need Windows PowerShell 5.1, a current browser such as Microsoft Edge and Node.js 22 or newer. Local browser use works offline after setup.
 
 ## Installation
 
-**Already have a portable copy with `AI Prompt Library Offline.exe`?** Extract the entire ZIP to a new folder, keep the launcher beside `App` and double-click the launcher. For browser use, the command file is inside `App` in a portable copy. Skip desktop setup. If you’re upgrading, [protect your existing library first](#update-without-losing-your-library).
+**Already have a library?** Follow [Update without losing your library](#update-without-losing-your-library) before opening a new copy.
 
-### Download from GitHub
+### Portable Windows app
 
-1. Open [JAM AI Prompt Library on GitHub](https://github.com/JramJAM/JAM-AI-Prompt-Library). You can download the source ZIP without signing in.
-2. Select **Code** → **Download ZIP**.
-3. In File Explorer, right-click the downloaded ZIP and select **Extract All**. Choose a permanent location such as **Documents**.
-4. Find the folder containing both `App` and `Start AI Prompt Library.cmd`. Keep them together. The source ZIP does not include a ready-made desktop launcher. From this folder, follow either the [browser](#browser) or [offline desktop](#offline-desktop) steps.
+1. Open [GitHub Releases](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases). Under **Assets** on the latest release, choose **JAM AI Prompt Library-YYYYMMDD.zip**. The eight digits are the release date. You can skip the FFmpeg source and GitHub source code downloads.
+2. In File Explorer, right-click the ZIP and choose **Extract All**. Choose a new folder in a location such as **Documents**.
+3. Open the extracted `JAM AI Prompt Library` folder. Keep `AI Prompt Library Offline.exe` beside the `App` folder. Double-click the executable to start the library.
+4. To read this guide offline, open `App\README.md` in a text editor or Markdown viewer.
+
+The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). The [release assets](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases) include the matching source ZIP ending in `-FFmpeg-source.zip`. See `App\ThirdParty.md` for license details.
 
 ### Browser
 
-1. If you need Node.js, visit the [Node.js download page](https://nodejs.org/en/download). Choose the version marked **LTS** and run the Windows installer (`.msi`).
-2. Double-click `Start AI Prompt Library.cmd`. Your browser opens the [local library](http://127.0.0.1:8765/).
+1. If needed, install the Windows **LTS** version from the [Node.js download page](https://nodejs.org/en/download).
+2. In the portable folder, double-click `App\Start AI Prompt Library.cmd`. Your browser opens the [local library](http://127.0.0.1:8765/).
 
-### Offline desktop
+### If you downloaded the source code
+
+The **Code** → **Download ZIP** option on the [project page](https://github.com/JramJAM/JAM-AI-Prompt-Library) gives you the source files. Extract the entire ZIP. The browser launcher is beside `App` in this copy. To use the desktop app, you can download the [portable Windows app](#portable-windows-app) or follow the source setup below.
+
+#### Desktop setup from source
+
+This option requires Windows PowerShell 5.1 and the 64-bit .NET Framework 4.x C# compiler.
 
 1. Stay online for this one-time setup. Open the folder containing `App` in File Explorer. Setup downloads the Windows desktop runtime and checks it before use.
 2. Click the address bar, type `powershell` and press **Enter**.
@@ -49,8 +52,6 @@ After setup, the desktop app works without internet access, a separate Node.js i
 
 4. Wait for **Windows desktop ready**. Setup creates `AI Prompt Library Offline.exe` beside `App`.
 5. Double-click `AI Prompt Library Offline.exe` to open the app.
-
-For information about the desktop runtime and its licenses, see `ThirdParty.md` in the `App` folder.
 
 ## Getting Started
 
@@ -132,7 +133,7 @@ Before applying an import, the app saves a private recovery copy in `App\data\ba
 ### Update without losing your library
 
 1. Save open edits, export a backup and check that the downloaded file is present. Select **End** in browser mode and close the desktop app.
-2. Keep your old folder intact. Extract the new copy to a different folder and complete desktop setup if needed. **Do not start the new copy yet.**
+2. Keep your old folder intact. Extract the new copy to a different folder and keep the launcher beside `App`. For a source download only, complete [desktop setup](#desktop-setup-from-source) if needed. **Do not start the new copy yet.**
 3. On the same PC, copy the entire old `App\data` folder into the new `App` folder. If the destination already has data, stop and use **Export** and **Merge with library** instead of overwriting either folder.
 4. Open the new copy. Check your prompts, histories, stories and appearance before retiring the old copy. Desktop preferences and drafts travel with the `desktop-profile` folder inside `data`. Browser settings stay in the same browser profile at the same web address.
 5. If anything is missing, close the new copy and reopen the original. When moving to a different PC, transfer a private export and import it there.
@@ -151,13 +152,13 @@ This optional feature requires Tailscale on both devices. The host PC must be aw
 | Problem | What to try |
 | --- | --- |
 | The browser page won’t open. | Run `Start AI Prompt Library.cmd` again, then open the [local library](http://127.0.0.1:8765/). If startup fails, check that Node.js 22 or newer is installed and look in `App\data\server-error.log` for the error. |
-| The desktop launcher is missing. | Follow [Offline desktop](#offline-desktop) to create the launcher. Run the command from the folder containing `App`. |
-| Windows launcher build failed. | Try a shorter folder name or move the entire folder directly into **Documents**. Run setup again. |
-| Setup reports an incomplete or different Electron runtime. | Close the desktop app. Move only `App\desktop\runtime` out of the library folder and repeat the [desktop setup](#offline-desktop). |
+| The desktop launcher is missing. | For a portable copy, keep the original folder safe and [extract the full ZIP into a new folder](#update-without-losing-your-library). For a source copy, follow [desktop setup](#desktop-setup-from-source). |
+| Windows launcher build failed during source setup. | Try a shorter folder name or move the entire folder directly into **Documents**. Run setup again. |
+| Source setup reports an incomplete or different Electron runtime. | Close the desktop app. Move only `App\desktop\runtime` out of the library folder and repeat the [desktop setup](#desktop-setup-from-source). |
 | My saved prompts are missing. | Clear the search and select **All prompts**. If you see only the six examples, check that you opened your original library folder. In browser mode, select **End** before switching folders. |
 | I closed the app while editing. | Reopen the same desktop app or browser profile and address. If **Recover unfinished edit** appears, select the draft and choose **Resume editing**. |
 | The library changed in another window, or a save was not confirmed. | Keep your edit open and copy any unfinished text somewhere private. Check the current version before saving again. If someone changed the original, the app may offer to save your edit as a new prompt. |
-| The app cannot read the library file. | Close both modes. Copy the entire `App\data` folder somewhere private. Keep the damaged original under a different name. Copy a known good export or a recovery file from `App\data\backups` into `App\data` and name the copy `library.json`. Reopen and check the contents. Without a known good backup, keep all files, including any `.next` files, for recovery. |
+| The app cannot read the library file. | Close both modes. Copy the entire `App\data` folder somewhere private. Keep the damaged original under a different name. Copy a known good export or a recovery file from `App\data\backups` into `App\data` and name the copy `library.json`. Reopen and check the contents. Without a known good backup, keep all files, including files starting with `library.json.next`, for recovery. |
 | My theme or draft does not stay saved. | Check free disk space and browser storage permissions. Avoid private browsing for drafts. Save important work and export it before closing. |
 | Another library is using the port. | Return to the original browser library, save your edits and select **End** before changing folders. Leave unrelated programs running until you know which program is using the port. |
 | Import fails. | Choose an unmodified JSON file created by **Export**. Files up to 64 MB can be imported. Check that the data folder has enough space for a recovery copy. |

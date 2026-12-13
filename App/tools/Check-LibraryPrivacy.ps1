@@ -17,7 +17,14 @@ function Get-ProjectObjects {
 }
 
 function ConvertTo-ComparableText([string]$Text) {
-    ($Text.Normalize() -replace '\\r\\n|\\[rnt]|\s+', ' ' -replace ' +', ' ').Trim()
+    # Windows PowerShell rejects Unicode noncharacters in Normalize(). These
+    # can occur in binary blobs and in text. Preserve each one exactly, and
+    # normalize the text on both sides. Never exempt a file or skip a blob.
+    $parts = [regex]::Split($Text, '([\uFDD0-\uFDEF\uFFFE\uFFFF]|[\uD83F\uD87F\uD8BF\uD8FF\uD93F\uD97F\uD9BF\uD9FF\uDA3F\uDA7F\uDABF\uDAFF\uDB3F\uDB7F\uDBBF\uDBFF][\uDFFE\uDFFF])')
+    for ($i = 0; $i -lt $parts.Length; $i += 2) {
+        $parts[$i] = $parts[$i].Normalize()
+    }
+    (($parts -join '') -replace '\\r\\n|\\[rnt]|\s+', ' ' -replace ' +', ' ').Trim()
 }
 
 try {

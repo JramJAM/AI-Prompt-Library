@@ -32,4 +32,6 @@ git status --short --branch
 git rev-list --left-right --count main...origin/main
 ```
 
+Some checkouts also use an independent copy of the privacy checker in the local pre-push hook. When maintaining that checker, run the privacy regression tests and compare the installed copy to the previous reviewed script. Preserve custom hooks. Never disable a hook or skip a file to make a push pass.
+
 The helper verifies GitHub identity and default branch, fetches main, allows only safe fast-forwards, repeats privacy checks, pushes the reviewed main alone and compares GitHub and local tips. Expect two zeros. Revalidate any fast-forward. On rejection fetch and inspect both sides. Stop for divergence, overlapping changes, an uncertain destination or privacy risk. Keep commits local during outages, report pending sync and retry when authorized. Never bypass checks, force a push, stash automatically, rewrite history or move tags during routine sync.

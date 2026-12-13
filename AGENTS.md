@@ -10,12 +10,16 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 
 ## Authorized development
 
-1. From the repository root inspect status, staged and unstaged changes, untracked files, history, branch and upstream. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\App\tools\Sync-Project.ps1` before edits. Re-read updated instructions. A clean HEAD is the baseline. Preserve unrelated edits and partial staging with separate local-only checkpoints per the global policy.
+1. From the repository root inspect status, staged and unstaged changes, untracked files, history, branch and upstream. On Windows run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\App\tools\Sync-Project.ps1` before edits. On Linux use the shared sync helper. Re-read updated instructions. A clean HEAD is the baseline. Preserve unrelated edits and partial staging with separate local-only checkpoints per the global policy.
 2. Follow [Development.md](docs/Development.md) for the Windows build, Node tests, UI checks and release packaging. Keep [README.md](README.md) as the single public manual. Refresh affected screenshots from the running app with synthetic examples and inspect the images. Use the global release and same-day recovery rules only on explicit request.
 3. Keep Windows System Default on fresh profiles. Preserve the requested fixed light/dark choices and optional theme picker. Use semantic tokens in `App/public/style.css`. Load the single schema-2 catalog `App/public/modern-color-schemes.json` in file order through `appearance.js`. No duplicated palettes, derived custom shades, component-specific IDs or external theme dependency. Test live system updates, contrast priority, reduced transparency, persistence and fallback in both modes. Check every theme for token or catalog changes.
 4. Verify the Git identity. In a fresh owner clone use repository-local `JramJAM` and `49222146+JramJAM@users.noreply.github.com`. Review candidate files, stage explicit paths, inspect the full staged diff, run `git diff --cached --check` and `git ls-files -ci --exclude-standard`. Commit only validated task work.
 
-## Reviewed sync
+## Portable privacy checks
+
+Run `python3 -I -B tools/linux_privacy.py --staged` from the checkout root before committing on Linux. Before displaying outgoing patches, run `python3 -I -B tools/linux_privacy.py --range origin/main..HEAD`. Stop if a check fails. Review all outgoing commits, paths, author details, messages and binary files. Publish only the reviewed revision with the shared sync helper. Follow [the privacy checks](docs/Development.md#portable-privacy-checks) for test instructions. Never copy a private library to another computer to run a scan.
+
+## Reviewed sync on Windows
 
 For previously pending work and after each task, validate all outgoing commits. Before displaying outgoing patches run the following from PowerShell and stop on any failure.
 
@@ -35,3 +39,11 @@ git rev-list --left-right --count main...origin/main
 Some checkouts also use an independent copy of the privacy checker in the local pre-push hook. When maintaining that checker, run the privacy regression tests and compare the installed copy to the previous reviewed script. Preserve custom hooks. Never disable a hook or skip a file to make a push pass.
 
 The helper verifies GitHub identity and default branch, fetches main, allows only safe fast-forwards, repeats privacy checks, pushes the reviewed main alone and compares GitHub and local tips. Expect two zeros. Revalidate any fast-forward. On rejection fetch and inspect both sides. Stop for divergence, overlapping changes, an uncertain destination or privacy risk. Keep commits local during outages, report pending sync and retry when authorized. Never bypass checks, force a push, stash automatically, rewrite history or move tags during routine sync.
+
+## Shared Linux workflow
+
+For the owner's linked Linux checkout, run these steps automatically on authorized development and synchronization tasks. Skip them for read-only requests. Use the existing Windows procedure on Windows.
+
+1. From the project root, check status, current branch, upstream and origin URLs. Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
+2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
+3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.

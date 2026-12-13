@@ -9,6 +9,21 @@ Use Windows x64 with Windows PowerShell 5.1, the 64-bit .NET Framework 4.x C# co
 3. Run `node tests/ui.mjs` with Microsoft Edge and Playwright available to Node. This was tested with Playwright 1.62.1 and Node 24.22.3. Playwright is a development dependency only. The tests use temporary profiles, a separate port and synthetic libraries. Use `--screenshots` only when intentionally refreshing the public manual. Inspect every image before staging it.
 4. For additional manual testing, point `PROMPT_LIBRARY_DATA` to a fresh private test directory and set `PROMPT_LIBRARY_PORT` to an unused local port. Use an isolated browser profile. Close both applications and remove only the test directories that you created.
 
+## Portable privacy checks
+
+The Git checks work independently of the Windows desktop build. Use Python 3.9 or newer, Git and a complete checkout. From the repository root run the following commands. On Windows substitute your installed Python executable for `python3` and retain the existing PowerShell checks during synchronization.
+
+```sh
+python3 -I -B tests/test_linux_privacy.py -v
+python3 -I -B tools/linux_privacy.py --staged
+python3 -I -B tools/linux_privacy.py --range origin/main..HEAD
+```
+
+- The first command creates disposable repositories and synthetic libraries. On Windows also run `node --test tests/privacy.test.mjs` to exercise the PowerShell scanner.
+- The staged check inspects the Git index. The range check inspects each outgoing commit, including messages, identities, paths and file contents. Use `--range HEAD` to scan the complete history. Use the shared sync helper to verify the GitHub destination and publish only the reviewed commit.
+- Local comparisons read prompt and template histories, including Trash, and story steps from `App/data/library.json` and the folder specified by `PROMPT_LIBRARY_DATA`, if present. Only the original sample prompts and templates are exempt. Never expose local values in logs. When a library is absent, ignored files, exports, binary files and common secret patterns are still checked. Text that exists only on another computer cannot be matched locally. Review every outgoing change.
+- Stop on an unreadable library, an incomplete checkout or an unexpected file. Preserve damaged files for recovery. Before adding a screenshot, inspect its pixels and metadata for private content. Register the exact reviewed path and `git hash-object` ID in the scanner, retaining previously approved images for history checks.
+
 ## Make a portable Windows ZIP
 
 Choose an existing empty directory outside the checkout. In PowerShell, set `$outputDirectory` to its full path. To test a work in progress, use `-WorkingTree` in place of `-ReviewedHead $reviewed`. Keep previews private. For a release candidate, check the owner, destination, branch, full commit, history, files and notices first.

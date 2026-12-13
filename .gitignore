@@ -39,6 +39,8 @@ credentials*.json
 .npmrc
 
 # Dependencies, generated output and scratch files
+__pycache__/
+*.py[cod]
 node_modules/
 bin/
 obj/

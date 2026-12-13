@@ -10,7 +10,7 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 
 ## Cross-platform development
 
-- Maintain Windows x64 and Linux (Zorin OS 18) together on this branch. Share the UI, catalog, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows setup uses `App/tools/Restore-Desktop.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
+- Maintain Windows x64 and Linux together on this branch. Share the UI, catalog, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows setup uses `App/tools/Restore-Desktop.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
 - Linux uses system Python 3, GTK 4.10+, WebKitGTK 6.0 and Node.js 22+. Run `./jam-ai-prompt-library` or add `--browser`. Keep GTK and its private Node bridge in `App/linux`. Window placement belongs to the compositor. Preserve separate XDG data, cache and state, native contrast and live appearance. Never copy a Windows profile into Linux.
 - Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with Playwright on each affected platform. On Linux also run `python3 -IB tests/test_linux_launcher.py` and `python3 -IB tests/linux_desktop.py`. Build a separate Linux archive with `python3 -IB tools/build-linux.py OUTPUT_DIRECTORY`. Follow Development.md for revision checks, display testing and Windows-only validation. Keep both manifests, tests, screenshots and the manual aligned. Report which platforms actually ran.
 

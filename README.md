@@ -16,16 +16,16 @@ The browser and offline desktop app share your saved library on the same compute
 
 For optional browser mode, you also need Windows PowerShell 5.1, a current browser such as Microsoft Edge and Node.js 22 or newer. Local browser use works offline after setup.
 
-**Linux.** The desktop app was tested on 64-bit Zorin OS 18.2. Both modes need Python 3.9 or newer and Node.js 22 or newer. The desktop window also needs GTK 4.10 or newer, Python GObject bindings and an up-to-date WebKitGTK 6.0 installation. Browser mode uses your default web browser instead. Keep your live library on a local disk. You can work offline after setup.
+**Linux.** The desktop app was tested on 64-bit Linux. Both modes need Python 3.9 or newer and Node.js 22 or newer. The desktop window also needs GTK 4.10 or newer, Python GObject bindings and an up-to-date WebKitGTK 6.0 installation. Browser mode uses your default web browser instead. Keep your live library on a local disk. You can work offline after setup.
 
 ## Installation
 
 **Already have a library?** Follow [Update without losing your library](#update-without-losing-your-library) before opening a new copy.
 
-### Zorin OS
+### Linux
 
 1. On the [project page](https://github.com/JramJAM/JAM-AI-Prompt-Library), choose **Code → Download ZIP**. Extract the whole ZIP into a folder you plan to keep, such as a folder in **Documents**. If you already have the project folder, use that copy.
-2. Open the folder containing `jam-ai-prompt-library` and `App`. Right-click a blank area and select **Open in Terminal**.
+2. Open the folder containing `jam-ai-prompt-library` and `App`. Open a terminal in this folder. In many file managers, you can right-click a blank area and select **Open in Terminal**.
 3. Run these two commands, one line at a time. The first lets you run the launcher. The second adds a shortcut for your account.
 
    ```sh
@@ -33,7 +33,7 @@ For optional browser mode, you also need Windows PowerShell 5.1, a current brows
    ./jam-ai-prompt-library --install
    ```
 
-4. Search the Zorin applications menu for **JAM AI Prompt Library**. Open it or right-click to pin it to your favorites. Keep the folder in place. For a one-time launch without adding a shortcut, run `./jam-ai-prompt-library`.
+4. Search your applications menu for **JAM AI Prompt Library** and open it. If your desktop supports favorites, you can pin the app there. Keep the folder in place. For a one-time launch without adding a shortcut, run `./jam-ai-prompt-library`.
 5. To open the same library in your default browser, run `./jam-ai-prompt-library --browser`. Select **End** when finished.
 
 If setup reports a missing dependency, see [Troubleshooting](#troubleshooting). For a standalone Node.js installation, use the [official Node.js download](https://nodejs.org/en/download). Choose the Linux **LTS** archive for your processor, extract it to a permanent folder and locate the `node` file inside `bin`. You can run `./jam-ai-prompt-library --install --node "/path/to/bin/node"` with the actual path in quotes. The shortcut remembers that location. Use the same `--node` option with `--browser` if needed.
@@ -130,7 +130,7 @@ Use **Edit** to update the original. **Save as a new prompt** gives you a separa
 
 Select the palette icon to open **Themes**. Choose a preview to apply it immediately or **System Default** to follow your device. The sun or moon switches between fixed light and dark modes. The desktop app and each browser profile remember their choices separately.
 
-You can also use **Shift** while clicking the sun or moon to follow the system again. Windows contrast themes and Zorin high contrast take priority in the desktop app. On Zorin, the app uses your desktop font, display scaling and available accent color. Window borders follow the desktop even when you choose a different theme inside the app. The browser uses the device accent when available and its selection color otherwise. If a saved theme is unavailable, the app uses the system appearance.
+You can also use **Shift** while clicking the sun or moon to follow the system again. The desktop app gives priority to Windows contrast themes and supported Linux high contrast settings. On Linux, the app uses your desktop font, display scaling and available accent color. Window borders follow the desktop even when you choose a different theme inside the app. The browser uses the device accent when available and its selection color otherwise. If a saved theme is unavailable, the app uses the system appearance.
 
 ![Themes with System Default selected and custom color previews below](docs/screenshots/themes.png)
 
@@ -145,7 +145,7 @@ GitHub does not back up your entries or sync them between computers. Each comput
 | Desktop preferences and drafts | `desktop-profile` in the library folder | Same |
 | Window settings and browser server log | Window settings in `desktop-profile`, log in the library folder | `~/.local/state/jam-ai-prompt-library` |
 
-In Zorin Files, press **Ctrl+L**, enter a folder path and press **Enter**. The `~` means your home folder. If you changed the Linux data, state or cache locations, the app follows those locations. Browser preferences and drafts stay in the browser profile.
+On Linux, enter a folder path in your file manager’s location bar and press **Enter**. In many file managers, **Ctrl+L** opens the location bar. The `~` means your home folder. If you changed the Linux data, state or cache locations, the app follows those locations. Browser preferences and drafts stay in the browser profile.
 
 1. Save any unfinished edits, then select **Export** in the sidebar.
 2. In the Linux desktop app, choose a new filename in your home folder. Existing files are protected. Keep the exported `.json` file somewhere private outside the library folder. It includes prompts, templates, histories, folders, categories, stories and items still in Trash. Drafts and appearance settings stay on the device.
@@ -161,7 +161,7 @@ Before applying an import, the app saves a private recovery copy in the `backups
 
 ### Update without losing your library
 
-**Linux** — Save edits, export a backup, select **End** in browser mode and close the desktop app. Extract the new source to a fresh folder and repeat the [Zorin setup](#zorin-os) there to update the menu shortcut. The app reopens the same library automatically. Check your prompts, stories and preferences before retiring your old folder. If you update your existing project in place, just reopen the app.
+**Linux** — Save edits, export a backup, select **End** in browser mode and close the desktop app. Extract the new source to a fresh folder and repeat the [Linux setup](#linux) there to update the menu shortcut. The app reopens the same library automatically. Check your prompts, stories and preferences before retiring your old folder. If you update your existing project in place, just reopen the app.
 
 **Windows**
 
@@ -184,8 +184,8 @@ This optional feature requires Tailscale on both devices. The host PC must be aw
 
 | Problem | What to try |
 | --- | --- |
-| Zorin setup reports missing desktop components. | Install `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0` through your system package manager. You can also use `--browser` with Node.js and Python while you resolve this. |
-| The Zorin shortcut stopped working. | If you moved the app or Node.js, repeat [Zorin setup](#zorin-os) in the current folder. Run the launcher in Terminal to see any errors. |
+| Linux setup reports missing desktop components. | Use your system package manager to install the [required desktop components](#system-requirements). Package names vary by distribution. Common examples include `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0`. You can also use `--browser` with Node.js and Python while you resolve this. |
+| The Linux shortcut stopped working. | If you moved the app or Node.js, repeat [Linux setup](#linux) in the current folder. Run the launcher in Terminal to see any errors. |
 | Linux export fails. | Choose a new name in Documents, then copy the saved file to your backup drive. Some removable or network drives cannot create a protected export directly. |
 | The browser page won’t open. | On Windows run `Start AI Prompt Library.cmd` again. On Linux run `./jam-ai-prompt-library --browser`. Open the [local library](http://127.0.0.1:8765/). Check Node.js and look for `server-error.log` in the location listed [above](#back-up-or-move-your-library). |
 | The Windows desktop launcher is missing. | For a portable copy, keep the original folder safe and [extract the full ZIP into a new folder](#update-without-losing-your-library). For a source copy, follow [desktop setup](#desktop-setup-from-source). |

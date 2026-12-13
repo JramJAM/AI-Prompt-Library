@@ -1,8 +1,20 @@
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
-export const dataDirectory = resolve(process.env.PROMPT_LIBRARY_DATA || fileURLToPath(new URL('./data/', import.meta.url)));
+function xdgDirectory(base, fallback) {
+  return resolve(base && isAbsolute(base) ? base : resolve(homedir(), fallback), 'jam-ai-prompt-library');
+}
+
+// An explicit test or portable profile keeps diagnostics isolated as well.
+const override = process.env.PROMPT_LIBRARY_DATA;
+export const dataDirectory = override ? resolve(override) : process.platform === 'linux'
+  ? xdgDirectory(process.env.XDG_DATA_HOME, '.local/share')
+  : fileURLToPath(new URL('./data', import.meta.url));
+export const stateDirectory = !override && process.platform === 'linux'
+  ? xdgDirectory(process.env.XDG_STATE_HOME, '.local/state')
+  : dataDirectory;
 
 let worker;
 let closing = false;

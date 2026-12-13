@@ -37,6 +37,20 @@
   accent-color: var(--system-accent);
 }
 
+:root[data-system-scheme="light"]:not([data-theme]) { color-scheme: light; }
+:root[data-system-scheme="dark"]:not([data-theme]) { color-scheme: dark; }
+:root[data-high-contrast] {
+  --text: CanvasText;
+  --border: CanvasText;
+  --border-soft: CanvasText;
+  --muted: CanvasText;
+  --focus: CanvasText;
+  --shadow: none;
+}
+:root[data-high-contrast] :focus-visible { outline: 3px dashed currentColor; outline-offset: -3px; }
+:root[data-high-contrast] :is(.button, .icon-button, .prompt-card, .folder-row) { border-color: currentColor; }
+:root[data-high-contrast] :is(.theme-preview, .theme-swatches) { display: none; }
+
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
@@ -48,7 +62,7 @@
   :root:not([data-custom-theme]) .button.primary:hover { color: contrast-color(var(--primary-hover)); }
 }
 
-/* The same component tokens serve Windows and the catalog. Only Windows colors are mixed. */
+/* The same component tokens serve the system and the catalog. Only system colors are mixed. */
 :root[data-custom-theme] {
   --bg: var(--scheme-appBackground);
   --text: var(--scheme-primaryText);

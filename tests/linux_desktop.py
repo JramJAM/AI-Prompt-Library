@@ -1,0 +1,191 @@
+"""Run the GTK window twice with synthetic data on the selected display."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+COMMON = """
+const get = selector => document.querySelector(selector);
+const click = selector => get(selector).click();
+async function wait(check, label) {
+  for (let i=0; i<100; i++) {
+    if (check()) return;
+    await new Promise(resolve => setTimeout(resolve, 60));
+  }
+  throw Error(label);
+}
+function type(selector, text) {
+  const input = get(selector);
+  input.value = text;
+  input.dispatchEvent(new Event('input', { bubbles:true }));
+}
+await wait(() => get('.prompt-card') && get('#theme-grid input'), 'startup');
+"""
+EDIT = """
+if (location.protocol !== 'library:' || !window.isSecureContext) throw Error('offline origin');
+if ((await fetch('/data/library.json')).status !== 404) throw Error('private asset');
+if ((await fetch('/api/shutdown', {method:'POST'})).status !== 403) throw Error('shutdown header');
+click('.prompt-card[data-id="research-brief"]');
+click('#new-prompt');
+type('[name=title]', 'Café notes');
+type('.text-editor', 'Which herbs like shade?');
+click('#tab-template');
+type('.text-editor', 'A gardening question');
+click('#prompt-editor [type=submit]');
+await wait(() => get('[data-action=edit-prompt]'), 'save prompt');
+click('[data-action=favorite]');
+await wait(() => get('[data-action=favorite][aria-pressed=true]'), 'favorite');
+click('#mode-switch');
+click('#new-prompt');
+type('#form-dialog [name=title]', 'Spring');
+click('#form-dialog [type=submit]');
+await wait(() => get('[data-action=add-step]'), 'create story');
+click('[data-action=add-step]');
+type('[name=text]', 'The first seeds sprout.');
+get('[name=text]').dispatchEvent(new KeyboardEvent('keydown', {ctrlKey:true, key:'Enter'}));
+await wait(() => get('.story-step'), 'save step');
+click('#mode-switch');
+click('#export');
+await wait(() => get('#notification').innerText.includes('Export saved'), 'export');
+click('#export');
+await wait(() => get('#notification').innerText.includes('Could not save'), 'reject overwrite');
+const data = new DataTransfer();
+const snapshot = await (await fetch('/api/library')).text();
+data.items.add(new File([snapshot], 'test.json', {type:'application/json'}));
+get('#import-file').files = data.files;
+get('#import-file').dispatchEvent(new Event('change'));
+await wait(() => get('#form-dialog [value=merge]'), 'import');
+click('#form-dialog [type=submit]');
+await wait(() => get('#notification').innerText.includes('Library imported'), 'import confirmation');
+click('#sidebar-position');
+click('#themes-button');
+for (const input of document.querySelectorAll('#theme-grid input')) {
+  input.click();
+  if (document.documentElement.dataset.customTheme !== input.value) throw Error('theme');
+}
+click('#close-themes');
+if (!document.documentElement.dataset.customTheme) throw Error('choose theme');
+return 'ok';
+"""
+REOPEN = """
+await wait(() => get('.sidebars-right') && document.documentElement.dataset.customTheme, 'preferences');
+if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
+click('#themes-button');
+click('.system-card input');
+click('#close-themes');
+click('.prompt-card[data-id="research-brief"]');
+return 'ok';
+"""
+
+
+def exercise(phase):
+    sys.path.insert(0, str(ROOT / 'App/linux'))
+    from desktop import Library, GLib, Gio, Gtk, read_bounds
+    folder = Path(os.environ['PROMPT_LIBRARY_DATA'])
+    backup = folder / 'export.json'
+    # Simulate only file selection. The WebKit message, save and reply are real.
+    class Picker:
+        def __init__(self, **kwargs):
+            pass
+
+        def save(self, window, cancel, callback):
+            GLib.idle_add(callback, self, None)
+
+        def save_finish(self, task):
+            return Gio.File.new_for_path(str(backup))
+
+    Gtk.FileDialog = Picker
+    app = Library(shutil.which('node'))
+    passed = False
+
+    def check_appearance(view, result):
+        nonlocal passed
+        try:
+            assert view.call_async_javascript_function_finish(result).to_string() == 'ok'
+        except Exception:
+            passed = False
+            app.quit()
+            raise
+        if not passed:
+            passed = True
+            app.preferences['high-contrast'].set_boolean('high-contrast', False)
+            view.call_async_javascript_function(COMMON + """
+              await wait(() => document.documentElement.dataset.customTheme &&
+                !get('#theme-toggle').disabled, 'restore after high contrast');
+              return 'ok';
+            """, -1, None, None, None, None, check_appearance)
+        else:
+            app.window.close()
+
+    def finish(view, result):
+        nonlocal passed
+        try:
+            assert view.call_async_javascript_function_finish(result).to_string() == 'ok'
+        except Exception:
+            passed = False
+            app.quit()
+            raise
+        if phase == 'edit' and {'color-scheme', 'high-contrast'} <= app.preferences.keys():
+            # Only in the child with the in-memory settings backend.
+            app.preferences['color-scheme'].set_string('color-scheme', 'prefer-dark')
+            app.preferences['high-contrast'].set_boolean('high-contrast', True)
+            view.call_async_javascript_function(COMMON + """
+              const root = document.documentElement;
+              await wait(() => root.dataset.systemScheme === 'dark' &&
+                root.hasAttribute('data-high-contrast') && root.hasAttribute('data-opaque') &&
+                !root.dataset.customTheme && get('#theme-toggle').disabled, 'high contrast');
+              return 'ok';
+            """, -1, None, None, None, None, check_appearance)
+        elif phase == 'edit':
+            passed = True
+            app.window.close()
+        else:
+            passed = True
+            view.evaluate_javascript("document.querySelector('#close-library').click()", -1)
+
+    def start():
+        if not getattr(app, 'view', None) or app.view.is_loading():
+            return True
+        app.view.call_async_javascript_function(COMMON + (EDIT if phase == 'edit' else REOPEN),
+                                                -1, None, None, None, None, finish)
+        return False
+
+    def timeout():
+        nonlocal passed
+        passed = False
+        app.quit()
+
+    GLib.timeout_add(150, start)
+    GLib.timeout_add_seconds(25, timeout)
+    app.run([])
+    assert passed and read_bounds(app.state)
+    damaged = folder / 'damaged-window'
+    for raw in ('{', '[-1,10,true]', '[200,100,0]', '[]', 'null'):
+        damaged.write_text(raw)
+        assert read_bounds(damaged) is None and damaged.read_text() == raw
+    saved = json.loads(backup.read_text())
+    assert saved['stories'][0]['steps'][0]['text'] == 'The first seeds sprout.'
+    assert len(saved['prompts']) == 7 and backup.stat().st_mode & 0o077 == 0
+    assert len(list((folder / 'backups').glob('before-import-*.json'))) == 1
+    assert app.bridge.process.returncode == 0
+    print('GTK desktop passed', phase, flush=True)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 1:
+        with tempfile.TemporaryDirectory(prefix='JAM desktop café ') as tmp:
+            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + '/share', XDG_CONFIG_HOME=tmp + '/config',
+                       XDG_CACHE_HOME=tmp + '/cache', XDG_STATE_HOME=tmp + '/state', GSETTINGS_BACKEND='memory',
+                       PROMPT_LIBRARY_PORT='0', PROMPT_LIBRARY_DATA=tmp + '/data')
+            for phase in ('edit', 'reopen'):
+                subprocess.run([sys.executable, '-IB', __file__, phase], env=env, check=True, timeout=40)
+    elif (sys.argv[1] in ('edit', 'reopen') and os.getenv('GSETTINGS_BACKEND') == 'memory'
+          and Path.home().name.startswith('JAM desktop café ')
+          and Path(os.environ['PROMPT_LIBRARY_DATA']) == Path.home() / 'data'):
+        exercise(sys.argv[1])
+    else:
+        sys.exit('Run this test without arguments.')

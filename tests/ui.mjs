@@ -1,4 +1,4 @@
-// Run with Playwright on Windows. Use only a fresh profile and a private server.
+// Run with Playwright in a fresh profile against a private server.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -15,6 +15,7 @@ const desktop = join(app, 'desktop');
 const executablePath = join(desktop, 'runtime', 'electron.exe');
 const images = join(root, 'docs', 'screenshots');
 const capture = process.argv.includes('--screenshots');
+const windows = process.platform === 'win32';
 const errors = [];
 
 async function answer(page, browser, accept) {
@@ -36,7 +37,7 @@ async function exercise(page, browser) {
     await mkdir(images, { recursive: true });
     await get('#notification').waitFor({ state: 'hidden' });
     await page.mouse.move(1, 1);
-    await page.screenshot({ path: join(images, name + '.png') });
+    await page.screenshot({ path: join(images, (windows ? '' : 'linux-browser-') + name + '.png') });
   };
   page.setDefaultTimeout(9000);
   page.on('pageerror', error => errors.push(error.message));
@@ -148,6 +149,12 @@ async function exercise(page, browser) {
   await click('#close-themes');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForFunction(() => document.querySelector('#theme-toggle').getAttribute('aria-pressed') === 'true');
+  await click('#theme-toggle');
+  assert.equal(await get('html').getAttribute('data-theme'), 'light');
+  await click('#theme-toggle');
+  assert.equal(await get('html').getAttribute('data-theme'), 'dark');
+  await get('#theme-toggle').click({ modifiers: ['Shift'] });
+  assert.equal(await get('html').getAttribute('data-theme'), null);
   await click('#sidebar-position');
   await click('#themes-button');
   await click('#theme-grid input');
@@ -173,6 +180,40 @@ async function exercise(page, browser) {
     await click('[name=confirm]');
     await submit();
     await wait('#notification:has-text("Library imported")');
+    await action('new-category');
+    await get('#form-dialog [name=name]').fill('Études');
+    await get('[name=color][value=teal]').check();
+    await submit();
+    await wait('[data-kind=category]:has-text("Études")');
+    await action('new-folder');
+    await get('#form-dialog [name=name]').fill('Café notes');
+    await submit();
+    const folder = get('.folder-row:has-text("Café notes")');
+    const brief = get('.prompt-card[data-id="research-brief"]');
+    await brief.dragTo(folder);
+    await wait('#notification:has-text("Prompt moved to Café notes")');
+    await folder.locator('[data-kind=folder]').click();
+    await wait('#collection-count:has-text("1 prompt")');
+    await brief.click();
+    await action('pin');
+    await wait('[data-action=pin][aria-pressed=true]');
+    await click('[data-kind=pinned]');
+    await brief.waitFor();
+    await click('[data-kind=all]');
+    await get('#sort').selectOption('title');
+    const titles = await get('.prompt-card .card-title').allTextContents();
+    assert.deepEqual(titles.slice(0, 2), ['Research brief', 'Thoughtful editor']);
+    assert.deepEqual(titles.slice(2), await page.evaluate(list => list.sort((a, b) => a.localeCompare(b)), titles.slice(2)));
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+    await get('html').evaluate(el => { el.style.fontSize = '125%'; });
+    for (const width of [1280, 900, 480]) {
+      await page.setViewportSize({ width, height: 720 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.ok(await get('#search').evaluate(input => input.clientWidth >= 60));
+      await click('#themes-button');
+      await click('#close-themes');
+    }
+    await get('html').evaluate(el => { el.style.removeProperty('font-size'); });
     await page.setViewportSize({ width: 375, height: 660 });
     await get('#search').fill('nonexistent title');
     await click('#new-prompt');
@@ -200,7 +241,12 @@ async function run(mode) {
   async function launch() {
     if (browser) {
       client = await chromium.launchPersistentContext(join(dir, 'test-browser'), {
-        channel: 'msedge', headless: true, viewport: { width: 1440, height: 860 }, acceptDownloads: true,
+        ...(windows ? { channel: 'msedge' } : {
+          chromiumSandbox: true, deviceScaleFactor: 1.25,
+          env: { ...env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache'),
+            XDG_DATA_HOME: join(dir, 'data'), XDG_STATE_HOME: join(dir, 'state') },
+        }),
+        headless: true, viewport: { width: 1440, height: 860 }, acceptDownloads: true,
       });
       page = client.pages()[0];
       await page.goto(address);
@@ -236,6 +282,20 @@ async function run(mode) {
     assert.equal(await page.inputValue('#prompt-editor [name=title]'), 'Recover this draft');
     await answer(page, browser, true);
     await page.click('[data-action=cancel-editor]');
+    if (browser) {
+      await page.route('**/modern-color-schemes.json', route => route.abort());
+      await page.reload();
+      await page.waitForSelector('.prompt-card');
+      await page.click('#themes-button');
+      await page.waitForSelector('#theme-status:has-text("Saved theme unavailable")');
+      assert.equal(await page.locator('html').getAttribute('data-custom-theme'), null);
+      for (const colorScheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme });
+        await page.waitForFunction(dark => document.querySelector('#theme-toggle').getAttribute('aria-pressed') === String(dark),
+          colorScheme === 'dark');
+      }
+      await page.click('#close-themes');
+    }
     const closed = browser ? once(server, 'exit', { signal: AbortSignal.timeout(10000) }) :
       once(client, 'close', { signal: AbortSignal.timeout(10000) });
     await page.click('#close-library');
@@ -264,5 +324,8 @@ async function run(mode) {
   }
 }
 
+if (!windows && process.argv.includes('--desktop-only')) {
+  throw new Error('The Electron desktop test requires Windows. Use the Linux desktop checks instead.');
+}
 if (!process.argv.includes('--desktop-only')) await run('browser');
-if (!process.argv.includes('--browser-only')) await run('desktop');
+if (windows && !process.argv.includes('--browser-only')) await run('desktop');

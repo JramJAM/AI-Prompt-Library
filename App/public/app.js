@@ -750,7 +750,20 @@ function renderHistory(focus = '') {
 async function exportLibrary() {
   if (saving || ending) return notify('Wait for the current operation to finish.', true);
   const snapshot = await requestLibrary();
-  const data = new Blob([JSON.stringify(snapshot)], { type: 'application/json;charset=utf-8' });
+  const contents = JSON.stringify(snapshot);
+  const data = new Blob([contents], { type: 'application/json;charset=utf-8' });
+  const exporter = offline && window.webkit?.messageHandlers?.saveExport;
+  if (exporter) {
+    try {
+      if (!await exporter.postMessage(contents)) return;
+      if (data.size > 64 * 1024 * 1024) {
+        notify('Export saved. This file exceeds the 64 MB import limit. Follow the large backup recovery steps in the user guide.', true);
+      } else notify('Export saved.');
+    } catch {
+      notify('Could not save the export. Choose a new filename in a writable local folder.', true);
+    }
+    return;
+  }
   const url = URL.createObjectURL(data);
   const download = document.createElement('a');
   download.href = url;

@@ -1,0 +1,188 @@
+"""Exercise the Linux entry point without touching the user's menu or browser."""
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = 'jam-ai-prompt-library'
+APP_ID = 'io.github.JramJAM.PromptLibrary'
+NODE = shutil.which('node')
+
+
+@unittest.skipUnless(sys.platform == 'linux', 'Linux integration')
+class Launcher(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix='JAM é ')
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        self.data = self.home / 'Library'
+        self.entry = self.home / 'share/applications' / (APP_ID + '.desktop')
+        self.env = dict(os.environ, HOME=str(self.home),
+                        XDG_DATA_HOME=str(self.home / 'share'),
+                        XDG_CACHE_HOME=str(self.home / 'cache'),
+                        XDG_CONFIG_HOME=str(self.home / 'config'),
+                        XDG_STATE_HOME=str(self.home / 'state'),
+                        PROMPT_LIBRARY_DATA=str(self.data), PROMPT_LIBRARY_PORT='0')
+        self.assertTrue(NODE, 'Node.js is required')
+
+    def command(self, *args, success=True, **env):
+        result = subprocess.run(args, cwd=self.home, capture_output=True, timeout=30,
+                                text=True, env={**self.env, **env})
+        if success:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+        return result
+
+    def test_menu_escaping_launch_update_and_removal(self):
+        # Use a probe in place of the UI to verify the real desktop file parser.
+        root = self.home / 'Café "$x" 50% (試験)'
+        desktop = root / 'App/linux'
+        desktop.mkdir(parents=True)
+        launcher = root / NAME
+        shutil.copy2(ROOT / NAME, launcher)
+        shutil.copy2(ROOT / 'App/linux' / (APP_ID + '.svg'), desktop)
+        (desktop / 'bridge.mjs').touch()
+        (desktop / 'desktop.py').write_text(
+            'import sys, pathlib\n(pathlib.Path.home() / "called").write_text(sys.argv[1])')
+        node = self.home / 'node version'
+        node.symlink_to(NODE)
+        self.command(launcher, '--install', '--node', node)
+        self.assertIn('Terminal=false', self.entry.read_text())
+        if shutil.which('desktop-file-validate'):
+            self.command('desktop-file-validate', self.entry)
+        self.command('gio', 'launch', self.entry)
+        called = self.home / 'called'
+        for _ in range(100):
+            if called.exists() and called.stat().st_size:
+                break
+            time.sleep(.05)
+        self.assertEqual(called.read_text(), str(node))
+        moved = root.rename(self.home / 'New folder')
+        self.command(moved / NAME, '--install')
+        self.assertIn(str(moved), self.entry.read_text())
+        self.data.mkdir()
+        sentinel = self.data / 'keep'
+        sentinel.write_text('saved')
+        self.command(moved / NAME, '--uninstall')
+        self.assertFalse(self.entry.exists())
+        self.assertEqual(sentinel.read_text(), 'saved')
+        self.entry.write_text('unrelated')
+        for option in ['--uninstall', '--install']:
+            self.command(moved / NAME, option, success=False)
+            self.assertEqual(self.entry.read_text(), 'unrelated')
+
+    def test_startup_errors(self):
+        for node in [self.home / 'missing', '/usr/bin/false']:
+            result = self.command(ROOT / NAME, '--node', node, success=False)
+            self.assertIn('Node.js 22', result.stderr)
+        result = self.command(ROOT / NAME, '--browser', PROMPT_LIBRARY_PORT='65536', success=False)
+        self.assertIn('PROMPT_LIBRARY_PORT', result.stderr)
+        self.assertFalse(self.data.exists())
+
+    def build(self):
+        result = self.command('/usr/bin/python3', '-IB', ROOT / 'tools/build-linux.py', self.home)
+        path = self.home / 'JAM AI Prompt Library-Linux.tar.gz'
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertIn(digest, result.stdout)
+        self.command('/usr/bin/python3', '-IB', ROOT / 'tools/build-linux.py', self.home, success=False)
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
+        assets = self.command(NODE, '--input-type=module', '--eval',
+                              "import {assets} from " + json.dumps((ROOT / 'App/assets.mjs').as_uri()) + "; "
+                              "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
+        expected = {
+            NAME, 'README.md', 'App/linux/desktop.py', 'App/linux/bridge.mjs',
+            'App/linux/' + APP_ID + '.svg', 'App/server.mjs', 'App/assets.mjs',
+            'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
+            *('App/public/' + x for x in json.loads(assets)),
+            *re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text()),
+        }
+        with tarfile.open(path) as archive:
+            self.assertCountEqual(archive.getnames(), ['JAM AI Prompt Library/' + x for x in expected])
+            for member in archive:
+                self.assertTrue(member.isfile())
+                self.assertFalse(member.uname or member.gname)
+                name = member.name.split('/', 1)[1]
+                self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
+                self.assertEqual(archive.extractfile(member).read(), (ROOT / name).read_bytes())
+            archive.extractall(self.home, filter='data')
+        return self.home / 'JAM AI Prompt Library'
+
+    def test_browser_open_failure_stops_new_server(self):
+        opener = self.home / 'gio'
+        opener.write_text('#!/bin/sh\necho "$2" > "$HOME/url"\nexit 1\n')
+        opener.chmod(0o700)
+        failed = self.command(ROOT / NAME, '--browser', success=False,
+                              PATH=f'{self.home}:{os.environ["PATH"]}')
+        self.assertIn('Could not open your browser', failed.stderr)
+        url = (self.home / 'url').read_text().strip()
+        self.assertRegex(url, r'^http://127\.0\.0\.1:\d+/$')
+        connection = http.client.HTTPConnection('127.0.0.1', int(url.split(':')[-1][:-1]), timeout=2)
+        try:
+            with self.assertRaises(ConnectionRefusedError):
+                connection.connect()
+        finally:
+            connection.close()
+
+    def test_archive_browser_launch_conflict_and_upgrade(self):
+        package = self.build()
+        # Intercept only browser dispatch. The packaged server and storage are real.
+        opener = self.home / 'gio'
+        opener.write_text('#!/bin/sh\ntest "$1" = open && echo "$2" > "$HOME/url"\n')
+        opener.chmod(0o700)
+        self.env['PATH'] = f'{self.home}:{os.environ["PATH"]}'
+        for revision in [0, 1]:
+            launcher = package / NAME
+            self.command(launcher, '--browser')
+            url = (self.home / 'url').read_text().strip()
+            self.assertRegex(url, r'^http://127\.0\.0\.1:\d+/$')
+            port = url.split(':')[-1][:-1]
+
+            def request(route, body=None):
+                connection = http.client.HTTPConnection('127.0.0.1', int(port), timeout=5)
+                try:
+                    if body is None:
+                        connection.request('GET', route)
+                    else:
+                        connection.request('POST', route, json.dumps(body),
+                                           {'Content-Type': 'application/json', 'X-Prompt-Library': '1'})
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    return json.loads(response.read())
+                finally:
+                    connection.close()
+
+            try:
+                self.assertEqual(request('/api/library')['revision'], revision)
+                self.command(launcher, '--browser', PROMPT_LIBRARY_PORT=port)
+                self.command(launcher, '--browser', PROMPT_LIBRARY_PORT=port,
+                             PROMPT_LIBRARY_DATA=str(self.home / 'library'), success=False)
+                if revision == 0:
+                    request('/api/library', {'revision': 0, 'action': 'createStory',
+                                             'values': {'title': 'Example'}})
+            finally:
+                self.assertTrue(request('/api/shutdown', {})['stopping'])
+                for _ in range(50):
+                    try:
+                        request('/api/status')
+                    except ConnectionRefusedError:
+                        break
+                    time.sleep(.05)
+                else:
+                    self.fail('The test server did not stop.')
+            package = package.rename(self.home / f'Updated {revision}')
+
+
+if __name__ == '__main__':
+    unittest.main()

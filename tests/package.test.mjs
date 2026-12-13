@@ -14,6 +14,25 @@ const launcher = 'AI Prompt Library Offline.exe';
 const restore = 'App/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
+const originals = ['README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
+  'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
+  'App/desktop/package.json', 'App/desktop/appearance.cjs', 'App/desktop/main.mjs', 'App/desktop/window-state.mjs',
+  ...Array.from(assets.values(), ([name]) => 'App/public/' + name)];
+const manual = readFileSync(join(root, 'README.md'), 'utf8');
+const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
+
+test('Windows ZIP manifest covers the shared assets, desktop and browser entry points', () => {
+  const script = readFileSync(join(root, build), 'utf8');
+  const files = script.match(/\$files\s*=\s*@\(([^)]+)\)/)?.[1];
+  assert.ok(files);
+  assert.deepEqual(Array.from(files.matchAll(/'([^']+)'/g), match => match[1]).sort(), [...originals].sort());
+  assert.ok(images.length);
+  for (const name of images) assert.match(name, /^docs\/screenshots\/[a-zA-Z0-9_-]+\.(png|jpg|webp)$/);
+  for (const name of [...originals, ...images]) assert.ok(existsSync(join(root, name)), name);
+  const desktop = JSON.parse(readFileSync(join(root, 'App/desktop/package.json'), 'utf8'));
+  assert.ok(originals.includes('App/desktop/' + desktop.main));
+});
+
 function isolated(run) {
   const base = realpathSync(tmpdir());
   const dir = mkdtempSync(join(base, 'JAM démo '));
@@ -79,12 +98,6 @@ test('portable preview extracts only application files, licensed runtime and lin
     assert.deepEqual(readdirSync(extracted), [product]);
     assert.deepEqual(readdirSync(join(extracted, product)).sort(), [launcher, 'App']);
     const app = join(extracted, product, 'App');
-    const originals = ['README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
-      'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
-      'App/desktop/package.json', 'App/desktop/appearance.cjs', 'App/desktop/main.mjs', 'App/desktop/window-state.mjs',
-      ...Array.from(assets.values(), ([name]) => 'App/public/' + name)];
-    const manual = readFileSync(join(root, 'README.md'), 'utf8');
-    const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
     assert.ok(images.length);
     const expected = new Set(['desktop/icon.ico']);
     for (const file of [...originals, ...images]) {

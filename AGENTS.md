@@ -8,6 +8,12 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 - `Start AI Prompt Library.cmd` starts the loopback Node server. `AI Prompt Library Offline.exe` is built locally from `App/desktop/Launcher.cs` and opens Electron. Both use `App/public`, `App/assets.mjs` and the shared storage worker. Keep the browser and desktop asset list, portable builder and package tests in step.
 - Preserve `App/data`, including the live library, private recovery files and desktop profile. Keep prompts, stories, drafts, exports, backups, credentials, machine details, logs, generated launchers, runtime and dependencies out of Git. Never print private values. Test with synthetic data in an isolated `PROMPT_LIBRARY_DATA`, separate browser profile and unused `PROMPT_LIBRARY_PORT`. Clean up only your own files and processes in finally blocks and verify removal.
 
+## Cross-platform development
+
+- Maintain Windows x64 and Linux (Zorin OS 18) together on this branch. Share the UI, catalog, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows setup uses `App/tools/Restore-Desktop.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
+- Linux uses system Python 3, GTK 4.10+, WebKitGTK 6.0 and Node.js 22+. Run `./jam-ai-prompt-library` or add `--browser`. Keep GTK and its private Node bridge in `App/linux`. Window placement belongs to the compositor. Preserve separate XDG data, cache and state, native contrast and live appearance. Never copy a Windows profile into Linux.
+- Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with Playwright on each affected platform. On Linux also run `python3 -IB tests/test_linux_launcher.py` and `python3 -IB tests/linux_desktop.py`. Build a separate Linux archive with `python3 -IB tools/build-linux.py OUTPUT_DIRECTORY`. Follow Development.md for revision checks, display testing and Windows-only validation. Keep both manifests, tests, screenshots and the manual aligned. Report which platforms actually ran.
+
 ## Authorized development
 
 1. From the repository root inspect status, staged and unstaged changes, untracked files, history, branch and upstream. On Windows run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\App\tools\Sync-Project.ps1` before edits. On Linux use the shared sync helper. Re-read updated instructions. A clean HEAD is the baseline. Preserve unrelated edits and partial staging with separate local-only checkpoints per the global policy.
@@ -16,6 +22,8 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 4. Verify the Git identity. In a fresh owner clone use repository-local `JramJAM` and `49222146+JramJAM@users.noreply.github.com`. Review candidate files, stage explicit paths, inspect the full staged diff, run `git diff --cached --check` and `git ls-files -ci --exclude-standard`. Commit only validated task work.
 
 ## Portable privacy checks
+
+Include the default Linux library in privacy scans. For the scanner, Git commit and shared helper commands on Linux, set `PROMPT_LIBRARY_DATA` to the absolute XDG data directory plus `/jam-ai-prompt-library` (default `$HOME/.local/share/jam-ai-prompt-library`) as shown in Development.md. Also scan any separate override independently. Scope this variable to privacy and Git commands only. Never point tests at a live library. The reviewed scanner is pinned by the shared helper. Keep unapproved screenshots in `docs/screenshots/review/` until image and scanner updates are authorized together.
 
 Run `python3 -I -B tools/linux_privacy.py --staged` from the checkout root before committing on Linux. Before displaying outgoing patches, run `python3 -I -B tools/linux_privacy.py --range origin/main..HEAD`. Stop if a check fails. Review all outgoing commits, paths, author details, messages and binary files. Publish only the reviewed revision with the shared sync helper. Follow [the privacy checks](docs/Development.md#portable-privacy-checks) for test instructions. Never copy a private library to another computer to run a scan.
 

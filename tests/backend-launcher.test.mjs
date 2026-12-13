@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -84,24 +84,37 @@ test('incomplete application files show recovery instructions instead of an empt
   }
 });
 
-test('Windows launchers isolate data, reuse the correct server and preserve local and forwarded requests',
-  { skip: process.platform !== 'win32' }, async () => {
-    const port = await freePort();
+const linux = process.platform === 'linux';
+test(linux ? 'Linux browser server uses isolated data and preserves local and forwarded requests'
+  : 'Windows launchers isolate data, reuse the correct server and preserve local and forwarded requests',
+  { skip: !linux && process.platform !== 'win32' }, async () => {
+    let port = linux ? 0 : await freePort();
+    let child;
     const { dir: data, cleanup } = await isolate('JAM browser é ');
-    const instance = createHash('sha256').update([app, data].join('\n').toLowerCase()).digest('hex');
+    const paths = [app, data].join('\n');
+    const instance = createHash('sha256').update(linux ? paths : paths.toLowerCase()).digest('hex');
     const get = (...args) => localRequest(port, ...args);
     const ours = async () => {
       try { return JSON.parse((await get('/api/status')).data).instance === instance; }
       catch { return false; }
     };
     try {
-      const start = await launch(data, port, true);
-      assert.equal(start.code, 0, start.output);
-      assert.ok(await ours(), start.output);
-      assert.equal((await launch(data, port)).code, 0);
-      const other = await launch(join(data, 'other'), port);
-      assert.notEqual(other.code, 0);
-      assert.match(other.output, /another app or library/i);
+      if (linux) {
+        child = spawn(process.execPath, [join(app, 'server.mjs')], {
+          cwd: data, env: { ...process.env, PROMPT_LIBRARY_DATA: data, PROMPT_LIBRARY_PORT: '0' },
+        });
+        const [output] = await once(child.stdout, 'data', { signal: AbortSignal.timeout(10000) });
+        port = Number(output.toString().trim());
+        assert.ok(await ours());
+      } else {
+        const start = await launch(data, port, true);
+        assert.equal(start.code, 0, start.output);
+        assert.ok(await ours(), start.output);
+        assert.equal((await launch(data, port)).code, 0);
+        const other = await launch(join(data, 'other'), port);
+        assert.notEqual(other.code, 0);
+        assert.match(other.output, /another app or library/i);
+      }
       const library = await get('/api/library');
       assert.equal(library.status, 200);
       assert.equal(library.headers['cache-control'], 'no-store');
@@ -157,7 +170,65 @@ test('Windows launchers isolate data, reuse the correct server and preserve loca
           assert.equal(await ours(), false, 'Test server must close');
         }
       } finally {
+        if (child?.exitCode === null && child.signalCode === null) {
+          const exit = once(child, 'exit');
+          child.kill();
+          await exit;
+        }
         await cleanup();
       }
+    }
+  });
+
+test('Linux shares a crash-safe lock between working directories and isolates XDG state',
+  { skip: !linux }, async () => {
+    const { dir, cleanup } = await isolate('JAM storage 資料 ');
+    const cwd = join(dir, 'Read only');
+    const data = join(dir, 'Data', 'jam-ai-prompt-library');
+    const database = join(data, 'library.json');
+    const state = join(dir, 'State', 'jam-ai-prompt-library');
+    const lock = createServer();
+    let child;
+    try {
+      await mkdir(cwd, { mode: 0o500 });
+      lock.listen('\0ai-prompt-library-' + createHash('sha256').update(database).digest('hex'));
+      await once(lock, 'listening');
+      child = spawn(process.execPath, [join(app, 'server.mjs')], {
+        cwd, env: {
+          ...process.env, HOME: dir, XDG_DATA_HOME: join(dir, 'Data'), XDG_STATE_HOME: join(dir, 'State'),
+          PROMPT_LIBRARY_DATA: '', PROMPT_LIBRARY_PORT: '0',
+        },
+      });
+      const [output] = await once(child.stdout, 'data', { signal: AbortSignal.timeout(10000) });
+      const port = Number(output.toString().trim());
+      const get = (...args) => localRequest(port, ...args);
+      for (let i = 0; i < 100 && !await stat(data).catch(() => null); i++) await delay(20);
+      assert.equal((await stat(data)).mode & 0o777, 0o700);
+      await delay(100);
+      await assert.rejects(stat(database), { code: 'ENOENT' });
+      assert.equal((await get('/api/status')).status, 200);
+      await new Promise(resolve => lock.close(resolve));
+      const library = JSON.parse((await get('/api/library')).data);
+      assert.equal(library.prompts.length, 6);
+      assert.equal((await stat(database)).mode & 0o777, 0o600);
+      await writeFile(join(data, 'backups'), 'blocked');
+      assert.equal((await get('/api/library', post, JSON.stringify({
+        action: 'import', revision: 0, values: { mode: 'merge', library },
+      }))).status, 500);
+      assert.equal((await stat(state)).mode & 0o777, 0o700);
+      assert.equal((await stat(join(state, 'server-error.log'))).mode & 0o777, 0o600);
+      await assert.rejects(stat(join(data, 'server-error.log')), { code: 'ENOENT' });
+      const exit = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
+      child.kill('SIGTERM');
+      assert.deepEqual(await exit, [0, null]);
+    } finally {
+      if (lock.listening) await new Promise(resolve => lock.close(resolve));
+      if (child?.exitCode === null && child.signalCode === null) {
+        const exit = once(child, 'exit');
+        child.kill('SIGKILL');
+        await exit;
+      }
+      await chmod(cwd, 0o700);
+      await cleanup();
     }
   });

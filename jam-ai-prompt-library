@@ -1,0 +1,191 @@
+#!/usr/bin/python3 -IB
+"""Start the Linux library or register this folder in the applications menu."""
+import argparse
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+TITLE = 'JAM AI Prompt Library'
+APP_ID = 'io.github.JramJAM.PromptLibrary'
+LAUNCHER = Path(__file__).resolve()
+APP = LAUNCHER.parent / 'App'
+DESKTOP = APP / 'linux' / 'desktop.py'
+ICON = APP / 'linux' / (APP_ID + '.svg')
+DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', ''))
+if not DATA_HOME.is_absolute():
+    DATA_HOME = Path.home() / '.local/share'
+ENTRY = DATA_HOME / 'applications' / (APP_ID + '.desktop')
+MARKER = 'X-JAM-PromptLibrary-Managed=true'
+
+
+def find_node(explicit):
+    candidates = [explicit] if explicit else [
+        shutil.which('node'), Path.home() / '.local/bin/node',
+        '/usr/local/bin/node', '/usr/bin/node',
+        # As with Windows, allow an already installed desktop runtime as a fallback.
+        '/usr/lib/chatgpt/resources/node',
+    ]
+    for path in filter(None, candidates):
+        try:
+            path = os.path.abspath(os.path.expanduser(path))
+            result = subprocess.run([path, '--version'], timeout=5, capture_output=True)
+            version = re.fullmatch(rb'v(\d+)\.\d+\.\d+', result.stdout.strip())
+            if not result.returncode and version and int(version[1]) >= 22:
+                return path
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+    raise RuntimeError('Install Node.js 22 or newer, or use --node with the path to its executable. '
+                       'Run --install again if you moved Node.js.')
+
+
+def check_desktop():
+    if not DESKTOP.is_file() or not (DESKTOP.parent / 'bridge.mjs').is_file():
+        raise RuntimeError('Missing desktop files. Extract the entire application folder again.')
+    try:
+        import gi
+        gi.require_version('Gtk', '4.0')
+        gi.require_version('WebKit', '6.0')
+        gi.require_version('Soup', '3.0')
+        from gi.repository import Gtk, Soup, WebKit
+        if Gtk.check_version(4, 10, 0):
+            raise RuntimeError('GTK 4.10 or newer is required. Use --browser on older desktops.')
+    except (ImportError, ValueError):
+        raise RuntimeError('Install python3-gi, gir1.2-gtk-4.0 and gir1.2-webkit-6.0, '
+                           'or open the library with --browser.')
+
+
+def desktop_arg(path):
+    # Escape Exec syntax first, then desktop-entry string syntax. Never run a shell.
+    text = re.sub(r'(["`$\\])', r'\\\1', str(path))
+    return '"' + text.replace('%', '%%').replace('\\', '\\\\') + '"'
+
+
+def menu(node):
+    if ENTRY.is_symlink() or (ENTRY.exists() and (
+            not ENTRY.is_file() or MARKER not in ENTRY.read_text(encoding='utf-8').splitlines())):
+        raise RuntimeError('A different menu entry already exists. It has been left alone.')
+    if node is None:
+        ENTRY.unlink(missing_ok=True)
+        print('Menu shortcut removed. Your library and settings are unchanged.')
+        return
+    if not ICON.is_file() or not (str(LAUNCHER) + node).isprintable():
+        raise RuntimeError('Check the application icon and use paths without control characters.')
+    icon = str(ICON).replace('\\', '\\\\')
+    content = f"""[Desktop Entry]
+Type=Application
+Name={TITLE}
+Comment=Organize prompts, templates and stories offline
+Exec=/usr/bin/python3 -IB {desktop_arg(LAUNCHER)} --node {desktop_arg(node)} --gui-errors
+Icon={icon}
+Terminal=false
+Categories=Utility;TextEditor;
+StartupWMClass={APP_ID}
+{MARKER}
+"""
+    ENTRY.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=ENTRY.parent, delete=False) as temp:
+        try:
+            temp.write(content.encode('utf-8'))
+            temp.close()
+            os.replace(temp.name, ENTRY)
+        finally:
+            Path(temp.name).unlink(missing_ok=True)
+    print(f'Open {TITLE} from the applications menu. Keep this folder in place.')
+
+
+def running(port, identity):
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=1)
+    try:
+        connection.request('GET', '/api/status')
+        response = connection.getresponse()
+        if response.status == 200 and json.loads(response.read(1025)) == {'instance': identity}:
+            return True
+    except ConnectionRefusedError:
+        return False
+    except (OSError, ValueError, http.client.HTTPException):
+        pass
+    finally:
+        connection.close()
+    raise RuntimeError('Another app or library is using this port. Select End in the '
+                       'original library or choose a different PROMPT_LIBRARY_PORT.')
+
+
+def browser(node):
+    value = os.environ.get('PROMPT_LIBRARY_PORT') or '8765'
+    if not re.fullmatch('[0-9]{1,5}', value) or int(value) > 65535:
+        raise RuntimeError('Set PROMPT_LIBRARY_PORT to a number from 1 to 65535 or 0 for a free port.')
+    port = int(value)
+    data = os.environ.get('PROMPT_LIBRARY_DATA') or DATA_HOME / 'jam-ai-prompt-library'
+    identity = hashlib.sha256(f'{APP}\n{os.path.abspath(data)}'.encode()).hexdigest()
+    process = None
+    try:
+        if not port or not running(port, identity):
+            process = subprocess.Popen(
+                [node, APP / 'server.mjs'], start_new_session=True, umask=0o077, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL if port else subprocess.PIPE, stderr=subprocess.DEVNULL)
+            if not port:
+                with process.stdout as output:
+                    if select.select([output], [], [], 5)[0]:
+                        port = int(output.readline(8) or 0)
+            for _ in range(50):
+                if not port or process.poll() is not None:
+                    break
+                if running(port, identity):
+                    break
+                time.sleep(.1)
+            if not port or not running(port, identity):
+                raise RuntimeError('The browser library did not start. Check the application files and port.')
+        url = f'http://127.0.0.1:{port}/'
+        opener = ['gio', 'open'] if shutil.which('gio') else ['xdg-open']
+        try:
+            subprocess.run([*opener, url], timeout=15, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            raise RuntimeError('Could not open your browser. Check your default browser and try again.')
+        print(f'Library running at {url} — select End in the library to stop it.')
+    except BaseException:
+        if process is not None and process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--install', action='store_true', help='add or update the menu shortcut')
+    mode.add_argument('--uninstall', action='store_true', help='remove only the menu shortcut')
+    mode.add_argument('--browser', action='store_true', help='open the local server in your default browser')
+    parser.add_argument('--node', help='path to Node.js 22 or newer')
+    parser.add_argument('--gui-errors', action='store_true', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.uninstall:
+        return menu(None)
+    node = find_node(args.node)
+    if args.browser:
+        return browser(node)
+    check_desktop()
+    if args.install:
+        return menu(node)
+    os.execl('/usr/bin/python3', '/usr/bin/python3', '-IB', str(DESKTOP), node)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        message = str(error) if isinstance(error, RuntimeError) else (
+            'Could not start or update the library. Check the application files and folder permissions.')
+        print(message, file=sys.stderr)
+        if '--gui-errors' in sys.argv and shutil.which('zenity'):
+            subprocess.run(['zenity', '--error', '--title', TITLE, '--text', message])
+        sys.exit(1)

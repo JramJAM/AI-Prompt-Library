@@ -45,23 +45,56 @@ test('catalog text and keyboard indicators contrast with their matching surfaces
 
 // Exercise the pre-paint code without a desktop profile or a live browser.
 async function start(preference, response = catalog) {
-  const root = { dataset: {}, style: { setProperty() {}, removeProperty() {} } };
+  const root = {
+    dataset: {},
+    style: { setProperty(key, value) { this[key] = value; }, removeProperty(key) { delete this[key]; } },
+    toggleAttribute(key, value) { this[key] = value; },
+  };
   const contrast = { matches: false, addEventListener(_name, listener) { this.notify = listener; } };
-  let nativeMode;
+  let nativeMode, updateDesktop;
   runInNewContext(appearance, {
     AbortSignal,
     fetch: async () => ({ ok: true, json: async () => response }),
     localStorage: { getItem: () => preference },
     matchMedia: query => query.includes('forced-colors') ? contrast : { addEventListener() {} },
     document: { documentElement: root, addEventListener() {} },
-    window: { desktopAppearance: { setTheme: mode => { nativeMode = mode; } }, addEventListener() {} },
+    window: {
+      desktopAppearance: { setTheme: mode => { nativeMode = mode; } },
+      addEventListener(name, handler) { if (name === 'desktop-style') updateDesktop = handler; },
+    },
   });
   await setImmediate();
   return {
+    root,
+    setDesktop(detail) { updateDesktop({ detail }); },
     current: () => [nativeMode, root.dataset.theme, root.dataset.customTheme],
     setContrast(enabled) { contrast.matches = enabled; contrast.notify(); },
   };
 }
+
+test('Linux desktop updates font, accent and scheme live, suspending saved overrides during high contrast', async () => {
+  const custom = catalog.themes.find(theme => theme.appearance === 'dark');
+  for (const preference of [null, 'light', 'dark', custom.id]) {
+    const app = await start(preference);
+    const saved = app.current();
+    app.setDesktop({ dark: false, contrast: false, accent: 'rgb(20,80,160)', font: 'Example Sans' });
+    assert.equal(app.root.dataset.systemScheme, 'light');
+    assert.equal(app.root.style['--accent-source'], 'rgb(20,80,160)');
+    assert.match(app.root.style.fontFamily, /Example Sans/);
+    assert.deepEqual(app.current(), saved);
+    app.setDesktop({ dark: true, contrast: true, accent: 'rgb(20,80,160)' });
+    assert.equal(app.root.dataset.systemScheme, 'dark');
+    assert.equal(app.root.style['--accent-source'], 'Highlight');
+    assert.equal(app.root['data-high-contrast'], true);
+    assert.equal(app.root['data-opaque'], true);
+    assert.deepEqual(app.current(), ['system', undefined, undefined]);
+    app.setDesktop({ dark: true, contrast: false, accent: 'rgb(160,80,20)' });
+    assert.equal(app.root['data-high-contrast'], false);
+    assert.equal(app.root['data-opaque'], false);
+    assert.equal(app.root.style['--accent-source'], 'rgb(160,80,20)');
+    assert.deepEqual(app.current(), saved);
+  }
+});
 
 test('missing or invalid themes fall back to system without rewriting the preference', async () => {
   const theme = catalog.themes[0];

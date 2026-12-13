@@ -1,6 +1,32 @@
 # Building and checking JAM AI Prompt Library
 
-## Build and test
+## Linux desktop and browser
+
+The Linux target is Zorin OS 18 (Ubuntu 24.04 base). Tested on x86-64 Zorin 18.2 with Python 3.12, PyGObject 3.48, GTK 4.14, WebKitGTK 2.52 (API 6.0), libsoup 3.4 and Node.js 24.22.3. Use Node 22+ and system Python 3.9+ with GTK 4.10+ and current WebKitGTK. The Zorin packages are `python3-gi`, `gir1.2-gtk-4.0` and [`gir1.2-webkit-6.0`](https://packages.ubuntu.com/noble/gir1.2-webkit-6.0) including Soup 3. The base distribution's Node package may be too old. Use a [supported Node.js binary](https://nodejs.org/en/download) or pass `--node` with an absolute executable path. The launcher probes PATH, user and system locations and an existing ChatGPT Node runtime if available. It downloads nothing.
+
+- `./jam-ai-prompt-library` opens a [GTK application](https://docs.gtk.org/gtk4/class.Application.html) and a sandboxed [WebKitGTK network session](https://webkitgtk.org/reference/webkit2gtk/2.39.91/migrating-to-webkitgtk-6.0.html). GTK handles activation, sizing, shortcuts and file dialogs. The compositor places the window. The offline window uses `library://offline/` and a private pipe to `App/linux/bridge.mjs`. The bridge and Windows Electron share the asset allowlist, storage API, worker and frontend. Only browser mode runs the loopback HTTP server. `--browser` dispatches through GIO or xdg-open. Leave Tailscale configuration to the user.
+- Use the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) with the suffix `jam-ai-prompt-library`. Data holds the library, backups and WebKit profile including local storage for settings and drafts. State holds window bounds and server errors. Cache holds WebKit cache. No additional settings file is required. Both modes use the same [Linux abstract socket](https://nodejs.org/api/net.html#ipc-support) lock on the local machine. Use export/import across devices. Do not share a live file across hosts.
+- To test manually, use a fresh temporary directory for `PROMPT_LIBRARY_DATA` and separate XDG data, config, state and cache roots. Set `PROMPT_LIBRARY_PORT=0` for a free browser port and isolate the browser profile. Leave system security and the user's desktop settings intact. Verify activation twice, close normally, reopen and check the saved state. Use `--install` and `--uninstall` only under a disposable XDG data root for tests. Remove the temporary profile after all windows and workers exit.
+
+Run the following from the root with Node and Playwright 1.62.1 available. Install the matching sandboxed Chromium headless shell with the Playwright CLI (`playwright install chromium --only-shell`) in an isolated development environment. No runtime npm packages are needed.
+
+```sh
+node --test tests/*.test.mjs
+node tests/ui.mjs
+python3 -IB tests/test_linux_launcher.py -v
+python3 -IB tests/linux_desktop.py
+GDK_BACKEND=x11 python3 -IB tests/linux_desktop.py
+```
+
+The GTK test needs a graphical session. It uses a temporary library, simulated file selections, real WebKit edits, native export writes and a fresh process to check preferences. The X11 backend under Wayland exercises XWayland. Record standalone Xorg and multi-monitor results separately. Chromium simulates clipboard writes and appearance changes. Check a real clipboard on an isolated display. Run Windows-only tests on Windows.
+
+## Linux package
+
+From the root, run `python3 -IB tools/build-linux.py OUTPUT_DIRECTORY` using an existing directory outside the checkout. For the exact reviewed HEAD append `--reviewed-head "$(git rev-parse HEAD)"`. This creates `JAM AI Prompt Library-Linux.tar.gz` from the application allowlist, with the executable launcher, shared source, Linux host, icon, manual and referenced images. It contains no system libraries, Node, Python, Electron or other third-party runtimes. The builder verifies the archive and prints SHA-256. Keep previews private.
+
+Extract to a fresh folder and check the launcher, menu entry, offline edits and browser server. Move it to a different path including spaces and Unicode, register the shortcut again and verify the same synthetic library and preferences reopen. Keep Windows distribution and runtime notices separate.
+
+## Windows build and test
 
 Use Windows x64 with Windows PowerShell 5.1, the 64-bit .NET Framework 4.x C# compiler, Git and Node.js 22 or later. Run commands from the project root. Use a fresh checkout in a short, writable path for a release build. The app has no npm runtime dependencies.
 
@@ -10,6 +36,17 @@ Use Windows x64 with Windows PowerShell 5.1, the 64-bit .NET Framework 4.x C# co
 4. For additional manual testing, point `PROMPT_LIBRARY_DATA` to a fresh private test directory and set `PROMPT_LIBRARY_PORT` to an unused local port. Use an isolated browser profile. Close both applications and remove only the test directories that you created.
 
 ## Portable privacy checks
+
+On Linux, the pinned scanner checks `App/data` and `PROMPT_LIBRARY_DATA`. Run checks for an existing override first if present. In a separate shell for Git and privacy commands only, include the normal Linux library in the same checks, hooks and synchronization.
+
+```sh
+case "$XDG_DATA_HOME" in
+  /*) export PROMPT_LIBRARY_DATA="$XDG_DATA_HOME/jam-ai-prompt-library" ;;
+  *) export PROMPT_LIBRARY_DATA="$HOME/.local/share/jam-ai-prompt-library" ;;
+esac
+```
+
+Never use that shell for launches or tests. The shared synchronization tool pins the scanner checksum. Review new captures under `docs/screenshots/review/` locally. Moving a new image into the public manual requires coordinated approval of the new blob ID and shared scanner pin.
 
 The Git checks work independently of the Windows desktop build. Use Python 3.9 or newer, Git and a complete checkout. From the repository root run the following commands. On Windows substitute your installed Python executable for `python3` and retain the existing PowerShell checks during synchronization.
 

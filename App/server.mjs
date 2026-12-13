@@ -1,21 +1,23 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, lstatSync } from 'node:fs';
+import { appendFileSync, lstatSync, mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { assets, checkAssets } from './assets.mjs';
-import { closeLibrary, dataDirectory, libraryRequest } from './store.mjs';
+import { closeLibrary, dataDirectory, libraryRequest, stateDirectory } from './store.mjs';
 
 const port = process.env.PROMPT_LIBRARY_PORT || '8765';
-const instance = createHash('sha256').update([import.meta.dirname, dataDirectory].join('\n').toLowerCase()).digest('hex');
+const paths = [import.meta.dirname, dataDirectory].join('\n');
+const instance = createHash('sha256').update(process.platform === 'linux' ? paths : paths.toLowerCase()).digest('hex');
 let maintenance;
 
 function logFailure(message) {
   // Write only fixed diagnostics, never request bodies, system errors or paths.
   try {
-    const path = resolve(dataDirectory, 'server-error.log');
+    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
+    const path = resolve(stateDirectory, 'server-error.log');
     const log = lstatSync(path, { throwIfNoEntry: false });
-    if (log && !log.isFile()) return;
+    if (log && (!log.isFile() || log.nlink !== 1)) return;
     appendFileSync(path, new Date().toISOString() + ' ' + message + '\n', {
       flag: log?.size >= 64 * 1024 ? 'w' : 'a', mode: 0o600,
     });
@@ -90,9 +92,7 @@ const server = createServer({ requestTimeout: 60_000, headersTimeout: 10_000 }, 
       const command = await readBody(request);
       if (pathname === '/api/shutdown') {
         response.setHeader('Connection', 'close');
-        clearInterval(maintenance);
-        server.close(() => closeLibrary());
-        setTimeout(() => server.closeAllConnections(), 5000).unref();
+        shutdown();
         return json(response, 200, { stopping: true });
       }
       const result = await libraryRequest(command);
@@ -123,6 +123,13 @@ const server = createServer({ requestTimeout: 60_000, headersTimeout: 10_000 }, 
   }
 });
 
+function shutdown() {
+  if (!server.listening) return;
+  clearInterval(maintenance);
+  server.close(() => closeLibrary());
+  setTimeout(() => server.closeAllConnections(), 5000).unref();
+}
+
 server.on('error', () => {
   logFailure('Cannot start the local server. Check whether another application is using this port.');
   process.exitCode = 1;
@@ -132,6 +139,10 @@ if (!/^\d{1,5}$/.test(port) || Number(port) > 65535) {
   process.exitCode = 1;
 } else {
   server.listen(Number(port), '127.0.0.1', () => {
+    if (process.platform === 'linux') {
+      process.once('SIGINT', shutdown);
+      process.once('SIGTERM', shutdown);
+    }
     if (Number(port) === 0) console.log(server.address().port);
     const clean = async () => {
       const result = await libraryRequest(undefined, 'maintenance');

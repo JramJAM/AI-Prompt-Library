@@ -75,11 +75,23 @@
     apply();
   }
 
+  let desktop;
+  window.addEventListener('desktop-style', ({ detail }) => {
+    desktop = detail;
+    root.dataset.systemScheme = desktop.dark ? 'dark' : 'light';
+    root.toggleAttribute('data-high-contrast', desktop.contrast);
+    root.toggleAttribute('data-opaque', desktop.contrast);
+    root.style.setProperty('--accent-source', desktop.contrast ? 'Highlight' : desktop.accent || 'Highlight');
+    if (desktop.font) root.style.fontFamily = JSON.stringify(desktop.font) + ', system-ui, sans-serif';
+    apply();
+  });
+
   function apply() {
+    const highContrast = contrast.matches || desktop?.contrast;
     const selected = themes.get(preference);
     const manual = modes.includes(preference) ? preference : null;
-    const theme = contrast.matches ? undefined : selected;
-    const mode = contrast.matches ? null : theme?.appearance ?? manual;
+    const theme = highContrast ? undefined : selected;
+    const mode = highContrast ? null : theme?.appearance ?? manual;
     if (root.dataset.customTheme !== theme?.id) {
       setPalette(root, theme);
       if (theme) root.dataset.customTheme = theme.id;
@@ -94,18 +106,18 @@
       window.desktopAppearance?.setTheme(source);
     }
     if (!toggle) return;
-    const isDark = mode ? mode === 'dark' : dark.matches;
+    const isDark = mode ? mode === 'dark' : desktop?.dark ?? dark.matches;
     toggle.setAttribute('aria-pressed', String(isDark));
-    toggle.disabled = contrast.matches;
-    toggle.title = contrast.matches ? 'Windows contrast colors are active' :
+    toggle.disabled = !!highContrast;
+    toggle.title = highContrast ? 'System contrast colors are active' :
       'Switch to ' + (isDark ? 'light' : 'dark') + ' mode' +
       (theme ? ' and leave ' + theme.name : mode ? '. Shift-click to follow the system.' : ' (following the system)');
 
-    // A pinned light/dark override is distinct from automatically following Windows.
+    // A pinned light/dark override is distinct from automatically following the system.
     for (const radio of options.querySelectorAll('input')) {
       radio.checked = !manual && radio.value === (selected?.id ?? 'system');
     }
-    const state = contrast.matches ? 'Windows contrast colors are active.' :
+    const state = highContrast ? 'System contrast colors are active.' :
       manual ? (isDark ? 'Dark' : 'Light') + ' mode override.' :
       selected ? selected.name + ' selected.' :
       preference && loaded ? 'Saved theme unavailable. Using System Default.' : 'System Default selected.';

@@ -62,6 +62,7 @@ temp/
 *.swp
 *~
 *.zip
+*.tar.gz
 *.7z
 *.pdb
 
@@ -74,3 +75,6 @@ temp/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Hold native captures privately until the public screenshot hashes are approved.
+/docs/screenshots/review/

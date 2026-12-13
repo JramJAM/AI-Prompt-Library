@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, readdir, readFile, rename, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { applyAction, newLibrary, purgeExpired, readLibrary } from '../App/library.mjs';
@@ -187,3 +187,33 @@ test('damaged, interrupted and blocked writes preserve the original file and rev
   assert.equal(await readFile(pending, 'utf8'), 'unfinished');
   assert.equal(await readFile(join(dir, 'backups'), 'utf8'), 'unrelated');
 });
+
+test('Linux keeps differently cased files and symbolic links intact and protects import snapshots',
+  { skip: process.platform !== 'linux' }, async t => {
+    const { dir, open, database } = await fixture(t);
+    const { libraryRequest } = await open();
+    const library = newLibrary();
+    const bytes = JSON.stringify(library);
+    const other = join(dir, 'Library.JSON');
+    await writeFile(other, bytes);
+    assert.equal((await libraryRequest()).status, 422);
+    await assert.rejects(stat(database), { code: 'ENOENT' });
+    await symlink(other, database);
+    assert.equal((await libraryRequest()).status, 503);
+    await rename(database, join(dir, 'link'));
+    await rename(other, database);
+    assert.equal((await libraryRequest()).status, 200);
+    const replace = { revision: 0, action: 'import', values: { mode: 'replace', library, confirm: true } };
+    if (process.getuid() !== 0) {
+      await chmod(database, 0o400);
+      assert.equal((await libraryRequest(replace)).status, 500);
+      assert.equal(await readFile(database, 'utf8'), bytes);
+      await chmod(database, 0o600);
+    }
+    assert.equal((await libraryRequest(replace)).status, 200);
+    const backups = join(dir, 'backups');
+    const [snapshot] = await readdir(backups);
+    assert.equal((await stat(backups)).mode & 0o777, 0o700);
+    assert.equal((await stat(join(backups, snapshot))).mode & 0o777, 0o600);
+    assert.equal(await readFile(join(backups, snapshot), 'utf8'), bytes);
+  });

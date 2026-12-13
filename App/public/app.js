@@ -1,42 +1,9 @@
 import { compareLines, editExactText, lineCount, normalizeNewlines } from './text.js';
 import { installContextMenu } from './context-menu.js';
+import { icon } from './icons.js';
+import { createRecovery } from './drafts.js';
+import { requestLibrary } from './requests.js';
 
-const paths = {
-  palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4l-.4-.4a1.9 1.9 0 0 1 1.3-3.2H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="12" r="1.35"/><circle cx="9.4" cy="8" r="1.35"/><circle cx="14" cy="7.5" r="1.35"/><circle cx="17.4" cy="10.5" r="1.35"/></g>',
-  monitor: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  library: '<rect x="4" y="5" width="6" height="14" rx="1"/><path d="M14 5v14m3-14 3 13"/>',
-  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9L12 3Z"/>',
-  pin: '<path d="m15 4 5 5-3 1-3 4v3l-1 1-7-7 1-1h3l4-3 1-3ZM9.5 14.5l-5 5"/>',
-  folder: '<path d="M3.5 6A1.5 1.5 0 0 1 5 4.5h4l2 2H19A1.5 1.5 0 0 1 20.5 8v10A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18Z"/>',
-  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
-  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
-  upload: '<path d="M12 15V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
-  download: '<path d="M12 4v11m-4-4 4 4 4-4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
-  moon: '<path d="M20 15.3A8.5 8.5 0 0 1 8.7 4a8.5 8.5 0 1 0 11.3 11.3Z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
-  sort: '<path d="M4 7h11M4 12h8m-8 5h5m8-7v9m-3-3 3 3 3-3"/>',
-  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M15 4H6a2 2 0 0 0-2 2v9"/>',
-  edit: '<path d="m14.5 6.5 3 3m-13 10L8 19l11.3-11.3a2.1 2.1 0 0 0-3-3L5 16Z"/>',
-  trash: '<path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14m-8 4v6m4-6v6"/>',
-  file: '<path d="M6 3.5h8l4 4v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1Zm8 0v5h4M9 12h6m-6 4h6"/>',
-  template: '<rect x="4" y="4.5" width="16" height="15" rx="2"/><path d="M4 9h16m-10 0v10"/>',
-  history: '<path d="M4.7 8A8.3 8.3 0 1 1 4 14m.5-10v4.5H9m3-2v6l3.5 2"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  'move-sidebars': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m3-8h8m-3-3 3 3-3 3"/>',
-  back: '<path d="M19 12H5m7-7-7 7 7 7"/>',
-  align: '<path d="M4 6h16M4 10h12m-12 4h16M4 18h12"/>',
-  code: '<path d="m8 6-5 6 5 6m8-12 5 6-5 6m-3-15-2 18"/>',
-  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
-  compare: '<path d="M4 7h15m-3-3 3 3-3 3m4 7H5m3-3-3 3 3 3"/>',
-};
-
-const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]}</svg>`;
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const html = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const option = (value, label, selected) => `<option value="${html(value ?? '')}" ${value === selected ? 'selected' : ''}>${html(label)}</option>`;
@@ -65,6 +32,13 @@ let historyView = null;
 let saving = false;
 let dragged = null;
 let toastTimer;
+let refreshing = false;
+let refreshFailed = false;
+let ending = false;
+let storyDirty = false;
+let busyForm = false;
+const offline = location.protocol === 'library:';
+if (offline) $('#close-library').title = 'Close the offline library';
 const collapsed = new Set();
 
 for (const element of document.querySelectorAll('[data-icon]')) {
@@ -93,7 +67,7 @@ sidebarPositionButton.addEventListener('click', () => {
   try { localStorage.setItem(sidebarPositionKey, side); } catch { notify('Could not save the sidebar position.', true); }
 });
 window.addEventListener('storage', event => {
-  if (event.storageArea !== localStorage) return;
+  try { if (event.storageArea !== localStorage) return; } catch { return; }
   if (event.key === sidebarPositionKey || event.key === null) applySidebarPosition(event.newValue);
 });
 
@@ -105,7 +79,7 @@ function notify(message, error = false) {
   toast.innerHTML = icon(error ? 'alert' : 'check') + `<span>${html(message)}</span>`;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 3800);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 8000 : 3800);
 }
 
 function rescueToast() {
@@ -242,14 +216,15 @@ function visiblePrompts() {
 
 function renderList(prompts = visiblePrompts()) {
   const query = search.value.trim();
-  const name = { all: 'All prompts', trash: 'Trash', favorite: 'Favorites', pinned: 'Pinned' }[view.kind] ?? (byFolder.get(view.id)?.name || byCategory.get(view.id)?.name);
+  const name = { all: 'All prompts', trash: 'Trash', favorite: 'Favorites', pinned: 'Pinned' }[view.kind] ??
+    (view.kind === 'folder' ? byFolder : byCategory).get(view.id)?.name;
   $('#collection-title').textContent = query ? 'Search results' : name;
   $('#collection-count').textContent = `${prompts.length} ${query ? (prompts.length === 1 ? 'match' : 'matches') : (prompts.length === 1 ? 'prompt' : 'prompts')}`;
   $('#collection-count').setAttribute('aria-busy', 'false');
   const card = prompt => {
     const category = byCategory.get(prompt.categoryId);
     const tone = category?.color ?? 'slate';
-    const excerpt = current(prompt).trim().replace(/\s+/g, ' ') || 'Empty prompt';
+    const excerpt = current(prompt).trimStart().slice(0, 400).replace(/\s+/g, ' ') || 'Empty prompt';
     const cardButton = `<button type="button" class="prompt-card" data-action="open-prompt" data-id="${prompt.id}" ${prompt.trashedAt ? '' : 'data-drag="prompt" draggable="true"'} aria-current="${selectedId === prompt.id}">
       <span class="card-icon tone-${tone}">${icon(categoryIcons[tone])}</span><span class="card-content"><span class="card-title-line"><span class="card-title">${html(prompt.title)}</span>${prompt.favorite ? `<span class="card-star" aria-label="Favorite">${icon('star')}</span>` : ''}</span>
       <span class="card-preview">${html(excerpt.slice(0, 200))}</span><span class="card-meta"><span class="category-dot tone-${tone}"></span><span>${html(category?.name ?? 'Uncategorized')}</span></span></span></button>`;
@@ -281,6 +256,7 @@ function renderDetail() {
   if (draft) return;
   const prompt = library.prompts.find(item => item.id === selectedId);
   if (!prompt) {
+    workspace.classList.remove('show-detail');
     detail.innerHTML = `<div class="blank-state"><span class="blank-icon">${icon('layers')}</span><h2>Select a prompt</h2><p>Open a prompt to read, edit, or copy it.</p></div>`;
     return;
   }
@@ -314,7 +290,7 @@ function renderDetail() {
     <div id="view-panel" class="text-panel" role="tabpanel" aria-labelledby="tab-${activeTab}">
       <div class="text-panel-header"><span>${icon('align')} ${title} text</span><span>Version ${history.length}</span></div>
       <pre class="prompt-text${content ? '' : ' empty-text'}"></pre>
-      <div class="text-panel-footer"><span>${count.toLocaleString()} ${count === 1 ? 'line' : 'lines'}</span><span>${[...content].length.toLocaleString()} characters</span></div>
+      <div class="text-panel-footer"><span>${count.toLocaleString()} ${count === 1 ? 'line' : 'lines'}</span><span>${(content.length - (content.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0)).toLocaleString()} characters</span></div>
     </div></div>`;
   $('.prompt-text', detail).textContent = content || (activeTab === 'template' ? 'No template saved. Use Edit to add the prompt that generated this one.' : 'This prompt is empty.');
 }
@@ -366,7 +342,7 @@ function draftChanged() {
 function discardDraft() {
   if (saving) return false;
   if (draftChanged() && !window.confirm('Discard your unsaved changes?')) return false;
-  clearRecovery('prompt');
+  recovery.clear('prompt');
   draft = null;
   return true;
 }
@@ -395,13 +371,15 @@ function renderEditor() {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const save = $('[type="submit"]', form);
+    if (saving || save.disabled) return;
+    form.inert = true;
     save.disabled = true;
     try {
       const created = draft.id === null;
       const result = await change('savePrompt', draft.id, fields);
       if (!result) return;
       selectedId = result.id;
-      clearRecovery('prompt');
+      recovery.clear('prompt');
       draft = null;
       if (!visiblePrompts().some(prompt => prompt.id === selectedId)) {
         view = { kind: 'all', id: null };
@@ -414,8 +392,11 @@ function renderEditor() {
       const message = $('#editor-error', form);
       message.textContent = error.message;
       message.hidden = false;
+      message.scrollIntoView({ block: 'nearest' });
     } finally {
       save.disabled = false;
+      form.inert = false;
+      if (form.isConnected) save.focus({ preventScroll: true });
     }
   });
 }
@@ -475,52 +456,76 @@ function changeTab(field) {
 }
 
 async function change(action, id, values) {
-  if (!library || saving) return null;
+  if (!library || saving || ending) return null;
   saving = true;
+  workspace.setAttribute('aria-busy', 'true');
+  const progress = setTimeout(() => notify(action === 'import' ? 'Importing library…' : 'Saving…'), 600);
   try {
-    const response = await fetch('/api/library', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' },
-      body: JSON.stringify({ revision: library.revision, action, id, values }),
-    });
-    const result = await response.json();
-    if (response.status === 409) {
+    const result = await requestLibrary({ command: { revision: library.revision, action, id, values } });
+    if (result.conflict) {
       adopt(result.library);
       render();
       if (historyDialog.open) renderHistory();
-      throw new Error('The library changed in another browser. Review the updated library and try again.');
+      if (draft?.id && !matchesOriginal(draft)) {
+        draft.id = null;
+        $('#prompt-editor h2').textContent = 'New prompt';
+        savePromptRecovery();
+        throw new Error('The original changed. Your edit is still here. Save it as a new prompt or cancel to review the original.');
+      }
+      if (action === 'undoStory') undoStory = null;
+      throw new Error(result.error || 'The library changed in another window. Review it and try again.');
     }
-    if (!response.ok) throw new Error(result.error);
     adopt(result.library);
     undoStory = result.undoToken ? { token: result.undoToken, revision: library.revision, action } : null;
     return result;
   } finally {
+    clearTimeout(progress);
+    workspace.removeAttribute('aria-busy');
     saving = false;
   }
 }
 
+function paused() {
+  return saving || ending || draft || formDialog.open || historyDialog.open || dragged || draggingStep;
+}
+
 async function refresh() {
-  if (saving || draft || formDialog.open || historyDialog.open) return;
+  if (refreshing || paused()) return;
+  refreshing = true;
+  const previous = library;
   try {
-    const response = await fetch('/api/library');
-    if (!response.ok) throw new Error('The library could not load.');
-    const next = await response.json();
-    if (saving || draft || formDialog.open || historyDialog.open) return;
-    if (!library || next.revision > library.revision) {
+    const next = await requestLibrary({ revision: library?.revision });
+    if (paused() || library !== previous) return;
+    if (refreshFailed && library) notify('Library reconnected');
+    refreshFailed = false;
+    if (!next.unchanged && (!library || next.revision !== library.revision)) {
+      if (!library) workspace.classList.remove('show-detail');
       adopt(next);
       render();
       if (!checkedRecovery) { checkedRecovery = true; offerRecovery(); }
     }
   } catch (error) {
-    if (library) return;
+    if (ending) return;
+    if (library) {
+      if (!refreshFailed) notify(error.message + ' The displayed copy may be out of date.', true);
+      refreshFailed = true;
+      return;
+    }
+    workspace.classList.add('show-detail');
     $('#collection-count').textContent = 'Library unavailable';
     $('#collection-count').setAttribute('aria-busy', 'false');
-    detail.innerHTML = `<div class="blank-state"><span class="blank-icon">${icon('alert')}</span><h2>Could not load the library</h2><p>Check that the server is running.</p>${button('Retry', 'retry', null)}</div>`;
+    detail.innerHTML = `<div class="blank-state" role="alert"><span class="blank-icon">${icon('alert')}</span><h2>Could not load the library</h2><p>${html(error.message)}</p>${button('Retry', 'retry', null)}</div>`;
+  } finally {
+    refreshing = false;
   }
 }
 
-function closeDialog(dialog) {
-  if (dialog === formDialog) clearRecovery('story');
+function closeDialog(dialog, cancel = false) {
+  if (dialog === formDialog) {
+    if (cancel && storyDirty && !window.confirm('Discard your unsaved story changes?')) return;
+    storyDirty = false;
+    recovery.clear('story');
+  }
   rescueToast();
   dialog.close();
 }
@@ -532,19 +537,30 @@ function openForm({ title, content, submit, glyph, onSubmit, secondary = '', dan
     ${content}<p class="dialog-error" role="alert" hidden></p><div class="dialog-actions">${secondary}${button('Cancel', 'close-form', null, 'button quiet')}
     <button type="submit" class="button ${danger ? 'danger' : 'primary'}">${glyph ? icon(glyph) : ''}${html(submit)}</button></div></form>`;
   const form = $('form', formDialog);
+  const openedRevision = library.revision;
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (busyForm || saving) return;
+    busyForm = true;
+    form.inert = true;
     const submitButton = $('[type="submit"]', form);
     submitButton.disabled = true;
     $('.dialog-error', form).hidden = true;
     try {
+      if (openedRevision !== library.revision) {
+        throw new Error('The library changed. Close this dialog and review the updated item before trying again. Copy any unfinished text first.');
+      }
       await onSubmit(new FormData(form));
     } catch (error) {
       const message = $('.dialog-error', form);
       message.textContent = error.message;
       message.hidden = false;
+      message.scrollIntoView({ block: 'nearest' });
     } finally {
+      busyForm = false;
+      form.inert = false;
       submitButton.disabled = false;
+      if (form.isConnected && formDialog.open) submitButton.focus();
     }
   });
   if (!formDialog.open) formDialog.showModal();
@@ -685,6 +701,7 @@ function renderHistory(focus = '') {
   const history = prompt[field];
   const latest = history.length - 1;
   const selected = Math.min(historyView.selected, latest);
+  historyView.selected = selected;
   const selectedVersion = history[selected];
   const baseline = historyView.baseline ?? (selected === latest ? latest - 1 : latest);
   const displayComparison = compare && latest > 0 && history[baseline] && baseline !== selected;
@@ -731,34 +748,42 @@ function renderHistory(focus = '') {
 }
 
 async function exportLibrary() {
-  await refresh();
-  if (!library) return;
-  const data = new Blob([JSON.stringify(library, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+  if (saving || ending) return notify('Wait for the current operation to finish.', true);
+  const snapshot = await requestLibrary();
+  const data = new Blob([JSON.stringify(snapshot)], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(data);
   const download = document.createElement('a');
   download.href = url;
   download.download = `AI Prompt Library ${new Date().toLocaleDateString('en-CA')}.json`;
   download.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  notify('Library exported');
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  if (data.size > 64 * 1024 * 1024) {
+    notify('Export requested. This file exceeds the 64 MB import limit. Follow the large backup recovery steps in the user guide.', true);
+  } else notify('Export requested. Check your downloads for the JSON file.');
 }
 
 async function importLibrary(file) {
   let incoming;
   try {
     if (file.size > 64 * 1024 * 1024) throw new Error('This import exceeds 64 MB.');
-    incoming = JSON.parse(await file.text());
+    incoming = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()));
   } catch (error) {
-    notify(error instanceof SyntaxError ? 'This file does not contain valid JSON.' : error.message, true);
+    notify(error instanceof SyntaxError || error instanceof TypeError ? 'This file does not contain valid UTF-8 JSON.' : error.message, true);
     return;
   }
-  if (incoming?.format !== 'ai-prompt-library' || incoming.schemaVersion !== 1 || !Array.isArray(incoming.prompts)) {
+  if (incoming?.format !== 'ai-prompt-library' || incoming.schemaVersion !== 1 ||
+      ![incoming.prompts, incoming.categories, incoming.folders, incoming.stories ?? []].every(Array.isArray)) {
     notify('Choose a JSON backup exported by AI Prompt Library.', true);
     return;
   }
+  if (paused() || document.querySelector('dialog[open]')) return notify('Finish the current edit and choose the file again.', true);
+  const counts = data => `${data.prompts.length} prompts, ${data.stories?.length ?? 0} stories, ${data.folders.length} folders, ${data.categories.length} categories`;
   openForm({
     title: 'Import library',
-    content: `<p>${html(file.name)} · ${incoming.prompts.length} ${incoming.prompts.length === 1 ? 'prompt' : 'prompts'}</p><div class="import-choices" role="group" aria-label="Import method">
+    content: `<p><strong>${html(file.name)}</strong> · ${counts(incoming)}</p>
+      <p>Current library · ${counts(library)}</p>
+      <p>A private recovery copy is saved in the data folder under backups before import. Expired Trash items are skipped.</p>
+      <div class="import-choices" role="group" aria-label="Import method">
       <label><input type="radio" name="mode" value="merge" checked><span><strong>Merge with library</strong><small>Add imported prompts and their history while keeping your existing library.</small></span></label>
       <label><input type="radio" name="mode" value="replace"><span><strong>Replace library</strong><small>Replace all stories, prompts, folders, categories, and histories with this backup.</small></span></label></div>
       <p id="replace-confirmation" hidden><label><input type="checkbox" name="confirm"> Confirm replacement of the current library</label></p>`,
@@ -766,7 +791,7 @@ async function importLibrary(file) {
     glyph: 'upload',
     onSubmit: async data => {
       if (data.get('mode') === 'replace' && !data.has('confirm')) throw new Error('Confirm replacement before importing.');
-      const result = await change('import', null, { library: incoming, mode: data.get('mode') });
+      const result = await change('import', null, { library: incoming, mode: data.get('mode'), confirm: data.has('confirm') });
       if (!result) return;
       closeDialog(formDialog);
       view = { kind: 'all', id: null };
@@ -776,7 +801,9 @@ async function importLibrary(file) {
     },
   });
   $('form', formDialog).addEventListener('change', () => {
-    $('#replace-confirmation', formDialog).hidden = $('[name="mode"]:checked', formDialog).value !== 'replace';
+    const panel = $('#replace-confirmation', formDialog);
+    panel.hidden = $('[name="mode"]:checked', formDialog).value !== 'replace';
+    if (panel.hidden) $('[name="confirm"]', panel).checked = false;
   });
 }
 
@@ -794,7 +821,7 @@ function activateView(kind, id) {
   closeSidebar();
   render();
   const nav = [...document.querySelectorAll('.nav-link')].find(item => item.dataset.kind === kind && (item.dataset.id || null) === id);
-  nav?.focus();
+  (nav?.getClientRects().length ? nav : $('.prompt-card') ?? $('#sidebar-toggle')).focus();
 }
 
 function openPrompt(id) {
@@ -936,15 +963,8 @@ async function activate(target) {
     case 'delete-prompt':
       if (prompt) confirmDelete('prompt', prompt.id);
       break;
-    case 'discard-recovery': {
-      const key = $('[name="key"]',formDialog)?.value;
-      if (key?.startsWith(recoveryPrefix)) localStorage.removeItem(key);
-      closeDialog(formDialog);
-      offerRecovery();
-      break;
-    }
     case 'close-form':
-      if (!saving) closeDialog(formDialog);
+      if (!saving && !busyForm) closeDialog(formDialog, true);
       break;
     case 'history':
       openHistory();
@@ -987,7 +1007,7 @@ document.addEventListener('click', event => {
 for (const dialog of [formDialog, historyDialog]) {
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (!saving) closeDialog(dialog);
+    if (!saving && !busyForm) closeDialog(dialog, true);
   });
 }
 
@@ -1002,7 +1022,7 @@ historyDialog.addEventListener('change', event => {
 });
 
 function updateSearch() {
-  if (!draft) workspace.classList.remove('show-detail');
+  if (!draft && library) workspace.classList.remove('show-detail');
   render();
 }
 
@@ -1012,6 +1032,17 @@ $('#sort').addEventListener('change', () => { if (library) renderList(); });
 $('#sidebar-toggle').addEventListener('click', () => {
   const open = sidebar.classList.toggle('open');
   $('#sidebar-toggle').setAttribute('aria-expanded', String(open));
+  if (open) ($('#navigation [aria-current="page"]') ?? sidebarPositionButton).focus();
+});
+document.addEventListener('pointerdown', event => {
+  if (sidebar.classList.contains('open') && !event.target.closest('#sidebar, #sidebar-toggle, dialog, .context-menu')) closeSidebar();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && sidebar.classList.contains('open') &&
+      !document.querySelector('dialog[open], .context-menu:not([hidden])')) {
+    closeSidebar();
+    $('#sidebar-toggle').focus();
+  }
 });
 let storyMode = false;
 let storyId = null;
@@ -1052,7 +1083,7 @@ function renderStories() {
   $('#clear-search').hidden = !search.value;
   $('#search-shortcut').hidden = Boolean(search.value);
   $('#navigation').innerHTML = `<div class="nav-heading"><h2>Stories</h2></div>${stories.map(item =>
-    `<div class="nav-row ${item === story ? 'active' : ''}"><button class="nav-link" data-story-select="${item.id}">${icon('file')}<span class="nav-name">${html(item.title)}</span><span class="nav-count">${item.steps.length}</span></button></div>`).join('')}`;
+    `<div class="nav-row ${item === story ? 'active' : ''}"><button class="nav-link" data-story-select="${item.id}" ${item === story ? 'aria-current="page"' : ''}>${icon('file')}<span class="nav-name">${html(item.title)}</span><span class="nav-count">${item.steps.length}</span></button></div>`).join('')}`;
   if (!story) {
     controls.innerHTML = undo;
     detail.innerHTML = `<div class="blank-state"><span class="blank-icon">${icon('layers')}</span><h2>${terms.length ? 'No matching stories' : 'No stories yet'}</h2><p>${terms.length ? 'Try a different title or prompt.' : 'Create a story to start its prompt sequence.'}</p></div>`;
@@ -1068,37 +1099,23 @@ function renderStories() {
   detail.querySelectorAll('.version-text').forEach((element,index) => { element.textContent = story.steps[index].text; });
 }
 
-const recoveryPrefix = 'ai-prompt-edit:';
-const recoveryKeys = {};
+const recovery = createRecovery(message => notify(message, true));
 let checkedRecovery = false;
 
-function clearRecovery(kind) {
-  const key = recoveryKeys[kind];
-  if (!key) return;
-  try { localStorage.removeItem(key); } catch { /* Storage can be disabled. */ }
-  delete recoveryKeys[kind];
-}
-
-function saveRecovery(kind, value) {
-  const key = recoveryKeys[kind] ??= recoveryPrefix + Date.now() + '-' + Math.random().toString(36).slice(2);
-  try {
-    localStorage.setItem(key, JSON.stringify({ kind, value, time: Date.now() }));
-  } catch {
-    notify('Browser storage is unavailable or full. Save this edit before closing the tab.', true);
-  }
-}
-
 function savePromptRecovery() {
-  if (draftChanged()) saveRecovery('prompt', { ...draft, tab: activeTab });
-  else clearRecovery('prompt');
+  if (draftChanged()) recovery.save('prompt', { ...draft, tab: activeTab });
+  else recovery.clear('prompt');
+}
+
+function matchesOriginal({ id, initial }) {
+  const original = library.prompts.find(item => item.id === id && !item.trashedAt);
+  return original && original.title === initial.title && current(original) === initial.prompt &&
+    current(original, 'template') === initial.template && original.folderId === initial.folderId &&
+    original.categoryId === initial.categoryId;
 }
 
 function offerRecovery() {
-  let entries;
-  try {
-    entries = Object.keys(localStorage).filter(key => key.startsWith(recoveryPrefix)).map(key =>
-      ({ key, ...JSON.parse(localStorage.getItem(key)) })).sort((a,b) => b.time-a.time);
-  } catch { return; }
+  const entries = recovery.entries();
   if (!entries.length) return;
   openForm({
     title: 'Recover unfinished edit',
@@ -1120,10 +1137,13 @@ function offerRecovery() {
         if (story || ['createStory','renameStory'].includes(v.action)) {
           storyId = story?.id ?? null;
           render();
-          if (step && v.original && (step.text !== v.original.text || step.stepTitle !== v.original.stepTitle)) step = null;
-          const action = v.action === 'editStep' && !step ? 'addStep' : v.action === 'renameStory' && !story ? 'createStory' : v.action;
-          storyForm(action,story,step,v);
-          recoveryKeys.story = entry.key;
+          if (step && (!v.original || step.text !== v.original.text || step.stepTitle !== v.original.stepTitle)) step = null;
+          let action = v.action;
+          if (action === 'editStep' && !step) action = 'addStep';
+          if (action === 'renameStory' && (!story || v.originalTitle !== story.title)) action = 'createStory';
+          storyForm(action, action === 'createStory' ? undefined : story, step, v);
+          if (action !== v.action) notify('The original changed. This edit will be saved separately.');
+          recovery.resume('story', entry);
           return;
         }
         if (storyMode) $('#mode-switch').click();
@@ -1133,8 +1153,7 @@ function offerRecovery() {
         notify('The original story was removed. Recovered the text as a new prompt.');
       } else {
         if (storyMode) $('#mode-switch').click();
-        const original = library.prompts.find(item => item.id === v.id && !item.trashedAt);
-        const compatible = original && original.title === v.initial.title && current(original) === v.initial.prompt && current(original,'template') === v.initial.template && original.folderId === v.initial.folderId && original.categoryId === v.initial.categoryId;
+        const compatible = matchesOriginal(v);
         draft = { id: compatible ? v.id : null, fields: v.fields, initial: v.initial };
         if (v.id && !compatible) notify('The original changed. Recovered this edit as a new prompt.');
         if (!byFolder.has(draft.fields.folderId)) draft.fields.folderId = null;
@@ -1142,10 +1161,18 @@ function offerRecovery() {
         selectedId = draft.id;
         activeTab = v.tab === 'template' ? 'template' : 'prompt';
       }
-      recoveryKeys.prompt = entry.key;
+      recovery.resume('prompt', entry);
       workspace.classList.add('show-detail');
       renderEditor();
+      $('[name="title"]', detail).focus();
     },
+  });
+  $('[data-action="discard-recovery"]', formDialog).addEventListener('click', () => {
+    const entry = entries.find(item => item.key === $('[name="key"]', formDialog).value);
+    if (!entry || !window.confirm('Permanently discard this unfinished edit?')) return;
+    recovery.remove(entry);
+    closeDialog(formDialog);
+    offerRecovery();
   });
 }
 
@@ -1154,9 +1181,11 @@ function storyForm(action, story, step, recovered) {
   const deleting = action.startsWith('delete');
   const editingText = ['addStep','editStep'].includes(action);
   let raw = recovered?.text ?? step?.text ?? '';
+  storyDirty = Boolean(recovered);
+  const target = deleting ? `<p><strong>${html(story.title)}</strong> · ${story.steps.length} prompts</p>` : '';
   openForm({
     title: titles[action],
-    content: deleting ? `<p>${step ? 'Remove this prompt from the sequence?' : 'Permanently delete this story and its entire prompt sequence?'}</p>` :
+    content: deleting ? target + `<p>${step ? 'Remove prompt ' + (story.steps.indexOf(step) + 1) + ' from the sequence?' : 'Delete this story and its entire prompt sequence?'} You can undo this only until the next change or restart.</p>` :
       editingText ? `<label class="field">Scene title (optional)<input name="stepTitle" maxlength="120" value="${html(recovered?.stepTitle ?? step?.stepTitle ?? '')}"></label><label class="field">Prompt text<textarea name="text" class="text-editor" autofocus required></textarea></label>` :
       `<label class="field">Story title<input name="title" maxlength="120" required autofocus value="${html(recovered?.title ?? story?.title ?? '')}"></label>`,
     submit: deleting ? 'Delete' : action === 'createStory' ? 'Create story' : editingText && !step ? 'Add prompt' : 'Save',
@@ -1168,12 +1197,15 @@ function storyForm(action, story, step, recovered) {
       closeDialog(formDialog);
       closeSidebar();
       render();
+      ($('[data-action="add-step"]') ?? $('[data-action="undo-story"]') ?? $('#new-prompt')).focus();
     },
   });
   if (!deleting) {
     $('form',formDialog).addEventListener('input', () => {
+      storyDirty = true;
       const data = new FormData($('form',formDialog));
-      saveRecovery('story', { action, storyId: story?.id, stepId: step?.id, title: data.get('title'), stepTitle: data.get('stepTitle'), text: raw, original: step });
+      recovery.save('story', { action, storyId: story?.id, originalTitle: story?.title, stepId: step?.id,
+        title: data.get('title'), stepTitle: data.get('stepTitle'), text: raw, original: step });
     });
   }
   if (editingText) {
@@ -1190,7 +1222,10 @@ function storyForm(action, story, step, recovered) {
 }
 
 async function moveStoryStep(stepId, beforeId) {
-  if (await change('moveStep', storyId, { stepId, beforeId })) render();
+  if (await change('moveStep', storyId, { stepId, beforeId })) {
+    render();
+    $(`.story-step[data-step="${stepId}"]`, detail)?.focus();
+  }
 }
 
 for (const surface of [detail, $('#story-controls')]) {
@@ -1226,7 +1261,12 @@ surface.addEventListener('dragend', () => { draggingStep = null; clearStepDrop()
 }
 $('#navigation').addEventListener('click', event => {
   const target = event.target.closest('[data-story-select]');
-  if (target) { storyId = target.dataset.storySelect; closeSidebar(); render(); }
+  if (target) {
+    storyId = target.dataset.storySelect;
+    closeSidebar();
+    render();
+    $('[data-action="add-step"]')?.focus();
+  }
 });
 $('#mode-switch').addEventListener('click', () => {
   if (!library || !discardDraft()) return;
@@ -1251,26 +1291,33 @@ $('#new-prompt').addEventListener('click', () => {
 });
 $('#close-library').addEventListener('click', async event => {
   if (saving) return notify('A save is in progress. Try End again when it finishes.');
-  if (draftChanged() && !window.confirm('Discard your unsaved changes and stop the library server?')) return;
+  if (draftChanged() && !window.confirm(offline ? 'Discard your unsaved changes and close the library?' : 'Discard your unsaved changes and stop the library server?')) return;
   const button = event.currentTarget;
   button.disabled = true;
+  ending = true;
+  workspace.inert = true;
   try {
-    const response = await fetch('/api/shutdown', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' }, body: '{}',
-    });
-    if (!response.ok || !(await response.json()).stopping) throw new Error();
-    clearRecovery('prompt');
+    await requestLibrary({ shutdown: true });
+    recovery.clear('prompt');
     draft = null;
     clearInterval(refreshTimer);
     window.removeEventListener('focus', refresh);
-    document.body.innerHTML = '<main class="blank-state"><h1>AI Prompt Library closed</h1><p>You can close this tab. To reopen the library, run its launcher on the host PC.</p></main>';
+    document.body.innerHTML = '<main class="blank-state"><h1>JAM AI Prompt Library closed</h1><p>You can close this tab. To reopen the library, run its launcher on the host PC.</p></main>';
   } catch {
+    ending = false;
+    workspace.inert = false;
     button.disabled = false;
     notify('Could not confirm shutdown. Check the connection and try again.', true);
   }
 });
 $('#import').addEventListener('click', () => { if (library && discardDraft()) { render(); $('#import-file').click(); } });
-$('#export').addEventListener('click', () => { exportLibrary().catch(error => notify(error.message, true)); });
+$('#export').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try { await exportLibrary(); }
+  catch (error) { notify(error.message, true); }
+  finally { button.disabled = false; }
+});
 $('#import-file').addEventListener('change', event => {
   const [file] = event.target.files;
   if (file) importLibrary(file).catch(error => notify(error.message, true));
@@ -1426,7 +1473,10 @@ function libraryCommands(target) {
 const closeContextMenu = installContextMenu(libraryCommands, message => notify(message, true));
 
 window.addEventListener('beforeunload', event => {
-  if (draftChanged()) event.preventDefault();
+  if (draftChanged() || storyDirty || saving) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
 });
 window.addEventListener('focus', refresh);
 const refreshTimer = setInterval(() => { if (!document.hidden) refresh(); }, 12_000);

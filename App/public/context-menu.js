@@ -7,6 +7,7 @@ export function installContextMenu(commandsFor, reportError) {
   menu.hidden = true;
   document.body.append(menu);
   let opener;
+  let anchor;
 
   function close(restoreFocus = false) {
     if (menu.hidden) return;
@@ -14,10 +15,25 @@ export function installContextMenu(commandsFor, reportError) {
     if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
     menu.replaceChildren();
     opener = null;
+    anchor = null;
+  }
+
+  function dismissIfMoved(event) {
+    // Focusing an offscreen row queues a scroll event. Keep a menu opened
+    // immediately afterwards if the opener is still in the same place.
+    if (menu.hidden || menu.contains(event.target)) return;
+    const current = opener.getBoundingClientRect();
+    const box = menu.getBoundingClientRect();
+    if (current.x !== anchor.x || current.y !== anchor.y ||
+        box.right > document.documentElement.clientWidth || box.bottom > window.innerHeight) close(true);
   }
 
   function open(event, keyboard) {
     const target = event.target;
+    if (menu.contains(target)) {
+      event.preventDefault();
+      return;
+    }
     close();
     if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable], dialog, a[href]')) return;
     const selection = getSelection();
@@ -38,8 +54,11 @@ export function installContextMenu(commandsFor, reportError) {
       });
       menu.append(button);
     }
-    const anchor = target.getBoundingClientRect();
+    anchor = opener.getBoundingClientRect();
     menu.hidden = false;
+    // Measure from the origin so the preceding popup position cannot constrain this menu.
+    menu.style.left = menu.style.top = '0px';
+    menu.scrollTop = 0;
     const x = keyboard ? anchor.left : event.clientX;
     const y = keyboard ? anchor.bottom : event.clientY;
     menu.style.left = Math.max(4, Math.min(x, document.documentElement.clientWidth - menu.offsetWidth - 4)) + 'px';
@@ -53,14 +72,14 @@ export function installContextMenu(commandsFor, reportError) {
   });
   menu.addEventListener('keydown', event => {
     const current = document.activeElement;
-    const next = {
+    const destinations = {
       ArrowDown: current.nextElementSibling ?? menu.firstElementChild,
       ArrowUp: current.previousElementSibling ?? menu.lastElementChild,
       Home: menu.firstElementChild,
       End: menu.lastElementChild,
-    }[event.key];
+    };
     if (event.key === 'Tab') { close(true); return; }
-    if (next) next.focus();
+    if (Object.hasOwn(destinations, event.key)) destinations[event.key].focus();
     else if (event.key === 'Escape') close(true);
     else return;
     event.preventDefault();
@@ -68,8 +87,8 @@ export function installContextMenu(commandsFor, reportError) {
   });
   document.addEventListener('pointerdown', event => { if (!menu.contains(event.target)) close(); });
   document.addEventListener('focusin', event => { if (!menu.contains(event.target)) close(); });
-  document.addEventListener('scroll', event => { if (!menu.contains(event.target)) close(); }, true);
-  window.addEventListener('blur', () => close());
-  window.addEventListener('resize', () => close());
+  document.addEventListener('scroll', dismissIfMoved, true);
+  window.addEventListener('blur', () => close(true));
+  window.addEventListener('resize', dismissIfMoved);
   return close;
 }

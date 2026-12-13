@@ -1,0 +1,268 @@
+// Run with Playwright on Windows. Use only a fresh profile and a private server.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, access, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const { chromium, _electron } = createRequire(import.meta.url)('playwright');
+const root = resolve(import.meta.dirname, '..');
+const app = join(root, 'App');
+const desktop = join(app, 'desktop');
+const executablePath = join(desktop, 'runtime', 'electron.exe');
+const images = join(root, 'docs', 'screenshots');
+const capture = process.argv.includes('--screenshots');
+const errors = [];
+
+async function answer(page, browser, accept) {
+  if (browser) page.once('dialog', dialog => accept ? dialog.accept() : dialog.dismiss());
+  else {
+    // Electron delegates confirm() to the OS, outside browser automation.
+    await page.evaluate(value => { window.confirm = () => value; }, accept);
+  }
+}
+
+async function exercise(page, browser) {
+  const get = selector => page.locator(selector);
+  const click = selector => get(selector).first().click();
+  const action = name => click('[data-action="' + name + '"]');
+  const submit = () => click('#form-dialog [type=submit]');
+  const wait = selector => get(selector).first().waitFor();
+  const shot = async name => {
+    if (!capture || !browser) return;
+    await mkdir(images, { recursive: true });
+    await get('#notification').waitFor({ state: 'hidden' });
+    await page.mouse.move(1, 1);
+    await page.screenshot({ path: join(images, name + '.png') });
+  };
+  page.setDefaultTimeout(9000);
+  page.on('pageerror', error => errors.push(error.message));
+  await wait('.prompt-card');
+  assert.equal(await get('.prompt-card').count(), 6);
+  assert.equal(await get('html').getAttribute('data-theme'), null);
+  // Keep the actual system clipboard unchanged.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.copied = text; } },
+  }));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await click('.prompt-card[data-id="research-brief"]');
+  await shot('library');
+  await action('fill-copy');
+  await get('.fill-value').fill('urban gardens');
+  await shot('fill');
+  await submit();
+  await page.waitForFunction(() => window.copied?.includes('urban gardens'));
+  await page.keyboard.press('Control+k');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'search');
+  await get('#search').fill('Research brief');
+  await action('copy-result');
+  await page.waitForFunction(() => window.copied.includes('{{topic}}'));
+  await click('#clear-search');
+  await get('[data-id="research-brief"].prompt-card').press('Shift+F10');
+  await wait('.context-menu');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await click('#new-prompt');
+  await get('#prompt-editor [name=title]').fill('Garden notes');
+  await get('.text-editor').fill('List three plants for a sunny balcony.');
+  await click('#tab-template');
+  await get('.text-editor').fill('Draft a short gardening question.');
+  await click('#prompt-editor [type=submit]');
+  await wait('[data-action=edit-prompt]');
+  await click('#tab-prompt');
+  await action('edit-prompt');
+  await get('.text-editor').fill('List three herbs for a sunny balcony.\nExplain how often to water each one.');
+  await click('#prompt-editor [type=submit]');
+  await action('history');
+  await click('[data-version="0"]');
+  await action('name-version');
+  await get('[name=label]').fill('First draft');
+  await submit();
+  await wait('[data-version="0"]:has-text("First draft")');
+  await action('compare');
+  await wait('.compare-line.added');
+  await shot('history');
+  await action('restore-version');
+  await wait('[data-version="2"]');
+  await action('close-history');
+  await action('favorite');
+  await wait('[data-action=favorite][aria-pressed=true]');
+  await action('delete-prompt');
+  await submit();
+  await get('#form-dialog').waitFor({ state: 'hidden' });
+  await click('[data-kind=trash]');
+  await action('restore-prompt');
+  await wait('.blank-state h2:has-text("Trash is empty")');
+  await click('[data-kind=all]');
+  await click('#mode-switch');
+  await click('#new-prompt');
+  await get('#form-dialog [name=title]').fill('The rooftop garden');
+  await submit();
+  for (const [title, text] of [['The empty roof', 'Describe a bare rooftop just before sunrise.'],
+    ['First seedlings', 'Show the neighbors planting herbs in wooden boxes.'],
+    ['Harvest day', 'Write the final scene at a shared summer supper.']]) {
+    await action('add-step');
+    await get('[name=stepTitle]').fill(title);
+    await get('[name=text]').fill(text);
+    await get('[name=text]').press('Control+Enter');
+    await wait('.story-step strong:has-text("' + title + '")');
+  }
+  await shot('story');
+  await action('step-down');
+  await wait('.story-step:first-child strong:has-text("First seedlings")');
+  await action('undo-story');
+  await wait('.story-step:first-child strong:has-text("The empty roof")');
+  await action('copy-range');
+  await submit();
+  await page.waitForFunction(() => window.copied.includes('summer supper'));
+  console.log('Verified both editors and undo.');
+  await action('edit-step');
+  await get('[name=text]').fill('Keep my changes');
+  await answer(page, browser, false);
+  await page.keyboard.press('Escape');
+  await wait('#form-dialog[open]');
+  await answer(page, browser, true);
+  await page.keyboard.press('Escape');
+  await click('#mode-switch');
+  console.log('Story draft cancellation checked.');
+  await click('#themes-button');
+  await wait('#theme-grid input');
+  const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
+  const catalog = JSON.parse(await readFile(join(app, 'public', 'modern-color-schemes.json')));
+  assert.deepEqual(ids, catalog.themes.map(t => t.id));
+  for (const theme of catalog.themes) {
+    await click('#theme-grid input[value="' + theme.id + '"]');
+    assert.equal(await get('html').getAttribute('data-custom-theme'), theme.id);
+    assert.equal(await get('html').getAttribute('data-theme'), theme.appearance);
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
+  await page.emulateMedia({ forcedColors: 'none' });
+  await page.waitForFunction(() => !!document.documentElement.dataset.customTheme);
+  await click('.system-card input');
+  await get('#theme-grid').evaluate(el => { el.scrollTop = 0; });
+  await shot('themes');
+  await click('#close-themes');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.querySelector('#theme-toggle').getAttribute('aria-pressed') === 'true');
+  await click('#sidebar-position');
+  await click('#themes-button');
+  await click('#theme-grid input');
+  await click('#close-themes');
+  if (browser) {
+    await get('#import-file').setInputFiles({ name: 'damaged.json', mimeType: 'application/json',
+      buffer: Buffer.from([123, 34, 255, 34, 58, 49, 125]) });
+    await wait('#notification:has-text("valid UTF-8 JSON")');
+    await page.route('**/api/library', route => route.abort());
+    await click('#export');
+    await wait('#notification:has-text("Could not reach")');
+    await page.unroute('**/api/library');
+    const pending = page.waitForEvent('download');
+    await click('#export');
+    const file = await (await pending).path();
+    const backup = JSON.parse(await readFile(file));
+    assert.equal(backup.prompts.length, 7);
+    assert.equal(backup.stories.length, 1);
+    await get('#import-file').setInputFiles(file);
+    await click('[value=replace]');
+    await submit();
+    await wait('.dialog-error:has-text("Confirm replacement")');
+    await click('[name=confirm]');
+    await submit();
+    await wait('#notification:has-text("Library imported")');
+    await page.setViewportSize({ width: 375, height: 660 });
+    await get('#search').fill('nonexistent title');
+    await click('#new-prompt');
+    await action('cancel-editor');
+    await wait('#prompt-list h2:has-text("No matches")');
+    await click('#clear-search');
+    await click('#sidebar-toggle');
+    await page.keyboard.press('Escape');
+    assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+    await page.setViewportSize({ width: 1366, height: 820 });
+  }
+  await click('#new-prompt');
+  await get('#prompt-editor [name=title]').fill('Recover this draft');
+  console.log('Draft created for reopen check.');
+  await page.evaluate(() => localStorage.setItem('ai-prompt-edit:damaged', '{'));
+  return ids[0];
+}
+
+async function run(mode) {
+  const browser = mode === 'browser';
+  const dir = await mkdtemp(join(tmpdir(), 'JAM UI café '));
+  const env = { ...process.env, PROMPT_LIBRARY_DATA: dir, PROMPT_LIBRARY_PORT: '0' };
+  let client, server, page, address;
+  async function launch() {
+    if (browser) {
+      client = await chromium.launchPersistentContext(join(dir, 'test-browser'), {
+        channel: 'msedge', headless: true, viewport: { width: 1440, height: 860 }, acceptDownloads: true,
+      });
+      page = client.pages()[0];
+      await page.goto(address);
+    } else {
+      client = await _electron.launch({ executablePath, args: [desktop], env, timeout: 15000 });
+      page = await client.firstWindow({ timeout: 12000 });
+    }
+    page.setDefaultTimeout(9000);
+  }
+  try {
+    if (browser) {
+      server = spawn(process.execPath, [join(app, 'server.mjs')], { env, windowsHide: true, stdio: ['ignore','pipe','inherit'] });
+      const [port] = await once(server.stdout, 'data', { signal: AbortSignal.timeout(10000) });
+      address = 'http://127.0.0.1:' + String(port).trim();
+    }
+    await launch();
+    const theme = await exercise(page, browser);
+    if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(880, 640));
+    // Simulate interruption without accepting a native discard prompt.
+    if (browser) await client.close();
+    else {
+      const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
+      await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].destroy());
+      await closed;
+    }
+    console.log('Reopening isolated profile.');
+    await launch();
+    await page.waitForSelector('#form-dialog[open]');
+    assert.equal(await page.locator('html').getAttribute('data-custom-theme'), theme);
+    await page.waitForSelector('.sidebars-right');
+    await page.click('#form-dialog [type=submit]');
+    await page.waitForSelector('#prompt-editor');
+    assert.equal(await page.inputValue('#prompt-editor [name=title]'), 'Recover this draft');
+    await answer(page, browser, true);
+    await page.click('[data-action=cancel-editor]');
+    const closed = browser ? once(server, 'exit', { signal: AbortSignal.timeout(10000) }) :
+      once(client, 'close', { signal: AbortSignal.timeout(10000) });
+    await page.click('#close-library');
+    await closed;
+    if (!browser) client = null;
+    const saved = JSON.parse(await readFile(join(dir, 'library.json')));
+    assert.equal(saved.stories[0].steps.length, 3);
+    assert.equal(saved.prompts.length, 7);
+    assert.deepEqual(errors, []);
+    console.log(mode + ' passed, including launch, editing, history, story, themes, reopen and shutdown.');
+  } catch (error) {
+    console.error(mode, errors, await page?.locator('body').innerText({ timeout: 1000 }).catch(() => 'Unavailable'));
+    throw error;
+  } finally {
+    if (client) {
+      if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
+      await client.close().catch(() => {});
+    }
+    if (server && server.exitCode === null) {
+      server.kill();
+      await Promise.race([once(server, 'exit'), delay(2000)]);
+    }
+    assert.equal(resolve(dir, '..'), resolve(tmpdir()));
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+    await assert.rejects(access(dir), { code: 'ENOENT' });
+  }
+}
+
+if (!process.argv.includes('--desktop-only')) await run('browser');
+if (!process.argv.includes('--browser-only')) await run('desktop');

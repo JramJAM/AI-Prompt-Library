@@ -1,0 +1,191 @@
+// Explicit integration run. Build and open only disposable copies of reviewed code.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { access, cp, mkdir, readFile, readdir, rename } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { join, resolve } from 'node:path';
+import { isolate } from './backend-fixture.mjs';
+
+const { _electron } = createRequire(import.meta.url)('playwright');
+const project = 'JAM AI Prompt Library';
+const root = resolve(import.meta.dirname, '..');
+const [baseline, reviewed] = process.argv.slice(2);
+assert.match(baseline, /^[a-f0-9]{40}$/, 'Pass the full trusted previous revision for the upgrade test.');
+if (reviewed) assert.match(reviewed, /^[a-f0-9]{40}$/);
+const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
+assert.ok(archive, 'Set PROMPT_LIBRARY_ELECTRON_ARCHIVE to the official Electron ZIP.');
+const { dir, cleanup } = await isolate('JAM portabilité ');
+const env = { ...process.env, PROMPT_LIBRARY_DATA: join(dir, 'synthetic'), PROMPT_LIBRARY_PORT: '0' };
+delete env.PSModulePath;
+const ps = (...args) => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
+  cwd: dir, windowsHide: true, encoding: 'utf8', timeout: 180000, env,
+});
+const dataPath = path => join(path, 'App', 'data');
+const bytes = path => readFile(join(dataPath(path), 'library.json'));
+
+async function launch(path) {
+  env.PROMPT_LIBRARY_DATA = dataPath(path);
+  env.JAM_TEST_COPY = path;
+  // Only manage processes from this extraction's private runtime.
+  const result = ps('-Command', `
+    $ErrorActionPreference='Stop'
+    $launcher = Join-Path $env:JAM_TEST_COPY 'AI Prompt Library Offline.exe'
+    $runtime = Join-Path $env:JAM_TEST_COPY 'App/desktop/runtime/electron.exe'
+    function Get-TestProcesses {
+      Get-Process -Name electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime }
+    }
+    function Open-TestLibrary {
+      $start = [Diagnostics.ProcessStartInfo]::new($launcher)
+      $start.WorkingDirectory = $env:JAM_TEST_COPY
+      $start.UseShellExecute = $false
+      $process = [Diagnostics.Process]::Start($start)
+      try {
+        if (!$process.WaitForExit(10000) -or $process.ExitCode -ne 0) { throw 'Launcher did not finish.' }
+      } finally { $process.Dispose() }
+    }
+    try {
+      Open-TestLibrary
+      for ($i = 0; $i -lt 100; $i++) {
+        Start-Sleep -Milliseconds 150
+        $window = Get-TestProcesses | Where-Object { $_.MainWindowTitle -like 'JAM AI Prompt Library*' }
+        if ($window -and (Test-Path (Join-Path $env:PROMPT_LIBRARY_DATA 'library.json'))) { break }
+      }
+      if (!$window -or !$window.Responding) { throw 'Launcher did not open the application.' }
+      Open-TestLibrary
+      Start-Sleep -Milliseconds 1600
+      $windows = @(Get-TestProcesses | Where-Object { $_.MainWindowHandle -ne 0 })
+      if ($windows.Count -ne 1 -or $windows[0].Id -ne $window.Id) { throw 'Single instance check failed.' }
+      if (!$window.CloseMainWindow() -or !$window.WaitForExit(12000)) { throw 'Window did not close normally.' }
+      Write-Output 'launched and closed'
+    } finally {
+      for ($i = 0; $i -lt 20 -and (Get-TestProcesses); $i++) { Start-Sleep -Milliseconds 200 }
+      Get-TestProcesses | Stop-Process -Force
+    }`);
+  assert.match(result, /launched and closed/);
+  const bounds = JSON.parse(await readFile(join(dataPath(path), 'desktop-profile', 'window-state.json')));
+  assert.ok(bounds.width > 0 && bounds.height > 0);
+}
+
+async function inspect(path, runtime, callback) {
+  const desktop = join(path, 'App', 'desktop');
+  const client = await _electron.launch({ executablePath: runtime, args: [desktop],
+    env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path) }, timeout: 20000 });
+  try {
+    const page = await client.firstWindow({ timeout: 15000 });
+    page.setDefaultTimeout(10000);
+    await page.waitForSelector('.prompt-card');
+    await callback(page);
+    const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
+    await page.click('#close-library');
+    await closed;
+  } finally {
+    await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
+    await client.close().catch(() => {});
+  }
+}
+
+async function browserLaunch(path, previous) {
+  const folder = join(path, 'App');
+  const data = dataPath(path);
+  const instance = createHash('sha256').update([folder, data].join('\n').toLowerCase()).digest('hex');
+  const socket = createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const api = 'http://127.0.0.1:' + port + '/api/';
+  const ours = async () => {
+    try {
+      const response = await fetch(api + 'status', { signal: AbortSignal.timeout(3000), redirect: 'error' });
+      return (await response.json()).instance === instance;
+    } catch { return false; }
+  };
+  try {
+    execFileSync('cmd.exe', ['/d', '/c', 'call "Start AI Prompt Library.cmd" -NoBrowser'], {
+      cwd: folder, windowsHide: true, timeout: 30000, windowsVerbatimArguments: true,
+      env: { ...env, PROMPT_LIBRARY_DATA: data, PROMPT_LIBRARY_PORT: String(port) },
+    });
+    assert.ok(await ours());
+    const response = await fetch(api + 'library', { signal: AbortSignal.timeout(5000) });
+    assert.deepEqual(await response.json(), JSON.parse(previous));
+  } finally {
+    if (await ours()) {
+      const stop = await fetch(api + 'shutdown', { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000),
+        headers: { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' } });
+      assert.equal((await stop.json()).stopping, true);
+      assert.equal(await ours(), false);
+    }
+  }
+}
+
+try {
+  const revision = reviewed ? ['-ReviewedHead', reviewed] : ['-WorkingTree'];
+  ps('-File', join(root, 'tools/Build-Portable.ps1'), ...revision, '-OutputDirectory', dir, '-ElectronArchive', resolve(archive));
+  const [zip] = await readdir(dir);
+  assert.match(zip, /^JAM AI Prompt Library-\d{8}\.zip$/);
+  console.log(zip, 'SHA-256', createHash('sha256').update(await readFile(join(dir, zip))).digest('hex'));
+  execFileSync('git', ['archive', '--format=zip', '--output=' + join(dir, 'previous.zip'), baseline, '--', 'App'],
+    { cwd: root, windowsHide: true });
+  ps('-Command', `$ErrorActionPreference='Stop'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path '${zip}').Path, (Join-Path $PWD 'extract'))
+    [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'previous.zip').Path, (Join-Path $PWD 'previous'))`);
+  const fresh = join(dir, 'extract', project);
+  const moved = join(dir, 'moved é', project);
+  const old = join(dir, 'previous');
+  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Offline.exe', 'App']);
+  await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
+  const manual = await readFile(join(fresh, 'App', 'README.md'), 'utf8');
+  for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
+    assert.equal((await readFile(join(fresh, 'App', image))).toString('ascii', 1, 4), 'PNG');
+  }
+  await launch(fresh);
+  assert.equal(JSON.parse(await bytes(fresh)).prompts.length, 6);
+  console.log('Clean launch, default library, single instance and shutdown passed.');
+  await mkdir(join(dir, 'moved é'));
+  await rename(fresh, moved);
+  await launch(moved);
+  const runtime = join(moved, 'App', 'desktop', 'runtime', 'electron.exe');
+  let theme;
+  await inspect(old, runtime, async page => {
+    await page.click('#sidebar-position');
+    await page.click('#themes-button');
+    theme = await page.locator('#theme-grid input').first().getAttribute('value');
+    await page.locator('#theme-grid input').first().click();
+    await page.click('#close-themes');
+    await page.click('[data-action=edit-prompt]');
+    await page.fill('#edit-panel textarea', 'Synthetic upgrade check');
+    await page.click('#prompt-editor [type=submit]');
+    await page.waitForSelector('.prompt-text:has-text("Synthetic upgrade check")');
+    await page.click('#mode-switch');
+    await page.click('#new-prompt');
+    await page.fill('#form-dialog [name=title]', 'Upgrade story');
+    await page.click('#form-dialog [type=submit]');
+    await page.waitForSelector('[data-action=add-step]');
+  });
+  const previous = await bytes(old);
+  assert.equal(JSON.parse(previous).prompts[0].prompt.length, 2);
+  await rename(dataPath(moved), join(dir, 'clean-defaults'));
+  await cp(dataPath(old), dataPath(moved), { recursive: true, force: false, errorOnExist: true });
+  await launch(moved);
+  await inspect(moved, runtime, async page => {
+    await page.waitForSelector('.sidebars-right');
+    assert.equal(await page.getAttribute('html', 'data-custom-theme'), theme);
+    assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');
+    await page.click('[data-action=history]');
+    assert.equal(await page.locator('.revision').count(), 2);
+    await page.click('[data-action=close-history]');
+    await page.click('#mode-switch');
+    await page.waitForSelector('#story-controls h2:has-text("Upgrade story")');
+  });
+  await browserLaunch(moved, previous);
+  assert.deepEqual(await bytes(moved), previous);
+  assert.deepEqual(await bytes(old), previous);
+  console.log('Moved launcher, upgrade, profile preferences, prompt history and story passed. Library bytes unchanged.');
+} finally {
+  await cleanup();
+  console.log('Temporary package, applications and profiles removed.');
+}

@@ -1,90 +1,144 @@
+import { createHash } from 'node:crypto';
+import { appendFileSync, lstatSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { libraryRequest } from './store.mjs';
+import { resolve } from 'node:path';
+import { assets, checkAssets } from './assets.mjs';
+import { closeLibrary, dataDirectory, libraryRequest } from './store.mjs';
 
-const port = Number(process.env.PROMPT_LIBRARY_PORT || 8765);
-const assets = new Map([
-  ['/modern-color-schemes.json', ['modern-color-schemes.json', 'application/json; charset=utf-8']],
-  ['/appearance.js', ['appearance.js', 'text/javascript; charset=utf-8']],
-  ['/', ['index.html', 'text/html; charset=utf-8']],
-  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
-  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
-  ['/context-menu.js', ['context-menu.js', 'text/javascript; charset=utf-8']],
-  ['/text.js', ['text.js', 'text/javascript; charset=utf-8']],
-]);
+const port = process.env.PROMPT_LIBRARY_PORT || '8765';
+const instance = createHash('sha256').update([import.meta.dirname, dataDirectory].join('\n').toLowerCase()).digest('hex');
+let maintenance;
+
+function logFailure(message) {
+  // Write only fixed diagnostics, never request bodies, system errors or paths.
+  try {
+    const path = resolve(dataDirectory, 'server-error.log');
+    const log = lstatSync(path, { throwIfNoEntry: false });
+    if (log && !log.isFile()) return;
+    appendFileSync(path, new Date().toISOString() + ' ' + message + '\n', {
+      flag: log?.size >= 64 * 1024 ? 'w' : 'a', mode: 0o600,
+    });
+  } catch { console.error(message); }
+}
 
 function json(response, code, body) {
   response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(body));
 }
 
+// Allow local access and the documented Tailscale Serve forwarding mode.
+const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/i;
+const tailnet = /^(?:[a-z\d-]+\.)+ts\.net(:\d{1,5})?$/i;
+const shortName = /^[a-z\d-]+(:\d{1,5})?$/i;
+function trustedRequest({ headers }) {
+  const host = headers.host;
+  // HTTP Serve also supports the short MagicDNS name. Only accept it when
+  // the forwarding host agrees. Do not accept arbitrary external hostnames.
+  const forwarded = headers['x-forwarded-host']?.toLowerCase();
+  const forwardedHost = forwarded && (tailnet.test(forwarded) || shortName.test(forwarded));
+  if (!host || (!local.test(host) && !tailnet.test(host) &&
+      !(forwardedHost && host.toLowerCase() === forwarded))) return false;
+  if (headers['sec-fetch-site'] === 'cross-site' && headers['sec-fetch-mode'] !== 'navigate') return false;
+  if (!headers.origin) return true;
+  if (!URL.canParse(headers.origin)) return false;
+  const origin = new URL(headers.origin);
+  if (!['http:', 'https:'].includes(origin.protocol)) return false;
+  return origin.host === host.toLowerCase() ||
+    (local.test(host) && forwardedHost && origin.host === forwarded);
+}
+
 async function readBody(request) {
-  const limit = 64 * 1024 * 1024;
+  // Allow room around a 64 MiB import for the command and revision.
+  const limit = 64 * 1024 * 1024 + 1024;
+  const tooLarge = () => Object.assign(new Error('This request exceeds 64 MB.'), { status: 413 });
+  if (Number(request.headers['content-length']) > limit) throw tooLarge();
   let size = 0;
-  let chunks = [];
+  const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size <= limit) chunks.push(chunk);
-    else chunks = [];
+    if (size > limit) throw tooLarge();
+    chunks.push(chunk);
   }
-  if (size > limit) throw Object.assign(new Error('This import exceeds 64 MB.'), { status: 413 });
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
   } catch {
     throw Object.assign(new Error('The request is not valid JSON.'), { status: 400 });
   }
 }
 
-const server = createServer(async (request, response) => {
+const server = createServer({ requestTimeout: 60_000, headersTimeout: 10_000 }, async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'no-referrer');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   try {
-    const pathname = new URL(request.url, 'http://localhost').pathname;
+    const { pathname, searchParams } = new URL(request.url, 'http://localhost');
+    if (!trustedRequest(request)) return json(response, 403, { error: 'Open the library from its launcher or Tailscale Serve address.' });
+    if (pathname === '/api/status' && request.method === 'GET' && local.test(request.headers.host)) {
+      return json(response, 200, { instance });
+    }
     if (pathname === '/api/library' && request.method === 'GET') {
-      const result = await libraryRequest();
-      json(response, result.status, result.body);
-      return;
+      const result = await libraryRequest(undefined, searchParams.get('revision'));
+      return json(response, result.status, result.body);
     }
     if (['/api/library', '/api/shutdown'].includes(pathname) && request.method === 'POST') {
-      if (request.headers['x-prompt-library'] !== '1' || !request.headers['content-type']?.startsWith('application/json')) {
-        json(response, 403, { error: 'Open AI Prompt Library in your browser to make changes.' });
-        return;
+      if (request.headers['x-prompt-library'] !== '1' || !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'])) {
+        return json(response, 403, { error: 'Open JAM AI Prompt Library in your browser to make changes.' });
       }
       const command = await readBody(request);
       if (pathname === '/api/shutdown') {
         response.setHeader('Connection', 'close');
-        server.close();
-        // Let pending saves finish, but bound the wait for stalled connections.
+        clearInterval(maintenance);
+        server.close(() => closeLibrary());
         setTimeout(() => server.closeAllConnections(), 5000).unref();
-        json(response, 200, { stopping: true });
-        return;
+        return json(response, 200, { stopping: true });
       }
       const result = await libraryRequest(command);
-      json(response, result.status, result.body);
-      return;
+      if (result.status >= 500) logFailure('Storage unavailable. Check free disk space and data folder permissions.');
+      return json(response, result.status, result.body);
     }
-
     const asset = assets.get(pathname);
     if (asset && ['GET', 'HEAD'].includes(request.method)) {
+      if (pathname === '/') {
+        try { await checkAssets(); }
+        catch {
+          logFailure('Application files are missing or inaccessible.');
+          response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+          return response.end('JAM AI Prompt Library could not load. Extract the entire application folder and check its permissions. Keep your original data folder safe.');
+        }
+      }
       const [file, type] = asset;
-      const contents = readFileSync(new URL(`./public/${file}`, import.meta.url));
+      const contents = await readFile(new URL(`./public/${file}`, import.meta.url));
       response.writeHead(200, { 'Content-Type': type, 'Content-Length': contents.length });
-      response.end(request.method === 'HEAD' ? undefined : contents);
-      return;
+      return response.end(request.method === 'HEAD' ? undefined : contents);
     }
     json(response, 404, { error: 'Page not found.' });
   } catch (error) {
-    const status = error.status || 500;
-    if (status === 500) console.error(error);
-    json(response, status, { error: status === 500 ? 'The library could not save this change. Check the server log.' : error.message });
+    const status = error.status || (error.code === 'ERR_INVALID_URL' ? 400 : 500);
+    if (status === 500) logFailure('Request failed. Check the application files and data folder permissions.');
+    const message = { 400: 'The request is invalid.', 413: 'This request exceeds 64 MB.' }[status];
+    json(response, status, { error: message ?? 'Cannot read application files. Check that the entire application was extracted.' });
   }
 });
 
-server.listen(port, '127.0.0.1', () => {
-  const clean = () => libraryRequest().catch(console.error);
-  clean();
-  setInterval(clean, 60000).unref();
+server.on('error', () => {
+  logFailure('Cannot start the local server. Check whether another application is using this port.');
+  process.exitCode = 1;
 });
+if (!/^\d{1,5}$/.test(port) || Number(port) > 65535) {
+  logFailure('PROMPT_LIBRARY_PORT must be a valid port number.');
+  process.exitCode = 1;
+} else {
+  server.listen(Number(port), '127.0.0.1', () => {
+    if (Number(port) === 0) console.log(server.address().port);
+    const clean = async () => {
+      const result = await libraryRequest(undefined, 'maintenance');
+      if (result.status >= 400) logFailure('Library unavailable. Open the library for recovery instructions.');
+    };
+    clean();
+    maintenance = setInterval(clean, 60_000);
+    maintenance.unref();
+  });
+}

@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Organize, reuse and version your prompts.">
   <meta name="color-scheme" content="light dark">
-  <title>AI Prompt Library</title>
+  <title>JAM AI Prompt Library</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <script src="/appearance.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -13,23 +14,23 @@
 <body>
   <header class="topbar">
     <button id="sidebar-toggle" class="icon-button mobile-menu" aria-label="Show library navigation" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
-    <a class="brand" href="/" aria-label="AI Prompt Library home">
+    <a class="brand" href="/" aria-label="JAM AI Prompt Library home" title="JAM AI Prompt Library">
       <span class="brand-mark" data-icon="layers"></span>
-      <span>AI Prompt Library</span>
+      <span>JAM AI Prompt Library</span>
     </a>
     <div class="search-tools">
     <button type="button" id="themes-button" class="icon-button" aria-label="Themes" title="Themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
     <button type="button" id="theme-toggle" class="icon-button" aria-label="Dark mode" aria-pressed="false"><span data-icon="sun"></span><span data-icon="moon"></span></button>
     <div class="search-box" role="search">
       <span data-icon="search"></span>
-      <input id="search" type="search" placeholder="Search prompts…" aria-label="Search prompts" autocomplete="off" spellcheck="false">
+      <input id="search" type="search" placeholder="Search prompts…" aria-label="Search prompts" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
       <button id="clear-search" class="icon-button small" aria-label="Clear search" data-icon="close" hidden></button>
       <kbd id="search-shortcut">Ctrl K</kbd>
     </div>
     <button id="mode-switch" class="button" title="Switch to Story Mode">Story Mode</button></div>
     <div class="top-actions">
       <button id="new-prompt" class="button primary new-prompt" data-icon="plus"><span>New prompt</span></button>
-      <button id="close-library" class="button" data-icon="close" title="Stop the library server for all devices" aria-label="End AI Prompt Library"><span>End</span></button>
+      <button id="close-library" class="button" data-icon="close" title="Stop the library server for all devices" aria-label="End JAM AI Prompt Library"><span>End</span></button>
     </div>
   </header>
 
@@ -97,6 +98,6 @@
     </template>
   </dialog>
   <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
-  <input id="import-file" type="file" accept=".json,application/json" hidden>
+  <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
 </body>
 </html>

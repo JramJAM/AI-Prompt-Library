@@ -1,2 +1,0 @@
-# Keep the bundled catalog byte-for-byte identical across Windows checkouts.
-public/modern-color-schemes.json text eol=lf

@@ -1,6 +1,6 @@
 {
   "name": "ai-prompt-library",
-  "productName": "AI Prompt Library",
+  "productName": "JAM AI Prompt Library",
   "version": "1.0.0",
   "main": "main.mjs"
 }

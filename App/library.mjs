@@ -85,7 +85,8 @@ export function readLibrary(input) {
       template: versions(item.template),
     };
   });
-  const revision = Number.isSafeInteger(input.revision) && input.revision >= 0 ? input.revision : 0;
+  const revision = input.revision === undefined ? 0 : input.revision;
+  requireValue(Number.isSafeInteger(revision) && revision >= 0, 'The library revision is invalid.');
   const storyRows = input.stories === undefined ? [] : input.stories;
   requireValue(Array.isArray(storyRows), 'Stories must be a list.');
   const stories = records(storyRows, story => {
@@ -114,20 +115,36 @@ function addVersion(history, text, now) {
 }
 
 function checkFolderParent(folders, folderId, parentId) {
+  const parents = new Map(folders.map(folder => [folder.id, folder.parentId]));
   let ancestor = parentId;
   while (ancestor !== null) {
     requireValue(ancestor !== folderId, 'A folder cannot be moved inside itself or one of its subfolders.');
-    ancestor = find(folders, ancestor, 'folder').parentId;
+    requireValue(parents.has(ancestor), 'That folder no longer exists.');
+    ancestor = parents.get(ancestor);
   }
+}
+
+// Reuse an existing name within its parent, preserving both sides of ID conflicts.
+function mergeCollection(items) {
+  const key = item => (item.parentId ?? '') + '/' + item.name.toLowerCase();
+  const names = new Map(items.map(item => [key(item), item.id]));
+  const ids = new Set(items.map(item => item.id));
+  return (entry, makeId) => {
+    const match = names.get(key(entry));
+    if (match) return match;
+    const id = ids.has(entry.id) ? makeId() : entry.id;
+    items.push({ ...entry, id });
+    ids.add(id);
+    names.set(key(entry), id);
+    return id;
+  };
 }
 
 function merge(library, incoming, makeId) {
   const categories = new Map();
+  const addCategory = mergeCollection(library.categories);
   for (const category of incoming.categories) {
-    const existing = library.categories.find(item => sameName(item.name, category.name));
-    const match = existing ?? { ...category, id: library.categories.some(item => item.id === category.id) ? makeId() : category.id };
-    if (!existing) library.categories.push(match);
-    categories.set(category.id, match.id);
+    categories.set(category.id, addCategory(category, makeId));
   }
 
   const children = new Map();
@@ -136,14 +153,12 @@ function merge(library, incoming, makeId) {
     children.get(folder.parentId).push(folder);
   }
   const folders = new Map([[null, null]]);
+  const addFolder = mergeCollection(library.folders);
   const pending = [...(children.get(null) ?? [])];
   for (let i = 0; i < pending.length; i += 1) {
     const folder = pending[i];
     const parentId = folders.get(folder.parentId);
-    const existing = library.folders.find(item => item.parentId === parentId && sameName(item.name, folder.name));
-    const match = existing ?? { ...folder, parentId, id: library.folders.some(item => item.id === folder.id) ? makeId() : folder.id };
-    if (!existing) library.folders.push(match);
-    folders.set(folder.id, match.id);
+    folders.set(folder.id, addFolder({ ...folder, parentId }, makeId));
     for (const child of children.get(folder.id) ?? []) pending.push(child);
   }
 
@@ -321,17 +336,23 @@ export function applyAction(library, command, makeId, now = new Date().toISOStri
       const incoming = readLibrary(values?.library);
       purgeExpired(incoming, Date.parse(now));
       if (values.mode === 'replace') {
+        requireValue(values.confirm === true, 'Confirm replacement before importing.');
         Object.assign(library, { categories: incoming.categories, folders: incoming.folders, prompts: incoming.prompts, stories: incoming.stories });
       } else {
         requireValue(values.mode === 'merge', 'Choose whether to merge or replace the library.');
         merge(library, incoming, makeId);
         const signature = story => JSON.stringify([story.title, story.steps.map(step => [step.id, step.text, step.stepTitle])]);
+        const ids = new Set(library.stories.map(story => story.id));
+        const signatures = new Set(library.stories.map(signature));
         for (const story of incoming.stories) {
-          if (library.stories.some(item => item.id === story.id)) {
-            if (library.stories.some(item => signature(item) === signature(story))) continue;
+          const content = signature(story);
+          if (ids.has(story.id)) {
+            if (signatures.has(content)) continue;
             story.id = makeId();
           }
           library.stories.push(story);
+          ids.add(story.id);
+          signatures.add(content);
         }
       }
       return null;

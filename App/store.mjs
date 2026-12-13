@@ -1,83 +1,54 @@
-import { createServer } from 'node:net';
-import { mkdirSync, readFileSync, renameSync, writeFileSync, realpathSync } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { applyAction, newLibrary, readLibrary, purgeExpired } from './library.mjs';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 
-const directory = process.env.PROMPT_LIBRARY_DATA || fileURLToPath(new URL('./data/', import.meta.url));
-mkdirSync(directory, { recursive: true });
-const database = resolve(realpathSync(directory), 'library.json');
-const key = createHash('sha256').update(database.toLowerCase()).digest('hex');
-const mutex = '\\\\.\\pipe\\ai-prompt-library-' + key;
-let storyUndo;
-const reply = (status, body) => ({ status, body });
+export const dataDirectory = resolve(process.env.PROMPT_LIBRARY_DATA || fileURLToPath(new URL('./data/', import.meta.url)));
 
-async function acquire() {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const lock = createServer(socket => socket.destroy());
-    try {
-      await new Promise((ready, fail) => {
-        lock.once('error', fail);
-        lock.listen(mutex, ready);
-      });
-      return lock;
-    } catch (error) {
-      if (!['EADDRINUSE', 'EACCES'].includes(error.code)) throw error;
-      await delay(25);
+let worker;
+let closing = false;
+let pending = 0;
+let queue = Promise.resolve();
+const unavailable = { status: 503, body: { error: 'Library storage is unavailable. Reopen the library and check your last save before trying again.' } };
+
+// Serialize work off the desktop UI thread. Only one command is sent at a time.
+// Never replay a failed request automatically, since it might already be on disk.
+function dispatch(command, revision) {
+  if (!worker) {
+    const thread = new Worker(new URL('./storage-worker.mjs', import.meta.url), {
+      workerData: dataDirectory, execArgv: [],
+    });
+    worker = thread;
+    thread.on('error', () => { if (worker === thread) worker = null; });
+    thread.on('exit', () => { if (worker === thread) worker = null; });
+  }
+  const active = worker;
+  return new Promise(resolve => {
+    const failed = () => finish(unavailable);
+    function finish(result) {
+      active.off('exit', failed);
+      active.off('message', finish);
+      active.unref();
+      resolve(result);
     }
-  }
-  throw new Error('Library storage is busy.');
-}
-function persist(library) {
-  const pending = `${database}.next`;
-  writeFileSync(pending, JSON.stringify(library), { encoding: 'utf8', flush: true });
-  renameSync(pending, database);
-}
-
-function load() {
-  try {
-    return readLibrary(JSON.parse(readFileSync(database, 'utf8')));
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    const library = newLibrary();
-    persist(library);
-    return library;
-  }
+    active.once('exit', failed);
+    active.once('message', finish);
+    active.ref();
+    try { active.postMessage({ command, revision }); }
+    catch { failed(); }
+  });
 }
 
-export async function libraryRequest(command) {
-  const lock = await acquire();
-  try {
-    const library = load();
-    if (purgeExpired(library)) {
-      library.revision++;
-      persist(library);
-    }
-    if (command === undefined) return reply(200, library);
+export function libraryRequest(command, revision) {
+  if (closing) return Promise.resolve(unavailable);
+  if (pending >= 32) return Promise.resolve({ status: 503, body: { error: 'The library is busy. Please try again shortly.' } });
+  pending++;
+  const result = queue.then(() => dispatch(command, revision)).catch(() => unavailable);
+  queue = result.then(() => { pending--; });
+  return result;
+}
 
-    if (command?.revision !== library.revision) {
-      return reply(409, { error: 'The library changed in another browser.', library });
-    }
-    const next = structuredClone(library);
-    let id;
-    if (command.action === 'undoStory') {
-      if (!storyUndo || storyUndo.revision !== library.revision || command.values?.token !== storyUndo.token) {
-        return reply(409, { error: 'This change can no longer be undone.', library });
-      }
-      next.stories = storyUndo.stories;
-      id = storyUndo.id;
-    } else {
-      id = applyAction(next, command, randomUUID);
-    }
-    next.revision += 1;
-    persist(next);
-    const storyAction = ['createStory','renameStory','deleteStory','addStep','editStep','deleteStep','moveStep'].includes(command.action);
-    storyUndo = storyAction ? { revision: next.revision, token: randomUUID(), stories: library.stories, id } : null;
-
-    return reply(200, { library: next, id, undoToken: storyUndo?.token });
-  } finally {
-    await new Promise(done => lock.close(done));
-  }
+export async function closeLibrary() {
+  closing = true;
+  await queue;
+  await worker?.terminate();
 }

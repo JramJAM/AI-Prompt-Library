@@ -18,7 +18,9 @@ exports/
 # Rebuilt by App/tools/Restore-Desktop.ps1
 /AI Prompt Library Offline.exe
 /App/desktop/runtime/
+/App/desktop/icon.ico
 /App/desktop/.restore-*/
+.package-*/
 
 # Credentials and machine-local settings
 .env
@@ -44,6 +46,12 @@ dist/
 build/
 out/
 coverage/
+test-results/
+playwright-report/
+*.dmp
+*.log.*
+*.next
+*.partial
 .cache/
 tmp/
 temp/

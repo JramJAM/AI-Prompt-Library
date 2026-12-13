@@ -41,7 +41,13 @@ try {
         }
     }
     Assert-PublicOrigin
+    $previous = Invoke-ProjectGit rev-parse refs/remotes/origin/main
     Invoke-ProjectGit fetch --no-prune --no-tags origin refs/heads/main:refs/remotes/origin/main
+    # A rewind could make the outgoing range larger than the range just reviewed.
+    & git merge-base --is-ancestor $previous refs/remotes/origin/main
+    if ($LASTEXITCODE) {
+        throw "GitHub history changed unexpectedly since $previous. Preserve both histories and review before syncing."
+    }
     $ahead, $behind = (Invoke-ProjectGit rev-list --left-right --count main...origin/main) -split '\s+'
     if ([int]$behind) {
         if ([int]$ahead) { throw 'Local and remote commits diverged. Preserve both histories and review.' }
@@ -71,6 +77,11 @@ try {
         # Scan every outgoing object even in checkouts without a local pre-push hook.
         & (Join-Path $PSScriptRoot 'Check-LibraryPrivacy.ps1') -Head $ReviewedHead -Base (Invoke-ProjectGit rev-parse origin/main)
         Assert-PublicOrigin
+        $current = (Invoke-ProjectGit ls-remote --exit-code origin refs/heads/main) -split '\s+'
+        if ($current[0] -ne (Invoke-ProjectGit rev-parse origin/main) -or
+            (Invoke-ProjectGit rev-parse HEAD) -ne $ReviewedHead) {
+            throw 'Local or GitHub main changed during review. Fetch and recheck both revisions.'
+        }
         Invoke-ProjectGit push --no-follow-tags --recurse-submodules=no origin "${ReviewedHead}:refs/heads/main"
     }
     $remote = (Invoke-ProjectGit ls-remote --exit-code origin refs/heads/main) -split '\s+'

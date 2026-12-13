@@ -1,0 +1,104 @@
+# Assemble a local test ZIP or a specific reviewed Git revision. Never publish.
+[CmdletBinding(DefaultParameterSetName = 'Commit')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'Commit')]
+    [ValidatePattern('^[a-f0-9]{40}$')][string]$ReviewedHead,
+    [Parameter(Mandatory, ParameterSetName = 'Preview')][switch]$WorkingTree,
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$ElectronArchive
+)
+
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility')
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$root = Split-Path -Parent $PSScriptRoot
+$product = 'JAM AI Prompt Library'
+$launcher = 'AI Prompt Library Offline.exe'
+$stamp = [DateTime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
+$output = (Get-Item -LiteralPath $OutputDirectory).FullName
+$destination = Join-Path $output "$product-$stamp.zip"
+if (Test-Path -LiteralPath $destination) { throw 'The package already exists. Choose an empty output folder.' }
+if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronArchive).Path }
+
+# Read only known runtime files and the pictures actually linked in the manual.
+$files = @(
+    'README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
+    'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
+    'App/desktop/package.json', 'App/desktop/main.mjs', 'App/desktop/appearance.cjs',
+    'App/desktop/window-state.mjs', 'App/public/index.html', 'App/public/style.css',
+    'App/public/icon.svg', 'App/public/app.js', 'App/public/appearance.js',
+    'App/public/context-menu.js', 'App/public/drafts.js', 'App/public/icons.js',
+    'App/public/requests.js', 'App/public/text.js', 'App/public/modern-color-schemes.json'
+)
+$build = @('App/desktop/Launcher.cs', 'App/tools/Restore-Desktop.ps1')
+if ($WorkingTree) {
+    Write-Warning 'Working tree preview for testing only. Rebuild the reviewed commit before publication.'
+    $manual = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'README.md')
+} else {
+    if (!$ReviewedHead -or (git -C $root rev-parse HEAD) -cne $ReviewedHead) { throw 'Check out the reviewed commit first.' }
+    git -C $root diff --quiet $ReviewedHead -- tools/Build-Portable.ps1
+    if ($LASTEXITCODE) { throw 'Use the builder from the reviewed commit.' }
+    $manual = (git -C $root show "$($ReviewedHead):README.md") -join [char]10
+    if ($LASTEXITCODE) { throw 'Cannot read the reviewed manual.' }
+}
+$pictures = [regex]::Matches($manual, '!\[[^\]]*\]\(([^)]+)\)')
+if (!$pictures.Count) { throw 'The user manual needs reviewed application screenshots.' }
+foreach ($item in $pictures) {
+    $path = $item.Groups[1].Value
+    if ($path -cnotmatch '^docs/screenshots/[a-zA-Z0-9_-]+\.(png|jpg|webp)$') { throw 'Unexpected README image path.' }
+    if ($path -cnotin $files) { $files += $path }
+}
+
+$stage = Join-Path $output ('.package-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($stage)
+try {
+    $source = Join-Path $stage 'src'
+    if ($WorkingTree) {
+        foreach ($name in $files + $build) {
+            $path = Join-Path $source $name
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+            [IO.File]::Copy((Join-Path $root $name), $path)
+        }
+    } else {
+        $snapshot = Join-Path $stage 'source.zip'
+        git -C $root archive --format=zip "--output=$snapshot" $ReviewedHead -- @files @build
+        if ($LASTEXITCODE) { throw 'Could not extract reviewed files.' }
+        [IO.Compression.ZipFile]::ExtractToDirectory($snapshot, $source)
+    }
+    & (Join-Path $source 'App/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
+    $files += 'App/desktop/icon.ico', $launcher
+    $files += Get-ChildItem -File -Force -Recurse -LiteralPath (Join-Path $source 'App/desktop/runtime') |
+        ForEach-Object { $_.FullName.Substring($source.Length + 1).Replace('\','/') }
+
+    $manifest = @{}
+    $package = Join-Path $stage 'portable.zip'
+    $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
+    try {
+        foreach ($name in $files) {
+            $entry = if ($name -eq $launcher -or $name.StartsWith('App/')) { "$product/$name" } else { "$product/App/$name" }
+            $path = Join-Path $source $name
+            $manifest.Add($entry, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $entry, 'Fastest')
+        }
+    } finally { $zip.Dispose() }
+    $zip = [IO.Compression.ZipFile]::OpenRead($package)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $stream = $entry.Open()
+            try { $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+            finally { $stream.Dispose() }
+            if ($manifest[$entry.FullName] -ne $hash) { throw 'Unexpected, duplicate or altered ZIP entry.' }
+            $manifest.Remove($entry.FullName)
+        }
+        if ($manifest.Count) { throw 'Missing ZIP entries.' }
+    } finally { $zip.Dispose() }
+    [IO.File]::Move($package, $destination)
+    Get-FileHash -LiteralPath $destination -Algorithm SHA256
+} finally {
+    $target = (Resolve-Path -LiteralPath $stage).Path
+    if ((Split-Path -Parent $target).TrimEnd('\') -eq $output.TrimEnd('\') -and
+        (Split-Path -Leaf $target) -match '^\.package-[a-f0-9]{32}$') {
+        Remove-Item -LiteralPath $target -Recurse -Force
+    }
+    if (Test-Path -LiteralPath $stage) { throw 'Could not clean up the packaging folder.' }
+}

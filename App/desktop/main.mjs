@@ -1,41 +1,41 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, systemPreferences } from 'electron';
-import { readFile } from 'node:fs/promises';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron';
+import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { libraryRequest } from '../store.mjs';
+import { libraryRequest, closeLibrary, dataDirectory } from '../store.mjs';
+import { assets, checkAssets } from '../assets.mjs';
+import { fitWindow, readWindowState, writeWindowState } from './window-state.mjs';
 
 const origin = 'library://offline';
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
-const dataDir = process.env.PROMPT_LIBRARY_DATA || fileURLToPath(new URL('../data/', import.meta.url));
-app.setPath('userData', resolve(dataDir, 'desktop-profile'));
+const profile = resolve(dataDirectory, 'desktop-profile');
+const statePath = resolve(profile, 'window-state.json');
+const title = 'JAM AI Prompt Library';
+app.setPath('userData', profile);
+app.setAppUserModelId('JramJAM.JAM-AI-Prompt-Library');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{ scheme: 'library', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
 } }]);
 
-const assets = new Map([
-  ['/modern-color-schemes.json', ['modern-color-schemes.json', 'application/json']],
-  ['/appearance.js', ['appearance.js', 'text/javascript']],
-  ['/', ['index.html', 'text/html']],
-  ['/app.js', ['app.js', 'text/javascript']],
-  ['/context-menu.js', ['context-menu.js', 'text/javascript']],
-  ['/text.js', ['text.js', 'text/javascript']],
-  ['/style.css', ['style.css', 'text/css']],
-]);
 let window;
-if (!app.requestSingleInstanceLock()) app.quit();
+// The secondary process owns no window or pending work. Exit before Chromium
+// initializes another cache in the primary instance's profile.
+if (!app.requestSingleInstanceLock()) app.exit(0);
 else {
   app.on('second-instance', () => {
     if (window?.isMinimized()) window.restore();
     window?.focus();
   });
   app.whenReady().then(async () => {
+    const preload = fileURLToPath(new URL('./appearance.cjs', import.meta.url));
+    await Promise.all([access(preload), checkAssets()]);
     protocol.handle('library', async request => {
       const url = new URL(request.url);
       if (url.host !== 'offline') return new Response(null, { status: 403 });
       try {
         if (url.pathname === '/api/library' && request.method === 'GET') {
-          const result = await libraryRequest();
+          const result = await libraryRequest(undefined, url.searchParams.get('revision'));
           return Response.json(result.body, { status: result.status });
         }
         if (request.method === 'POST' && request.headers.get('x-prompt-library') === '1') {
@@ -44,33 +44,54 @@ else {
             return Response.json({ stopping: true });
           }
           if (url.pathname === '/api/library') {
-            const result = await libraryRequest(await request.json());
+            const data = await request.arrayBuffer();
+            if (data.byteLength > 64 * 1024 * 1024 + 1024) return Response.json({ error: 'This request exceeds 64 MB.' }, { status: 413 });
+            const result = await libraryRequest(JSON.parse(new TextDecoder().decode(data)));
             return Response.json(result.body, { status: result.status });
           }
         }
         const asset = assets.get(url.pathname);
         if (!asset || request.method !== 'GET') return new Response(null, { status: 404 });
         return new Response(await readFile(resolve(publicDir, asset[0])), { headers: {
-          'Content-Type': asset[1] + '; charset=utf-8',
+          'Content-Type': asset[1],
+          'Cache-Control': 'no-store',
           'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         } });
       } catch (error) {
-        return Response.json({ error: error.message }, { status: error.status || 500 });
+        if (error instanceof SyntaxError) return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+        return Response.json({ error: 'Could not open the library. Check the application files and folder permissions.' }, { status: 500 });
       }
     });
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*','https://*/*','ws://*/*','wss://*/*'] }, (_, done) => done({ cancel: true }));
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
     nativeTheme.themeSource = 'system';
     ipcMain.on('set-theme', (event, mode) => {
       if (event.senderFrame?.url === origin + '/' && ['system', 'dark', 'light'].includes(mode)) {
         nativeTheme.themeSource = mode;
       }
     });
-    window = new BrowserWindow({ width: 1300, height: 840, autoHideMenuBar: true, show: false,
-      title: 'AI Prompt Library — Offline', webPreferences: {
-        sandbox: true, contextIsolation: true, nodeIntegration: false,
-        preload: fileURLToPath(new URL('./appearance.cjs', import.meta.url)),
+    let canSaveState = true;
+    const state = await readWindowState(statePath).catch(() => {
+      canSaveState = false;
+      dialog.showErrorBox(title, 'Could not read the saved window position. Check the desktop profile permissions. The original file will be kept.');
+    });
+    window = new BrowserWindow({ ...fitWindow(state, screen), autoHideMenuBar: true, show: false,
+      icon: fileURLToPath(new URL('./icon.ico', import.meta.url)),
+      title: title + ' — Offline', webPreferences: {
+        sandbox: true, contextIsolation: true, nodeIntegration: false, preload,
       } });
-    window.once('ready-to-show', () => window?.show());
+    window.once('ready-to-show', () => {
+      if (state?.maximized) window?.maximize();
+      window?.show();
+    });
+    function adjustBounds() {
+      if (window && !window.isMaximized() && !window.isMinimized()) {
+        window.setBounds(fitWindow({ ...window.getNormalBounds(), maximized: false }, screen));
+      }
+    }
+    screen.on('display-removed', adjustBounds);
+    screen.on('display-metrics-changed', adjustBounds);
     function syncAppearance(accent = systemPreferences.getAccentColor()) {
       if (!window || window.webContents.isDestroyed()) return;
       window.webContents.send('windows-appearance', {
@@ -95,7 +116,19 @@ else {
     window.webContents.on('will-prevent-unload', event => {
       if (dialog.showMessageBoxSync(window, { type: 'question', message: 'Close the library with an unfinished edit?', buttons: ['Keep editing','Close'], cancelId: 0 }) === 1) event.preventDefault();
     });
-    window.on('closed', () => { window = null; app.quit(); });
+    let bounds;
+    window.on('close', () => { bounds = { ...window.getNormalBounds(), maximized: window.isMaximized() }; });
+    app.on('window-all-closed', () => { /* Wait for pending writes below. */ });
+    window.on('closed', async () => {
+      window = null;
+      const writes = [closeLibrary()];
+      if (bounds && canSaveState) writes.push(writeWindowState(statePath, bounds));
+      const results = await Promise.allSettled(writes);
+      if (results.some(r => r.status === 'rejected')) {
+        dialog.showErrorBox(title, 'Could not finish saving. Check the data folder permissions and available disk space before reopening.');
+      }
+      app.quit();
+    });
     await window.loadURL(origin + '/');
-  }).catch(error => { dialog.showErrorBox('AI Prompt Library', error.message); app.quit(); });
+  }).catch(() => { dialog.showErrorBox(title, 'Could not start the desktop app. Check the App folder and write access to the data folder, then run desktop setup again.'); app.quit(); });
 }

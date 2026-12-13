@@ -1,26 +1,49 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("JAM AI Prompt Library")]
+[assembly: AssemblyProduct("JAM AI Prompt Library")]
+[assembly: AssemblyDescription("Open the offline prompt library")]
 
 static class Launcher
 {
     [STAThread]
-    static void Main()
+    static int Main()
     {
-        string desktop = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"App\desktop");
+        Application.EnableVisualStyles();
         try
         {
-            Process.Start(new ProcessStartInfo {
-                FileName = Path.Combine(desktop, @"runtime\electron.exe"),
+            string app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App");
+            string desktop = Path.Combine(app, "desktop");
+            string runtime = Path.Combine(desktop, @"runtime\electron.exe");
+            string[] required = {
+                "assets.mjs", "store.mjs", "storage-worker.mjs", "library.mjs",
+                @"desktop\main.mjs", @"desktop\package.json", @"desktop\window-state.mjs",
+                @"desktop\appearance.cjs", @"desktop\runtime\electron.exe"
+            };
+            foreach (string file in required)
+                if (!File.Exists(Path.Combine(app, file))) throw new FileNotFoundException();
+            using (Process child = Process.Start(new ProcessStartInfo {
+                FileName = runtime,
                 Arguments = "\"" + desktop + "\"",
                 WorkingDirectory = desktop,
                 UseShellExecute = false
-            });
+            }))
+            {
+                if (child == null) throw new InvalidOperationException();
+            }
+            return 0;
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            MessageBox.Show(error.Message, "AI Prompt Library");
+            MessageBox.Show("The desktop library could not start. Keep the launcher beside the App folder. " +
+                "Check access to the folder and extract a fresh copy or repeat desktop setup. " +
+                "Keep your original App\\data folder safe.", "JAM AI Prompt Library",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
         }
     }
 }

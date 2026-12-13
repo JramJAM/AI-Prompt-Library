@@ -1,0 +1,18 @@
+import { access } from 'node:fs/promises';
+
+// Only these application resources are available through either origin.
+export const assets = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/icon.svg', ['icon.svg', 'image/svg+xml; charset=utf-8']],
+  ['/modern-color-schemes.json', ['modern-color-schemes.json', 'application/json; charset=utf-8']],
+  ...['appearance', 'app', 'context-menu', 'drafts', 'icons', 'requests', 'text'].map(
+    name => [`/${name}.js`, [`${name}.js`, 'text/javascript; charset=utf-8']]),
+]);
+
+// A missing catalog or icon must not prevent use of the system appearance.
+export function checkAssets() {
+  return Promise.all(Array.from(assets.values())
+    .filter(([name]) => /\.(js|css|html)$/.test(name))
+    .map(([name]) => access(new URL(`./public/${name}`, import.meta.url))));
+}

@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
+  realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { assets } from '../App/assets.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
+const launcher = 'AI Prompt Library Offline.exe';
+const restore = 'App/tools/Restore-Desktop.ps1';
+const build = 'tools/Build-Portable.ps1';
+
+function isolated(run) {
+  const base = realpathSync(tmpdir());
+  const dir = mkdtempSync(join(base, 'JAM démo '));
+  const env = { ...process.env, PROMPT_LIBRARY_DATA: join(dir, 'synthetic') };
+  delete env.PSModulePath;
+  const invoke = (...args) => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
+    cwd: dir, timeout: 180_000, encoding: 'utf8', stdio: 'pipe', env,
+  });
+  try {
+    run(dir, invoke);
+  } finally {
+    const path = realpathSync(dir);
+    assert.equal(dirname(path), base);
+    assert.match(basename(path), /^JAM démo \w{6}$/);
+    rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+    assert.equal(existsSync(path), false);
+  }
+}
+
+test('desktop setup rejects a damaged download and cleans up', { skip: process.platform !== 'win32' }, () => {
+  isolated((dir, invoke) => {
+    mkdirSync(join(dir, 'App/tools'), { recursive: true });
+    mkdirSync(join(dir, 'App/desktop'));
+    copyFileSync(join(root, restore), join(dir, restore));
+    writeFileSync(join(dir, 'bad.zip'), 'damaged');
+    assert.throws(() => invoke('-File', restore, '-ElectronArchive', 'bad.zip'),
+      error => error.stderr.includes('checksum mismatch'));
+    assert.deepEqual(readdirSync(join(dir, 'App/desktop')), []);
+    assert.equal(existsSync(join(dir, launcher)), false);
+  });
+});
+
+const offline = { skip: process.platform !== 'win32' || !archive ? 'Needs Windows and PROMPT_LIBRARY_ELECTRON_ARCHIVE' : false };
+test('clean setup, repeat setup, damaged runtime and preservation of the installed launcher', offline, () => {
+  isolated((dir, invoke) => {
+    for (const name of [restore, 'App/desktop/Launcher.cs']) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      copyFileSync(join(root, name), join(dir, name));
+    }
+    invoke('-File', restore, '-ElectronArchive', resolve(archive));
+    invoke('-File', restore);
+    const original = readFileSync(join(dir, launcher));
+    assert.equal(original.toString('ascii', 0, 2), 'MZ');
+    assert.equal(readFileSync(join(dir, 'App/desktop/icon.ico')).readUInt16LE(4), 4);
+    writeFileSync(join(dir, 'App/desktop/runtime/LICENSE'), 'damaged');
+    assert.throws(() => invoke('-File', restore), error => error.stderr.includes('Incomplete or different'));
+    assert.deepEqual(readFileSync(join(dir, launcher)), original);
+    assert.equal(readdirSync(join(dir, 'App/desktop')).some(name => name.startsWith('.restore-')), false);
+  });
+});
+
+test('portable preview extracts only application files, licensed runtime and linked pictures', offline, () => {
+  isolated((dir, invoke) => {
+    const args = ['-File', join(root, build), '-WorkingTree', '-OutputDirectory', dir, '-ElectronArchive', resolve(archive)];
+    invoke(...args);
+    const files = readdirSync(dir);
+    assert.equal(files.length, 1);
+    assert.match(files[0], /^JAM AI Prompt Library-\d{8}\.zip$/);
+    assert.throws(() => invoke(...args), error => error.stderr.includes('already exists'));
+    invoke('-Command', "Expand-Archive -LiteralPath (Get-ChildItem -File *.zip).FullName -DestinationPath 'extracted'");
+    const extracted = join(dir, 'extracted');
+    const product = 'JAM AI Prompt Library';
+    assert.deepEqual(readdirSync(extracted), [product]);
+    assert.deepEqual(readdirSync(join(extracted, product)).sort(), [launcher, 'App']);
+    const app = join(extracted, product, 'App');
+    const originals = ['README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
+      'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
+      'App/desktop/package.json', 'App/desktop/appearance.cjs', 'App/desktop/main.mjs', 'App/desktop/window-state.mjs',
+      ...Array.from(assets.values(), ([name]) => 'App/public/' + name)];
+    const manual = readFileSync(join(root, 'README.md'), 'utf8');
+    const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
+    assert.ok(images.length);
+    const expected = new Set(['desktop/icon.ico']);
+    for (const file of [...originals, ...images]) {
+      const rel = file.replace(/^App\//, '');
+      expected.add(rel);
+      assert.deepEqual(readFileSync(join(app, rel)), readFileSync(join(root, file)));
+    }
+    for (const name of ['electron.exe', 'ffmpeg.dll', 'LICENSE', 'LICENSES.chromium.html', 'resources/default_app.asar']) {
+      assert.ok(existsSync(join(app, 'desktop/runtime', name)));
+    }
+    const installed = readdirSync(app, { recursive: true, withFileTypes: true })
+      .filter(file => file.isFile())
+      .map(file => join(file.parentPath, file.name).slice(app.length + 1).replaceAll('\\', '/'))
+      .filter(name => !name.startsWith('desktop/runtime/'));
+    assert.deepEqual(new Set(installed), expected);
+  });
+});

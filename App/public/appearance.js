@@ -31,7 +31,9 @@
 
   async function loadThemes() {
     try {
-      const response = await fetch('/modern-color-schemes.json', { cache: 'no-store' });
+      const response = await fetch('/modern-color-schemes.json', {
+        cache: 'no-store', signal: AbortSignal.timeout?.(10000),
+      });
       if (!response.ok) return;
       const catalog = await response.json();
       if (catalog?.schemaVersion !== 2 || !Array.isArray(catalog.themes)) return;
@@ -103,12 +105,13 @@
     for (const radio of options.querySelectorAll('input')) {
       radio.checked = !manual && radio.value === (selected?.id ?? 'system');
     }
-    status.textContent = !loaded ? 'Loading themes…' :
-      !themes.size ? 'Custom themes unavailable' :
-      contrast.matches ? 'Windows contrast colors are active' :
-      sessionOnly ? 'Saved for this session only' :
-      manual ? (isDark ? 'Dark' : 'Light') + ' mode override' :
-      selected ? selected.name + ' selected' : 'System Default selected';
+    const state = contrast.matches ? 'Windows contrast colors are active.' :
+      manual ? (isDark ? 'Dark' : 'Light') + ' mode override.' :
+      selected ? selected.name + ' selected.' :
+      preference && loaded ? 'Saved theme unavailable. Using System Default.' : 'System Default selected.';
+    const availability = !loaded ? 'Loading themes…' : !themes.size ? 'Custom themes unavailable.' : '';
+    const message = [state, availability, sessionOnly ? 'Saved for this session only.' : ''].filter(Boolean).join(' ');
+    if (status.textContent !== message) status.textContent = message;
   }
 
   function addCards() {
@@ -140,7 +143,8 @@
   for (const query of [dark, contrast]) query.addEventListener('change', apply);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
   window.addEventListener('storage', event => {
-    if (event.storageArea === localStorage && (event.key === key || event.key === null)) {
+    if (event.key === key || event.key === null) {
+      try { if (event.storageArea !== localStorage) return; } catch { return; }
       preference = readPreference();
       sessionOnly = false;
       apply();

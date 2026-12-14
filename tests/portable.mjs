@@ -165,9 +165,10 @@ try {
   await rename(fresh, moved);
   await launch(moved);
   const runtime = join(moved, 'App', 'desktop', 'runtime', 'electron.exe');
-  let theme;
+  let theme, indexOnRight;
   await inspect(old, runtime, async page => {
     await page.click('#sidebar-position');
+    indexOnRight = await page.locator('#workspace').evaluate(el => el.classList.contains('sidebars-right'));
     await page.click('#themes-button');
     theme = await page.locator('#theme-grid input').first().getAttribute('value');
     await page.locator('#theme-grid input').first().click();
@@ -188,7 +189,7 @@ try {
   await cp(dataPath(old), dataPath(moved), { recursive: true, force: false, errorOnExist: true });
   await launch(moved);
   await inspect(moved, runtime, async page => {
-    await page.waitForSelector('.sidebars-right');
+    await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), theme);
     assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');
     await page.click('[data-action=history]');

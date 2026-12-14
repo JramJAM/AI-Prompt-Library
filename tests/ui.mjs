@@ -32,6 +32,22 @@ async function exercise(page, browser) {
   const action = name => click('[data-action="' + name + '"]');
   const submit = () => click('#form-dialog [type=submit]');
   const wait = selector => get(selector).first().waitFor();
+  const openLibrary = async () => {
+    await click('#sidebar-toggle');
+    await wait('#sidebar [data-kind=all]');
+  };
+  const navigate = async kind => {
+    await openLibrary();
+    await click('#sidebar [data-kind=' + kind + ']');
+    assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
+  };
+  const checkWidth = async label => {
+    const overflow = await page.evaluate(() =>
+      [...document.querySelectorAll('html, .topbar, #workspace, .collection, #detail, .prompt-text, dialog[open]')]
+        .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+        .map(el => el.id || el.className || el.tagName));
+    assert.deepEqual(overflow, [], 'Horizontal overflow at ' + label + ': ' + overflow.join(', '));
+  };
   const shot = async name => {
     if (!capture || !browser) return;
     await mkdir(images, { recursive: true });
@@ -43,6 +59,7 @@ async function exercise(page, browser) {
   page.on('pageerror', error => errors.push(error.message));
   await wait('.prompt-card');
   assert.equal(await get('.prompt-card').count(), 6);
+  await wait('#workspace.sidebars-right');
   assert.equal(await get('html').getAttribute('data-theme'), null);
   // Keep the actual system clipboard unchanged.
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
@@ -50,6 +67,25 @@ async function exercise(page, browser) {
   }));
   await page.emulateMedia({ colorScheme: 'light' });
   await click('.prompt-card[data-id="research-brief"]');
+  assert.equal(await get('.prompt-text mark').textContent(), '{{topic}}');
+  const original = await get('.prompt-text').textContent();
+  await action('copy-current');
+  await page.waitForFunction(text => window.copied === text, original);
+  if (browser) {
+    const detail = await get('#detail').boundingBox();
+    assert.ok(detail.x + detail.width <= (await get('.collection').boundingBox()).x + 1);
+    for (const [toggle, group] of [['collection', 'all'], ['folders', 'folder'], ['categories', 'category']]) {
+      const button = get('#' + toggle + '-toggle');
+      await button.press('Enter');
+      await wait('#sidebar [data-kind=' + group + ']');
+      const kinds = await get('#sidebar [data-kind]:visible').evaluateAll(rows =>
+        [...new Set(rows.map(row => row.dataset.kind))].sort());
+      assert.deepEqual(kinds, group === 'all' ? ['all', 'favorite', 'pinned', 'trash'] : [group]);
+      await page.keyboard.press('Escape');
+      assert.equal(await button.getAttribute('aria-expanded'), 'false');
+      assert.ok(await button.evaluate(el => document.activeElement === el));
+    }
+  }
   await shot('library');
   await action('fill-copy');
   await get('.fill-value').fill('urban gardens');
@@ -91,14 +127,17 @@ async function exercise(page, browser) {
   await action('close-history');
   await action('favorite');
   await wait('[data-action=favorite][aria-pressed=true]');
-  await action('delete-prompt');
+  await click('#prompt-more');
+  await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();
   await submit();
   await get('#form-dialog').waitFor({ state: 'hidden' });
-  await click('[data-kind=trash]');
+  await navigate('trash');
   await action('restore-prompt');
   await wait('.blank-state h2:has-text("Trash is empty")');
-  await click('[data-kind=all]');
+  await navigate('all');
   await click('#mode-switch');
+  await wait('#mode-switch[aria-pressed=true]');
+  assert.equal(await get('#prompt-mode').getAttribute('aria-pressed'), 'false');
   await click('#new-prompt');
   await get('#form-dialog [name=title]').fill('The rooftop garden');
   await submit();
@@ -127,7 +166,9 @@ async function exercise(page, browser) {
   await wait('#form-dialog[open]');
   await answer(page, browser, true);
   await page.keyboard.press('Escape');
-  await click('#mode-switch');
+  await click('#prompt-mode');
+  await wait('#prompt-mode[aria-pressed=true]');
+  assert.equal(await get('#mode-switch').getAttribute('aria-pressed'), 'false');
   console.log('Story draft cancellation checked.');
   await click('#themes-button');
   await wait('#theme-grid input');
@@ -138,6 +179,7 @@ async function exercise(page, browser) {
     await click('#theme-grid input[value="' + theme.id + '"]');
     assert.equal(await get('html').getAttribute('data-custom-theme'), theme.id);
     assert.equal(await get('html').getAttribute('data-theme'), theme.appearance);
+    await checkWidth(theme.id);
   }
   await page.emulateMedia({ forcedColors: 'active' });
   await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
@@ -156,6 +198,11 @@ async function exercise(page, browser) {
   await get('#theme-toggle').click({ modifiers: ['Shift'] });
   assert.equal(await get('html').getAttribute('data-theme'), null);
   await click('#sidebar-position');
+  await wait('#workspace:not(.sidebars-right)');
+  if (browser) {
+    const list = await get('.collection').boundingBox();
+    assert.ok(list.x + list.width <= (await get('#detail').boundingBox()).x + 1);
+  }
   await click('#themes-button');
   await click('#theme-grid input');
   await click('#close-themes');
@@ -180,6 +227,7 @@ async function exercise(page, browser) {
     await click('[name=confirm]');
     await submit();
     await wait('#notification:has-text("Library imported")');
+    await openLibrary();
     await action('new-category');
     await get('#form-dialog [name=name]').fill('Études');
     await get('[name=color][value=teal]').check();
@@ -197,9 +245,9 @@ async function exercise(page, browser) {
     await brief.click();
     await action('pin');
     await wait('[data-action=pin][aria-pressed=true]');
-    await click('[data-kind=pinned]');
+    await navigate('pinned');
     await brief.waitFor();
-    await click('[data-kind=all]');
+    await navigate('all');
     await get('#sort').selectOption('title');
     const titles = await get('.prompt-card .card-title').allTextContents();
     assert.deepEqual(titles.slice(0, 2), ['Research brief', 'Thoughtful editor']);
@@ -208,6 +256,7 @@ async function exercise(page, browser) {
     await get('html').evaluate(el => { el.style.fontSize = '125%'; });
     for (const width of [1280, 900, 480]) {
       await page.setViewportSize({ width, height: 720 });
+      await checkWidth(width);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(await get('#search').evaluate(input => input.clientWidth >= 60));
       await click('#themes-button');
@@ -220,6 +269,12 @@ async function exercise(page, browser) {
     await action('cancel-editor');
     await wait('#prompt-list h2:has-text("No matches")');
     await click('#clear-search');
+    await brief.click();
+    await wait('.prompt-text mark');
+    await checkWidth(375);
+    await action('fill-copy');
+    await wait('.fill-value');
+    await page.keyboard.press('Escape');
     await click('#sidebar-toggle');
     await page.keyboard.press('Escape');
     assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
@@ -276,7 +331,7 @@ async function run(mode) {
     await launch();
     await page.waitForSelector('#form-dialog[open]');
     assert.equal(await page.locator('html').getAttribute('data-custom-theme'), theme);
-    await page.waitForSelector('.sidebars-right');
+    await page.waitForSelector('#workspace:not(.sidebars-right)');
     await page.click('#form-dialog [type=submit]');
     await page.waitForSelector('#prompt-editor');
     assert.equal(await page.inputValue('#prompt-editor [name=title]'), 'Recover this draft');

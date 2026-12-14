@@ -29,7 +29,13 @@ EDIT = """
 if (location.protocol !== 'library:' || !window.isSecureContext) throw Error('offline origin');
 if ((await fetch('/data/library.json')).status !== 404) throw Error('private asset');
 if ((await fetch('/api/shutdown', {method:'POST'})).status !== 403) throw Error('shutdown header');
+if (!get('#workspace.sidebars-right')) throw Error('initial list position');
 click('.prompt-card[data-id="research-brief"]');
+if (get('.prompt-text mark')?.textContent !== '{{topic}}') throw Error('placeholder');
+click('#sidebar-toggle');
+if (!get('#sidebar [data-kind=all]').getClientRects().length) throw Error('library drawer');
+click('#sidebar [data-kind=all]');
+if (get('#sidebar-toggle').getAttribute('aria-expanded') !== 'false') throw Error('dismiss drawer');
 click('#new-prompt');
 type('[name=title]', 'Café notes');
 type('.text-editor', 'Which herbs like shade?');
@@ -48,7 +54,7 @@ click('[data-action=add-step]');
 type('[name=text]', 'The first seeds sprout.');
 get('[name=text]').dispatchEvent(new KeyboardEvent('keydown', {ctrlKey:true, key:'Enter'}));
 await wait(() => get('.story-step'), 'save step');
-click('#mode-switch');
+click('#prompt-mode');
 click('#export');
 await wait(() => get('#notification').innerText.includes('Export saved'), 'export');
 click('#export');
@@ -62,17 +68,20 @@ await wait(() => get('#form-dialog [value=merge]'), 'import');
 click('#form-dialog [type=submit]');
 await wait(() => get('#notification').innerText.includes('Library imported'), 'import confirmation');
 click('#sidebar-position');
+if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
 for (const input of document.querySelectorAll('#theme-grid input')) {
   input.click();
   if (document.documentElement.dataset.customTheme !== input.value) throw Error('theme');
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+    throw Error('theme overflow ' + input.value);
 }
 click('#close-themes');
 if (!document.documentElement.dataset.customTheme) throw Error('choose theme');
 return 'ok';
 """
 REOPEN = """
-await wait(() => get('.sidebars-right') && document.documentElement.dataset.customTheme, 'preferences');
+await wait(() => get('#workspace:not(.sidebars-right)') && document.documentElement.dataset.customTheme, 'preferences');
 if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
 click('#themes-button');
 click('.system-card input');

@@ -31,6 +31,7 @@ let draft = null;
 let historyView = null;
 let saving = false;
 let dragged = null;
+let sidebarOpener = null;
 let toastTimer;
 let refreshing = false;
 let refreshFailed = false;
@@ -51,7 +52,7 @@ const sidebarPositionKey = 'prompt-library.sidebar-position';
 const sidebarPositionButton = $('#sidebar-position');
 
 function applySidebarPosition(side) {
-  const right = side === 'right';
+  const right = side !== 'left';
   workspace.classList.toggle('sidebars-right', right);
   sidebarPositionButton.querySelector('span').textContent = right ? 'Move sidebars left' : 'Move sidebars right';
 }
@@ -166,14 +167,14 @@ function renderNavigation() {
     </div>`;
   }).join('');
 
-  $('#navigation').innerHTML = `<section class="nav-group"><div class="nav-heading"><h2>Library</h2></div>
+  $('#navigation').innerHTML = `<section class="nav-group" data-section="library"><div class="nav-heading"><h2>Library</h2></div>
     ${navRow('All prompts', 'all', null, icon('library'), active.length, 'data-drop=""')}
     ${navRow('Favorites', 'favorite', null, icon('star'), favorites)}
     ${navRow('Pinned', 'pinned', null, icon('pin'), pinned)}
     ${navRow('Trash', 'trash', null, icon('trash'), library.prompts.length - active.length)}
-    </section><section class="nav-group"><div class="nav-heading"><h2>Categories</h2>${iconButton('New category', 'new-category', 'plus', 'small')}</div>
+    </section><section class="nav-group" data-section="categories"><div class="nav-heading"><h2>Categories</h2>${iconButton('New category', 'new-category', 'plus', 'small')}</div>
     ${categories || '<p class="nav-empty">No categories yet</p>'}
-    </section><section class="nav-group"><div class="nav-heading"><h2>Folders</h2>${iconButton('New folder', 'new-folder', 'plus', 'small')}</div>
+    </section><section class="nav-group" data-section="folders"><div class="nav-heading"><h2>Folders</h2>${iconButton('New folder', 'new-folder', 'plus', 'small')}</div>
     ${folders || '<p class="nav-empty">No folders yet</p>'}</section>`;
 }
 
@@ -226,16 +227,17 @@ function renderList(prompts = visiblePrompts()) {
     const tone = category?.color ?? 'slate';
     const excerpt = current(prompt).trimStart().slice(0, 400).replace(/\s+/g, ' ') || 'Empty prompt';
     const cardButton = `<button type="button" class="prompt-card" data-action="open-prompt" data-id="${prompt.id}" ${prompt.trashedAt ? '' : 'data-drag="prompt" draggable="true"'} aria-current="${selectedId === prompt.id}">
-      <span class="card-icon tone-${tone}">${icon(categoryIcons[tone])}</span><span class="card-content"><span class="card-title-line"><span class="card-title">${html(prompt.title)}</span>${prompt.favorite ? `<span class="card-star" aria-label="Favorite">${icon('star')}</span>` : ''}</span>
-      <span class="card-preview">${html(excerpt.slice(0, 200))}</span><span class="card-meta"><span class="category-dot tone-${tone}"></span><span>${html(category?.name ?? 'Uncategorized')}</span></span></span></button>`;
+      <span class="card-content"><span class="card-title">${html(prompt.title)}</span>
+        <span class="card-preview">${html(excerpt.slice(0, 200))}</span></span>
+      <span class="card-icons">
+        ${prompt.pinned ? '<span role="img" aria-label="Pinned">' + icon('pin') + '</span>' : ''}
+        ${prompt.favorite ? '<span role="img" aria-label="Favorite">' + icon('star') + '</span>' : ''}
+        <span role="img" title="${html(category?.name ?? 'Uncategorized')}" aria-label="${html(category?.name ?? 'Uncategorized')}">${icon(categoryIcons[tone])}</span>
+      </span></button>`;
     if (!query) return cardButton;
     return `<div class="search-result">${cardButton}${iconButton(`Copy main prompt: ${prompt.title}`, 'copy-result', 'copy', '', `data-id="${prompt.id}"`)}</div>`;
   };
-  const pinned = prompts.filter(prompt => prompt.pinned);
-  const unpinned = prompts.filter(prompt => !prompt.pinned);
-  const headings = pinned.length > 0 && !query && view.kind !== 'pinned';
-  $('#prompt-list').innerHTML = prompts.length ? `${headings ? `<h2 class="list-heading">${icon('pin')} Pinned</h2>` : ''}${pinned.map(card).join('')}
-    ${headings && unpinned.length ? '<h2 class="list-heading">Other prompts</h2>' : ''}${unpinned.map(card).join('')}` : `<div class="blank-state">
+  $('#prompt-list').innerHTML = prompts.length ? prompts.map(card).join('') : `<div class="blank-state">
     <span class="blank-icon">${icon(query ? 'search' : 'file')}</span><h2>${query ? 'No matches' : view.kind === 'trash' ? 'Trash is empty' : 'No prompts here'}</h2><p>${query ? 'Try a different search.' : view.kind === 'trash' ? 'Deleted prompts can be restored here for 30 days.' : 'Create a prompt or choose another collection.'}</p></div>`;
   $('#prompt-list').insertAdjacentHTML('afterbegin', folderOverview());
   $('#include-subfolders')?.addEventListener('change', event => {
@@ -272,27 +274,45 @@ function renderDetail() {
   const count = lineCount(content);
   const history = prompt[activeTab];
   const title = fieldLabel(activeTab);
-  detail.innerHTML = `<div class="detail-inner">
-    ${button('Prompts', 'back', 'back', 'button quiet back-button')}
-    <div class="breadcrumbs" aria-label="Prompt location"><button data-action="navigate" data-kind="all" data-id="">Library</button>${path.map(folder => `${icon('chevron-right')}<button data-action="navigate" data-kind="folder" data-id="${folder.id}">${html(folder.name)}</button>`).join('')}</div>
-    <header class="detail-header"><h2 class="detail-title">${html(prompt.title)}</h2><div class="detail-meta"><span class="category-pill tone-${category?.color ?? 'slate'}"><span class="category-dot"></span>${html(category?.name ?? 'Uncategorized')}</span><span>Updated ${labelDate.format(new Date(prompt.updatedAt))}</span></div></header>
-    <div class="detail-actions">
-      ${button(`Copy ${title.toLowerCase()}`, 'copy-current', 'copy', 'button primary', content ? '' : 'disabled')}
-      ${placeholderNames(content).length ? button('Fill & Copy', 'fill-copy', 'template') : ''}
-      ${button('Edit', 'edit-prompt', 'edit')}
-      ${button('Save as a new prompt', 'duplicate', 'plus')}
-      <span class="action-divider" aria-hidden="true"></span>
+  const fields = placeholderMatches(content);
+  const hasFields = fields.length > 0;
+  detail.innerHTML = `<div class="detail-inner reader">
+    <div class="reader-tools">
+      ${button('Prompts', 'back', 'back', 'button quiet back-button')}
+      <div class="breadcrumbs" aria-label="Prompt location"><button data-action="navigate" data-kind="all" data-id="">Library</button>${path.map(folder => `${icon('chevron-right')}<button data-action="navigate" data-kind="folder" data-id="${folder.id}">${html(folder.name)}</button>`).join('')}</div>
       ${iconButton(prompt.favorite ? 'Remove from favorites' : 'Add to favorites', 'favorite', 'star', 'starred', `aria-pressed="${prompt.favorite}"`)}
       ${iconButton(prompt.pinned ? 'Unpin prompt' : 'Pin prompt', 'pin', 'pin', '', `aria-pressed="${prompt.pinned}"`)}
-      ${iconButton('Delete prompt', 'delete-prompt', 'trash')}
+      <button id="prompt-more" class="icon-button" aria-label="More prompt actions" title="More prompt actions" aria-haspopup="menu">${icon('more')}</button>
     </div>
+    <header class="detail-header">
+      <div class="detail-meta"><span class="category-label">${html(category?.name ?? 'Uncategorized')}</span><span>Updated ${labelDate.format(new Date(prompt.updatedAt))}</span></div>
+      <h2 class="detail-title">${html(prompt.title)}</h2>
+    </header>
     <div class="tab-bar">${tabs('view')}${button('Version history', 'history', 'history', 'button quiet history-button')}</div>
-    <div id="view-panel" class="text-panel" role="tabpanel" aria-labelledby="tab-${activeTab}">
-      <div class="text-panel-header"><span>${icon('align')} ${title} text</span><span>Version ${history.length}</span></div>
+    <div id="view-panel" role="tabpanel" aria-labelledby="tab-${activeTab}">
       <pre class="prompt-text${content ? '' : ' empty-text'}"></pre>
-      <div class="text-panel-footer"><span>${count.toLocaleString()} ${count === 1 ? 'line' : 'lines'}</span><span>${(content.length - (content.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0)).toLocaleString()} characters</span></div>
+      <div class="text-panel-footer"><span>${count.toLocaleString()} ${count === 1 ? 'line' : 'lines'}</span><span>${(content.length - (content.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0)).toLocaleString()} characters</span><span>Version ${history.length}</span></div>
+    </div>
+    <div class="detail-actions">
+      ${hasFields ? button('Fill & Copy', 'fill-copy', 'template', 'button primary') : ''}
+      ${button(`Copy ${title.toLowerCase()}`, 'copy-current', 'copy', hasFields ? 'button' : 'button primary', content ? '' : 'disabled')}
+      ${button('Edit', 'edit-prompt', 'edit')}
+      ${button('Save as a new prompt', 'duplicate', null, 'button quiet')}
     </div></div>`;
-  $('.prompt-text', detail).textContent = content || (activeTab === 'template' ? 'No template saved. Use Edit to add the prompt that generated this one.' : 'This prompt is empty.');
+  const text = $('.prompt-text', detail);
+  if (!hasFields) {
+    text.textContent = content || (activeTab === 'template' ? 'No template saved. Use Edit to add the prompt that generated this one.' : 'This prompt is empty.');
+    return;
+  }
+  // Preserve literal text and original line endings, including within user-supplied markup.
+  let offset = 0;
+  for (const match of fields) {
+    const mark = document.createElement('mark');
+    mark.textContent = match[0];
+    text.append(content.slice(offset, match.index), mark);
+    offset = match.index + match[0].length;
+  }
+  text.append(content.slice(offset));
 }
 
 function render({ reselect = true } = {}) {
@@ -631,12 +651,12 @@ function confirmDelete(kind, id) {
 
 const placeholderPattern = /\{\{([^{}\r\n]+)\}\}/g;
 
-function placeholderNames(text) {
-  return [...new Set(Array.from(text.matchAll(placeholderPattern), match => match[1].trim()).filter(Boolean))];
+function placeholderMatches(text) {
+  return Array.from(text.matchAll(placeholderPattern)).filter(match => match[1].trim());
 }
 
 function fillAndCopy(text) {
-  const names = placeholderNames(text);
+  const names = [...new Set(placeholderMatches(text).map(match => match[1].trim()))];
   openForm({
     title: 'Fill & Copy',
     content: `<div class="form-fields">${names.map((name, i) => `<label class="field">${html(name)}<textarea class="fill-value" name="value-${i}" rows="2" ${i === 0 ? 'autofocus' : ''}></textarea></label>`).join('')}</div>`,
@@ -822,7 +842,9 @@ async function importLibrary(file) {
 
 function closeSidebar() {
   sidebar.classList.remove('open');
-  $('#sidebar-toggle').setAttribute('aria-expanded', 'false');
+  delete sidebar.dataset.group;
+  sidebarOpener?.setAttribute('aria-expanded', 'false');
+  sidebarOpener = null;
 }
 
 function activateView(kind, id) {
@@ -833,8 +855,7 @@ function activateView(kind, id) {
   for (const folder of folderPath(id)) collapsed.delete(folder.id);
   closeSidebar();
   render();
-  const nav = [...document.querySelectorAll('.nav-link')].find(item => item.dataset.kind === kind && (item.dataset.id || null) === id);
-  (nav?.getClientRects().length ? nav : $('.prompt-card') ?? $('#sidebar-toggle')).focus();
+  ($('.prompt-card') ?? $('#collection-toggle')).focus();
 }
 
 function openPrompt(id) {
@@ -845,7 +866,8 @@ function openPrompt(id) {
   detail.scrollTop = 0;
   closeSidebar();
   render();
-  if (matchMedia('(max-width: 970px)').matches) $('.back-button', detail)?.focus();
+  const back = $('.back-button', detail);
+  if (back?.getClientRects().length) back.focus();
   else $(`.prompt-card[data-id="${id}"]`)?.focus();
   return true;
 }
@@ -973,9 +995,6 @@ async function activate(target) {
         notify('Prompt restored to the library');
       }
       break;
-    case 'delete-prompt':
-      if (prompt) confirmDelete('prompt', prompt.id);
-      break;
     case 'close-form':
       if (!saving && !busyForm) closeDialog(formDialog, true);
       break;
@@ -1042,20 +1061,38 @@ function updateSearch() {
 search.addEventListener('input', updateSearch);
 $('#clear-search').addEventListener('click', () => { search.value = ''; updateSearch(); search.focus(); });
 $('#sort').addEventListener('change', () => { if (library) renderList(); });
-$('#sidebar-toggle').addEventListener('click', () => {
-  const open = sidebar.classList.toggle('open');
-  $('#sidebar-toggle').setAttribute('aria-expanded', String(open));
-  if (open) ($('#navigation [aria-current="page"]') ?? sidebarPositionButton).focus();
-});
+for (const trigger of document.querySelectorAll('[aria-controls="sidebar"]')) {
+  trigger.addEventListener('click', () => {
+    const wasOpen = sidebarOpener === trigger;
+    closeSidebar();
+    if (wasOpen) return;
+    sidebarOpener = trigger;
+    trigger.setAttribute('aria-expanded', 'true');
+    sidebar.dataset.group = trigger.dataset.group ?? 'all';
+    sidebar.classList.add('open');
+    const group = $('[data-section="' + sidebar.dataset.group + '"]', sidebar) ?? $('#navigation');
+    $('#navigation').scrollTop = 0;
+    ($('[aria-current="page"]', group) ?? $('button', group) ?? $('#close-sidebar')).focus();
+  });
+}
+function dismissSidebar() {
+  const trigger = sidebarOpener;
+  closeSidebar();
+  trigger?.focus();
+}
+$('#close-sidebar').addEventListener('click', dismissSidebar);
 document.addEventListener('pointerdown', event => {
-  if (sidebar.classList.contains('open') && !event.target.closest('#sidebar, #sidebar-toggle, dialog, .context-menu')) closeSidebar();
+  // Leave drop targets available when starting a drag from the index.
+  if (sidebarOpener && !event.target.closest('#sidebar, [aria-controls="sidebar"], .prompt-card, dialog, .context-menu')) closeSidebar();
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && sidebar.classList.contains('open') &&
-      !document.querySelector('dialog[open], .context-menu:not([hidden])')) {
-    closeSidebar();
-    $('#sidebar-toggle').focus();
+  if (event.key === 'Escape' && sidebarOpener && !document.querySelector('dialog[open], .context-menu:not([hidden])')) {
+    dismissSidebar();
   }
+});
+// Open the drop targets without interrupting a drag from the index.
+$('#folders-toggle').addEventListener('dragenter', event => {
+  if (dragged && !sidebarOpener) event.currentTarget.click();
 });
 let storyMode = false;
 let storyId = null;
@@ -1159,13 +1196,13 @@ function offerRecovery() {
           recovery.resume('story', entry);
           return;
         }
-        if (storyMode) $('#mode-switch').click();
+        if (storyMode) $('#prompt-mode').click();
         startEdit(true);
         draft.fields.title = v.stepTitle || 'Recovered story prompt';
         draft.fields.prompt = v.text;
         notify('The original story was removed. Recovered the text as a new prompt.');
       } else {
-        if (storyMode) $('#mode-switch').click();
+        if (storyMode) $('#prompt-mode').click();
         const compatible = matchesOriginal(v);
         draft = { id: compatible ? v.id : null, fields: v.fields, initial: v.initial };
         if (v.id && !compatible) notify('The original changed. Recovered this edit as a new prompt.');
@@ -1281,22 +1318,25 @@ $('#navigation').addEventListener('click', event => {
     $('[data-action="add-step"]')?.focus();
   }
 });
-$('#mode-switch').addEventListener('click', () => {
-  if (!library || !discardDraft()) return;
-  storyMode = !storyMode;
+$('#mode-switch').addEventListener('click', () => switchMode(true));
+$('#prompt-mode').addEventListener('click', () => switchMode(false));
+function switchMode(stories) {
+  if (!library || storyMode === stories || !discardDraft()) return;
+  storyMode = stories;
   search.value = '';
   workspace.classList.toggle('story-mode', storyMode);
   if (!storyMode) $('#story-controls').hidden = true;
   workspace.classList.remove('show-detail');
   closeSidebar();
-  $('#mode-switch').textContent = storyMode ? 'Prompt Mode' : 'Story Mode';
-  $('#mode-switch').title = 'Switch to ' + $('#mode-switch').textContent;
+  $('#mode-switch').setAttribute('aria-pressed', String(storyMode));
+  $('#prompt-mode').setAttribute('aria-pressed', String(!storyMode));
+  if (storyMode) $('#collection-title').textContent = 'Stories';
   $('#new-prompt span').textContent = storyMode ? 'New story' : 'New prompt';
   search.placeholder = storyMode ? 'Search stories…' : 'Search prompts…';
   search.setAttribute('aria-label', storyMode ? 'Search stories' : 'Search prompts');
   detail.setAttribute('aria-label', storyMode ? 'Selected story' : 'Selected prompt');
   render();
-});
+}
 $('#new-prompt').addEventListener('click', () => {
   if (!library) return;
   if (storyMode) storyForm('createStory');
@@ -1340,6 +1380,7 @@ $('#import-file').addEventListener('change', event => {
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
     event.preventDefault();
+    closeSidebar();
     search.focus();
     search.select();
   } else if (event.key === 'Escape' && document.activeElement === search && search.value) {
@@ -1438,7 +1479,7 @@ function promptCommands(prompt, fromList) {
     [prompt.favorite ? 'Remove from favorites' : 'Add to favorites', () => togglePromptFlag(prompt, 'favorite')],
     [prompt.pinned ? 'Unpin prompt' : 'Pin prompt', () => togglePromptFlag(prompt, 'pin')],
     ['Version history', inDetail('history')],
-    ['Move to Trash…', inDetail('delete-prompt')],
+    ['Move to Trash…', () => { if (open()) confirmDelete('prompt', id); }],
   );
   return commands;
 }

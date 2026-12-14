@@ -14,6 +14,7 @@ export function installContextMenu(commandsFor, reportError) {
     menu.hidden = true;
     if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
     menu.replaceChildren();
+    if (opener.matches('[aria-haspopup="menu"]')) opener.setAttribute('aria-expanded', 'false');
     opener = null;
     anchor = null;
   }
@@ -42,6 +43,7 @@ export function installContextMenu(commandsFor, reportError) {
     if (!commands?.length) return;
     event.preventDefault();
     opener = target.closest('button, [tabindex]') ?? document.activeElement;
+    if (opener.matches('[aria-haspopup="menu"]')) opener.setAttribute('aria-expanded', 'true');
     for (const [label, run] of commands) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -66,6 +68,9 @@ export function installContextMenu(commandsFor, reportError) {
     menu.firstElementChild.focus({ preventScroll: true });
   }
 
+  document.addEventListener('click', event => {
+    if (event.target.closest('[aria-haspopup="menu"]')) open(event, true);
+  });
   document.addEventListener('contextmenu', event => open(event, !event.clientX && !event.clientY));
   document.addEventListener('keydown', event => {
     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) open(event, true);

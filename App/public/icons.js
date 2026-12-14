@@ -24,6 +24,7 @@ const paths = {
   history: '<path d="M4.7 8A8.3 8.3 0 1 1 4 14m.5-10v4.5H9m3-2v6l3.5 2"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   'move-sidebars': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m3-8h8m-3-3 3 3-3 3"/>',
   back: '<path d="M19 12H5m7-7-7 7 7 7"/>',

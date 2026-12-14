@@ -24,17 +24,17 @@ For optional browser mode, you also need Windows PowerShell 5.1, a current brows
 
 ### Linux
 
-1. On the [project page](https://github.com/JramJAM/JAM-AI-Prompt-Library), choose **Code → Download ZIP**. Extract the whole ZIP into a folder you plan to keep, such as a folder in **Documents**. If you already have the project folder, use that copy.
-2. Open the folder containing `jam-ai-prompt-library` and `App`. Open a terminal in this folder. In many file managers, you can right-click a blank area and select **Open in Terminal**.
-3. Run these two commands, one line at a time. The first lets you run the launcher. The second adds a shortcut for your account.
+1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** file with **Linux** in its name and the `.tar.gz` extension. Skip GitHub’s **Source code** downloads.
+2. Extract the entire archive into a folder you plan to keep, such as **Documents**. Open the extracted `JAM AI Prompt Library` folder. It contains the launcher, the `App` folder and this guide in `README.md`.
+3. Open a terminal in that folder. In many file managers, you can right-click a blank area and choose **Open in Terminal**. Run one of the following commands.
 
-   ```sh
-   chmod +x jam-ai-prompt-library
-   ./jam-ai-prompt-library --install
-   ```
+   | To do this | Run this command |
+   | --- | --- |
+   | Open the desktop app now | `./jam-ai-prompt-library` |
+   | Add a shortcut to your applications menu | `./jam-ai-prompt-library --install` |
+   | Open the same library in your default browser | `./jam-ai-prompt-library --browser` |
 
-4. Search your applications menu for **JAM AI Prompt Library** and open it. If your desktop supports favorites, you can pin the app there. Keep the folder in place. For a one-time launch without adding a shortcut, run `./jam-ai-prompt-library`.
-5. To open the same library in your default browser, run `./jam-ai-prompt-library --browser`. Select **End** when finished.
+After adding the shortcut, search your applications menu for **JAM AI Prompt Library**. You can pin it to your favorites if your desktop supports this. Keep the extracted folder in place. In browser mode, select **End** when finished.
 
 If setup reports a missing dependency, see [Troubleshooting](#troubleshooting). For a standalone Node.js installation, use the [official Node.js download](https://nodejs.org/en/download). Choose the Linux **LTS** archive for your processor, extract it to a permanent folder and locate the `node` file inside `bin`. You can run `./jam-ai-prompt-library --install --node "/path/to/bin/node"` with the actual path in quotes. The shortcut remembers that location. Use the same `--node` option with `--browser` if needed.
 
@@ -161,7 +161,7 @@ Before applying an import, the app saves a private recovery copy in the `backups
 
 ### Update without losing your library
 
-**Linux** — Save edits, export a backup, select **End** in browser mode and close the desktop app. Extract the new source to a fresh folder and repeat the [Linux setup](#linux) there to update the menu shortcut. The app reopens the same library automatically. Check your prompts, stories and preferences before retiring your old folder. If you update your existing project in place, just reopen the app.
+**Linux** — Save your edits, export a backup, select **End** in browser mode and close the desktop app. Follow the [Linux download and installation steps](#linux) to extract the new archive into a fresh folder. If you use a menu shortcut, run `./jam-ai-prompt-library --install` from the new folder to update it. Open the app under the same Linux account to reopen your library, even if you previously ran the app from source. Check your prompts, stories and preferences before retiring the old folder.
 
 **Windows**
 
@@ -184,6 +184,7 @@ This optional feature requires Tailscale on both devices. The host PC must be aw
 
 | Problem | What to try |
 | --- | --- |
+| Linux says “Permission denied” when I run the launcher. | In the extracted folder, run `chmod +x jam-ai-prompt-library` to allow the launcher to run. Then try your [launch command](#linux) again. |
 | Linux setup reports missing desktop components. | Use your system package manager to install the [required desktop components](#system-requirements). Package names vary by distribution. Common examples include `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0`. You can also use `--browser` with Node.js and Python while you resolve this. |
 | The Linux shortcut stopped working. | If you moved the app or Node.js, repeat [Linux setup](#linux) in the current folder. Run the launcher in Terminal to see any errors. |
 | Linux export fails. | Choose a new name in Documents, then copy the saved file to your backup drive. Some removable or network drives cannot create a protected export directly. |

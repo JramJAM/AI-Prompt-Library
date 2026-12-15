@@ -159,6 +159,7 @@ async function exercise(page, browser) {
   await action('restore-prompt');
   await wait('.blank-state h2:has-text("Trash is empty")');
   await navigate('all');
+  await zoom.selectOption('80%');
   await click('#mode-switch');
   await wait('#mode-switch[aria-pressed=true]');
   assert.equal(await get('#prompt-mode').getAttribute('aria-pressed'), 'false');
@@ -174,7 +175,22 @@ async function exercise(page, browser) {
     await get('[name=text]').press('Control+Enter');
     await wait('.story-step strong:has-text("' + title + '")');
   }
+  const steps = get('.story-step .version-text');
+  const storyText = await steps.allTextContents();
+  const checkStorySize = async scale => {
+    const fonts = await steps.evaluateAll(nodes => nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
+    assert.equal(fonts.length, 3);
+    for (const size of fonts) assert.ok(Math.abs(size - body * scale) < 0.01,
+      'Expected story text at ' + body * scale + 'px, got ' + size + 'px');
+    assert.deepEqual(await steps.allTextContents(), storyText);
+  };
+  await checkStorySize(0.8);
+  for (const scale of [2, 0.5, 1]) {
+    await zoom.selectOption(scale * 100 + '%');
+    await checkStorySize(scale);
+  }
   await shot('story');
+  await zoom.selectOption('125%');
   await action('step-down');
   await wait('.story-step:first-child strong:has-text("First seedlings")');
   await action('undo-story');
@@ -193,7 +209,10 @@ async function exercise(page, browser) {
   await click('#prompt-mode');
   await wait('#prompt-mode[aria-pressed=true]');
   assert.equal(await get('#mode-switch').getAttribute('aria-pressed'), 'false');
-  console.log('Story draft cancellation checked.');
+  await wait('.prompt-text');
+  assert.ok(Math.abs(await fontSize('.prompt-text') - body * 1.25) < 0.01);
+  await zoom.selectOption('100%');
+  console.log('Story zoom, mode switching and draft cancellation checked.');
   await click('#themes-button');
   await wait('#theme-grid input');
   const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
@@ -371,6 +390,11 @@ async function run(mode) {
     assert.equal(await page.inputValue('#prompt-editor [name=title]'), 'Recover this draft');
     await answer(page, browser, true);
     await page.click('[data-action=cancel-editor]');
+    const readSize = selector => page.locator(selector).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const reopenedSize = await readSize('.prompt-text');
+    await page.click('#mode-switch');
+    assert.equal(await readSize('.story-step .version-text'), reopenedSize);
+    await page.click('#prompt-mode');
     if (browser) {
       await page.route('**/modern-color-schemes.json', route => route.abort());
       await page.reload();

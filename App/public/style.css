@@ -325,10 +325,12 @@ kbd { font: .75rem "Segoe UI", sans-serif; white-space: nowrap; padding: 3px 6px
   tab-size: 4;
 }
 .prompt-text, .version-text { margin: 0; white-space: break-spaces; overflow-wrap: anywhere; color: var(--body); }
+.prompt-text, .story-step .version-text {
+  font: calc(clamp(1.35rem, 2.32vw, 2.25rem) * var(--prompt-zoom, 1))/1.5 var(--reading-font);
+}
 .prompt-text {
   flex: 1;
   padding-block: clamp(.8rem, 2.5vh, 2.5rem) 2rem;
-  font: calc(clamp(1.35rem, 2.32vw, 2.25rem) * var(--prompt-zoom, 1))/1.5 var(--reading-font);
   font-variant-ligatures: none;
   tab-size: 4;
 }
@@ -496,7 +498,7 @@ kbd { font: .75rem "Segoe UI", sans-serif; white-space: nowrap; padding: 3px 6px
 .story-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; }
 .story-actions .button { justify-content: flex-start; }
 .story-step { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.story-step .version-text { min-height: 0; font: 1.35rem/1.5 var(--reading-font); }
+.story-step .version-text { min-height: 0; }
 .step-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; padding: 5px 8px; background: var(--raised); border-radius: 10px 10px 0 0; }
 .step-tools strong { margin-right: auto; font-size: .875rem; overflow-wrap: anywhere; }
 .step-up svg { transform: rotate(180deg); }

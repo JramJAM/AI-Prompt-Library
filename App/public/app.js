@@ -62,15 +62,24 @@ function savedPreference(key) {
 }
 
 const promptZoom = $('#prompt-zoom');
-const promptZoomKey = 'prompt-library.prompt-zoom';
+const promptZoomKey = 'prompt-library.prompt-zoom.v2';
+const defaultPromptScale = 0.7;
+
+function savedPromptZoom() {
+  const current = savedPreference(promptZoomKey);
+  if (current !== null) return current;
+  // A new 70% selection must remain distinct from the old 70% setting.
+  const legacy = savedPreference('prompt-library.prompt-zoom');
+  return legacy === '70%' ? '100%' : legacy;
+}
 
 function applyPromptZoom(value) {
   promptZoom.value = value;
   if (promptZoom.selectedIndex < 0) promptZoom.value = '100%';
-  detail.style.setProperty('--prompt-zoom', String(parseInt(promptZoom.value, 10) / 100));
+  detail.style.setProperty('--prompt-zoom', String(defaultPromptScale * (parseInt(promptZoom.value, 10) / 100)));
 }
 
-applyPromptZoom(savedPreference(promptZoomKey));
+applyPromptZoom(savedPromptZoom());
 promptZoom.addEventListener('change', () => {
   applyPromptZoom(promptZoom.value);
   try { localStorage.setItem(promptZoomKey, promptZoom.value); } catch { notify('Could not save prompt zoom.', true); }
@@ -84,7 +93,7 @@ sidebarPositionButton.addEventListener('click', () => {
 });
 window.addEventListener('storage', event => {
   try { if (event.storageArea !== localStorage) return; } catch { return; }
-  if (event.key === promptZoomKey || event.key === null) applyPromptZoom(event.newValue);
+  if (event.key === promptZoomKey || event.key === null) applyPromptZoom(savedPromptZoom());
   if (event.key === sidebarPositionKey || event.key === null) applySidebarPosition(event.newValue);
 });
 

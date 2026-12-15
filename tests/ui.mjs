@@ -74,7 +74,18 @@ async function exercise(page, browser) {
   const sizes = () => Promise.all(['.prompt-text', '.reader .detail-title', '.card-title', '#prompt-mode'].map(fontSize));
   const [body, title, card, mode] = await sizes();
   assert.equal(await zoom.inputValue(), '100%');
-  for (const scale of [0.5, 2, 1]) {
+  // Measure the original scale in the same viewport, including fractional display scaling.
+  const originalSizes = await get('#detail').evaluate(detail => {
+    const scale = detail.style.getPropertyValue('--prompt-zoom');
+    detail.style.setProperty('--prompt-zoom', '1');
+    const fonts = ['.prompt-text', '.reader .detail-title'].map(selector =>
+      parseFloat(getComputedStyle(detail.querySelector(selector)).fontSize));
+    detail.style.setProperty('--prompt-zoom', scale);
+    return fonts;
+  });
+  assert.ok(Math.abs(body - 0.7 * originalSizes[0]) < 0.01);
+  assert.ok(Math.abs(title - 0.7 * originalSizes[1]) < 0.01);
+  for (const scale of [0.5, 0.7, 2, 1]) {
     await zoom.selectOption(scale * 100 + '%');
     const [scaledBody, scaledTitle, ...unchanged] = await sizes();
     assert.ok(Math.abs(scaledBody - body * scale) < 0.01);
@@ -332,6 +343,14 @@ async function run(mode) {
       address = 'http://127.0.0.1:' + String(port).trim();
     }
     await launch();
+    if (browser) {
+      for (const [legacy, expected] of [['125%', '125%'], ['70%', '100%']]) {
+        await page.evaluate(value => localStorage.setItem('prompt-library.prompt-zoom', value), legacy);
+        await page.reload();
+        await page.waitForSelector('.prompt-card');
+        assert.equal(await page.inputValue('#prompt-zoom'), expected);
+      }
+    }
     const theme = await exercise(page, browser);
     if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(880, 640));
     // Simulate interruption without accepting a native discard prompt.

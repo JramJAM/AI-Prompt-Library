@@ -12,11 +12,26 @@ import unicodedata
 SEED = "0b312e965ead1fd54669d1ca18ef1d4a9a2e334d"
 # A binary file cannot be cleared on the strength of a text scan alone.
 IMAGES = {
-    "docs/screenshots/fill.png": "540952cee0846e2bd1a3a223c4750251fad0e7ba",
-    "docs/screenshots/history.png": "1170a68b0341ba9a526cb6fa33ea6b83b16d21b8",
-    "docs/screenshots/library.png": "5a0ab82dfa346cb11f353a1476cf0f9fa7a2de16",
-    "docs/screenshots/story.png": "c3b71982c6c845464df9de4d19e84fa77aae5d67",
-    "docs/screenshots/themes.png": "628b09a8850e4dcb442600e2aee305d907967f83",
+    "docs/screenshots/fill.png": {
+        "540952cee0846e2bd1a3a223c4750251fad0e7ba",
+        "b8fd90b2077028f3851b215928a1200326464bd6",
+    },
+    "docs/screenshots/history.png": {
+        "1170a68b0341ba9a526cb6fa33ea6b83b16d21b8",
+        "b3ff95a4014ee0f4f62f56a89b9450c3e0bf1910",
+    },
+    "docs/screenshots/library.png": {
+        "5a0ab82dfa346cb11f353a1476cf0f9fa7a2de16",
+        "78820f8e1b1a539e60bfd526bdfbddd8ca40147f",
+    },
+    "docs/screenshots/story.png": {
+        "c3b71982c6c845464df9de4d19e84fa77aae5d67",
+        "b776c9d19d98d9d6128f9a148b7b001a15cb2eb7",
+    },
+    "docs/screenshots/themes.png": {
+        "628b09a8850e4dcb442600e2aee305d907967f83",
+        "c64c72ceeba7147c14f33fa06157ff18e445fa52",
+    },
 }
 CONFIGS = {"App/desktop/package.json", "App/public/modern-color-schemes.json"}
 PRIVATE_FILE = re.compile(
@@ -123,7 +138,7 @@ def inspect_entries(entries, saved, seen):
         paths.append(raw)
         scan(path, saved)
         image = path.lower().endswith(".png")
-        if image and IMAGES.get(path) != oid:
+        if image and oid not in IMAGES.get(path, ()):
             raise Blocked("Unreviewed screenshot. Verify image, metadata and Git blob.")
         if (oid, image) in seen:
             continue

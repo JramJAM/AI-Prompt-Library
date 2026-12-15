@@ -88,6 +88,14 @@ Save your work before you exit. Close the desktop window or select **End** to qu
 
 ## How to Use
 
+### Adjust the reading view
+
+Select a percentage from **Zoom**, just left of **Prompt Mode**. On a narrow screen, look for the percentage alone. Choose **80%** to fit more text on screen, **125%** to enlarge it or **100%** to return to the default. You can choose from **50%** to **200%**.
+
+Zoom changes the prompt title, prompt or template text and the text of each story step. The list and buttons stay the same size. Your choice follows you between modes and is saved separately in the desktop app and each browser profile.
+
+The prompt list starts on the right. Select **Move sidebars left** below the list to put it on the other side. Select **Move sidebars right** to switch back. On a narrow screen, use **Prompts** to return from the reader to the list.
+
 ### Save and reuse a prompt
 
 1. Select **New prompt** and give it a title. **Category** and **Folder** are optional.
@@ -100,11 +108,11 @@ Use **Edit** to update the original. **Save as a new prompt** gives you a separa
 ### Find and organize prompts
 
 - Press **Ctrl+K** to search titles, categories, folders, prompt text, templates and earlier versions. The copy icon beside a result copies the current prompt.
-- Select **+** beside **Folders** or **Categories** to create one. Drag prompts into a folder or onto **All prompts** to move them out of folders.
-- Open a folder and select **Include subfolders** to see prompts from its nested folders. Use the pencil to change a folder’s name or parent. You can also drag a folder to a new location.
-- Use **Recent**, **Title** or **Oldest** to sort the list. Select **Move sidebars right** or **Move sidebars left** to change the layout. On a small screen, open the menu at the top left to see the sidebar.
+- Open **Folders** or **Categories** above the list and select **+** beside the heading to create one. Drag prompts into a folder or onto **All prompts** to move them out of folders.
+- Open **Folders** and select **Include subfolders** to see prompts from its nested folders. Use the pencil to change a folder’s name or parent. You can also drag a folder to a new location.
+- Use **Recent**, **Title** or **Oldest** to sort the list. Open **All prompts** or the menu at the top right to see collections such as **Favorites** and **Trash**.
 - Select the star to add a prompt to **Favorites**. Use the pin to keep it at the top of a list.
-- Right-click an item or press **Shift+F10** while it has focus to see more actions. Use the arrow keys, **Enter** and **Esc** to choose or dismiss a command. **Move to folder** also works without dragging.
+- Select **…** above the prompt title for more actions, including **Move to Trash**. You can also right-click an item or press **Shift+F10** while it has focus to see more actions. Use the arrow keys, **Enter** and **Esc** to choose or dismiss a command. **Move to folder** also works without dragging.
 
 ### Recover a version or a deleted prompt
 
@@ -118,7 +126,7 @@ Use **Edit** to update the original. **Save as a new prompt** gives you a separa
 
 1. Select **Story Mode** → **New story**. Enter a title and select **Create story**.
 2. Select **Add prompt**. Give the scene a title if you like, then enter the prompt text. Press **Ctrl+Enter** in the prompt text box to save.
-3. Repeat for each scene. Drag a handle or use the up and down arrows to change the order.
+3. Repeat for each scene. Use **Zoom** to change the size of the text in all scenes at once. Drag a handle or use the up and down arrows to change the order.
 4. Use **Copy range** to copy several prompts together. Choose the first and last prompt numbers, then select **Copy range** again.
 5. Select **Prompt Mode** to return to your regular prompts.
 

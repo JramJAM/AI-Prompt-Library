@@ -69,6 +69,19 @@ async function exercise(page, browser) {
   await click('.prompt-card[data-id="research-brief"]');
   assert.equal(await get('.prompt-text mark').textContent(), '{{topic}}');
   const original = await get('.prompt-text').textContent();
+  const zoom = page.getByRole('combobox', { name: 'Prompt text zoom' });
+  const fontSize = selector => get(selector).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const sizes = () => Promise.all(['.prompt-text', '.reader .detail-title', '.card-title', '#prompt-mode'].map(fontSize));
+  const [body, title, card, mode] = await sizes();
+  assert.equal(await zoom.inputValue(), '100%');
+  for (const scale of [0.5, 2, 1]) {
+    await zoom.selectOption(scale * 100 + '%');
+    const [scaledBody, scaledTitle, ...unchanged] = await sizes();
+    assert.ok(Math.abs(scaledBody - body * scale) < 0.01);
+    assert.ok(Math.abs(scaledTitle - title * scale) < 0.01);
+    assert.deepEqual(unchanged, [card, mode]);
+    assert.equal(await get('.prompt-text').textContent(), original);
+  }
   await action('copy-current');
   await page.waitForFunction(text => window.copied === text, original);
   if (browser) {
@@ -282,6 +295,7 @@ async function exercise(page, browser) {
     await page.setViewportSize({ width: 1366, height: 820 });
   }
   await click('#new-prompt');
+  await zoom.selectOption('70%');
   await get('#prompt-editor [name=title]').fill('Recover this draft');
   console.log('Draft created for reopen check.');
   await page.evaluate(() => localStorage.setItem('ai-prompt-edit:damaged', '{'));
@@ -331,6 +345,7 @@ async function run(mode) {
     await launch();
     await page.waitForSelector('#form-dialog[open]');
     assert.equal(await page.locator('html').getAttribute('data-custom-theme'), theme);
+    assert.equal(await page.inputValue('#prompt-zoom'), '70%');
     await page.waitForSelector('#workspace:not(.sidebars-right)');
     await page.click('#form-dialog [type=submit]');
     await page.waitForSelector('#prompt-editor');

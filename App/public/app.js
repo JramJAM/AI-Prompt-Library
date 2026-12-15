@@ -61,6 +61,21 @@ function savedPreference(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 
+const promptZoom = $('#prompt-zoom');
+const promptZoomKey = 'prompt-library.prompt-zoom';
+
+function applyPromptZoom(value) {
+  promptZoom.value = value;
+  if (promptZoom.selectedIndex < 0) promptZoom.value = '100%';
+  detail.style.setProperty('--prompt-zoom', String(parseInt(promptZoom.value, 10) / 100));
+}
+
+applyPromptZoom(savedPreference(promptZoomKey));
+promptZoom.addEventListener('change', () => {
+  applyPromptZoom(promptZoom.value);
+  try { localStorage.setItem(promptZoomKey, promptZoom.value); } catch { notify('Could not save prompt zoom.', true); }
+});
+
 applySidebarPosition(savedPreference(sidebarPositionKey));
 sidebarPositionButton.addEventListener('click', () => {
   const side = workspace.classList.contains('sidebars-right') ? 'left' : 'right';
@@ -69,6 +84,7 @@ sidebarPositionButton.addEventListener('click', () => {
 });
 window.addEventListener('storage', event => {
   try { if (event.storageArea !== localStorage) return; } catch { return; }
+  if (event.key === promptZoomKey || event.key === null) applyPromptZoom(event.newValue);
   if (event.key === sidebarPositionKey || event.key === null) applySidebarPosition(event.newValue);
 });
 

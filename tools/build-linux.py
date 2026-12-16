@@ -35,6 +35,8 @@ def sources(head):
             raise SystemExit('Use the builder and full commit ID from the checked out, reviewed revision.')
 
     def read(name):
+        if name.startswith('App/') and name != 'App/public/modern-color-schemes.json':
+            name = 'src/' + name[4:]
         if head:
             return git('cat-file', 'blob', f'{head}:{name}')
         path = ROOT / name
@@ -76,15 +78,28 @@ def package(output, files):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='existing directory outside the checkout')
+    parser.add_argument('--stage', action='store_true', help='Write a runnable directory instead of a tarball')
     parser.add_argument('--reviewed-head', help='package this exact HEAD instead of a working-tree preview')
     args = parser.parse_args()
     output = args.output.resolve()
-    if not output.is_dir() or output == ROOT or ROOT in output.parents:
+    if not output.is_dir() or (not args.stage and (output == ROOT or ROOT in output.parents)):
         parser.error('Choose an existing output directory outside this checkout.')
     if not args.reviewed_head:
         print('Working-tree preview for local testing only.')
     try:
-        package(output, sources(args.reviewed_head))
+        files = sources(args.reviewed_head)
+        if args.stage:
+            (output / TITLE).mkdir()
+            for name, data in files.items():
+                path = output / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open('xb') as stream:
+                    stream.write(data)
+                if path.name == LAUNCHER:
+                    path.chmod(0o755)
+            print(output / TITLE)
+        else:
+            package(output, files)
     except FileExistsError:
         parser.error('Package already exists. Choose an empty output directory.')
     except (OSError, subprocess.SubprocessError):

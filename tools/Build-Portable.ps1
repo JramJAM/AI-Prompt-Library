@@ -5,6 +5,7 @@ param(
     [ValidatePattern('^[a-f0-9]{40}$')][string]$ReviewedHead,
     [Parameter(Mandatory, ParameterSetName = 'Preview')][switch]$WorkingTree,
     [Parameter(Mandatory)][string]$OutputDirectory,
+    [switch]$StageOnly,
     [string]$ElectronArchive
 )
 
@@ -16,7 +17,7 @@ $product = 'JAM AI Prompt Library'
 $launcher = 'AI Prompt Library Offline.exe'
 $stamp = [DateTime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
 $output = (Get-Item -LiteralPath $OutputDirectory).FullName
-$destination = Join-Path $output "$product-$stamp.zip"
+$destination = if ($StageOnly) { Join-Path $output $product } else { Join-Path $output "$product-$stamp.zip" }
 if (Test-Path -LiteralPath $destination) { throw 'The package already exists. Choose an empty output folder.' }
 if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronArchive).Path }
 
@@ -53,17 +54,32 @@ $stage = Join-Path $output ('.package-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($stage)
 try {
     $source = Join-Path $stage 'src'
+    # Read the two approved JSON inputs and restore tool in place. All other
+    # application sources come from src, never from the local runnable copy.
+    $inputs = @{}
+    foreach ($name in $files + $build) {
+        $inputs[$name] = if ($name.StartsWith('App/') -and !$name.EndsWith('.json') -and !$name.StartsWith('App/tools/')) {
+            'src/' + $name.Substring(4)
+        } else { $name }
+    }
     if ($WorkingTree) {
         foreach ($name in $files + $build) {
             $path = Join-Path $source $name
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
-            [IO.File]::Copy((Join-Path $root $name), $path)
+            [IO.File]::Copy((Join-Path $root $inputs[$name]), $path)
         }
     } else {
         $snapshot = Join-Path $stage 'source.zip'
-        git -C $root archive --format=zip "--output=$snapshot" $ReviewedHead -- @files @build
+        $paths = @($inputs.Values)
+        git -C $root archive --format=zip "--output=$snapshot" $ReviewedHead -- @paths
         if ($LASTEXITCODE) { throw 'Could not extract reviewed files.' }
         [IO.Compression.ZipFile]::ExtractToDirectory($snapshot, $source)
+        foreach ($name in $inputs.Keys) {
+            if ($name -eq $inputs[$name]) { continue }
+            $path = Join-Path $source $name
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+            [IO.File]::Move((Join-Path $source $inputs[$name]), $path)
+        }
     }
     & (Join-Path $source 'App/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
     $files += 'App/desktop/icon.ico', $launcher
@@ -92,8 +108,15 @@ try {
         }
         if ($manifest.Count) { throw 'Missing ZIP entries.' }
     } finally { $zip.Dispose() }
-    [IO.File]::Move($package, $destination)
-    Get-FileHash -LiteralPath $destination -Algorithm SHA256
+    if ($StageOnly) {
+        $expanded = Join-Path $stage 'expanded'
+        [IO.Compression.ZipFile]::ExtractToDirectory($package, $expanded)
+        [IO.Directory]::Move((Join-Path $expanded $product), $destination)
+        Write-Output $destination
+    } else {
+        [IO.File]::Move($package, $destination)
+        Get-FileHash -LiteralPath $destination -Algorithm SHA256
+    }
 } finally {
     $target = (Resolve-Path -LiteralPath $stage).Path
     if ((Split-Path -Parent $target).TrimEnd('\') -eq $output.TrimEnd('\') -and

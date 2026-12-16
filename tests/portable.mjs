@@ -143,7 +143,9 @@ try {
   assert.match(zip, /^JAM AI Prompt Library-\d{8}\.zip$/);
   const digest = await checksum(join(dir, zip));
   console.log(zip, 'SHA-256', digest);
-  execFileSync('git', ['archive', '--format=zip', '--output=' + join(dir, 'previous.zip'), baseline, '--', 'App'],
+  const migrated = execFileSync('git', ['ls-tree', baseline, 'src/assets.mjs'], { cwd: root }).length > 0;
+  const inputs = migrated ? ['App', 'src', 'tools/prepare.mjs'] : ['App'];
+  execFileSync('git', ['archive', '--format=zip', '--output=' + join(dir, 'previous.zip'), baseline, '--', ...inputs],
     { cwd: root, windowsHide: true });
   ps('-Command', `$ErrorActionPreference='Stop'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -152,6 +154,7 @@ try {
   const fresh = join(dir, 'extract', project);
   const moved = join(dir, 'moved é', project);
   const old = join(dir, 'previous');
+  if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
   assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Offline.exe', 'App']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'App', 'README.md'), 'utf8');

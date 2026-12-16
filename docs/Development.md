@@ -1,5 +1,29 @@
 # Building and checking JAM AI Prompt Library
 
+## Prepare the checkout
+
+Use Node.js 22 or later. Run `node tools/prepare.mjs` at the project root before the steps below and after each source change. This updates individual runtime files from `src/`. Keep `App/data`, the two tracked JSON inputs, setup scripts and local Electron installation in place. Never clean the entire App folder. The package builders read the selected source files directly.
+
+## Stage a runnable application
+
+Use a new destination each time. The builders refuse to replace an existing application. Run these commands from the checkout root for a local preview. For a release use the reviewed archive procedures below.
+
+Windows PowerShell
+
+```powershell
+New-Item -ItemType Directory -Force dist/windows | Out-Null
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Build-Portable.ps1 -WorkingTree -StageOnly -OutputDirectory dist/windows
+```
+
+Linux
+
+```sh
+mkdir -p dist/linux
+python3 -IB tools/build-linux.py dist/linux --stage
+```
+
+Each platform folder contains `JAM AI Prompt Library/`. Do not copy a personal profile into a build. Windows defaults to a separate library in each copy. Linux uses the user's XDG locations, so always set temporary data and XDG paths when testing.
+
 ## Linux desktop and browser
 
 Tested on x86-64 Linux (Ubuntu 24.04 base) with Python 3.12, PyGObject 3.48, GTK 4.14, WebKitGTK 2.52 (API 6.0), libsoup 3.4 and Node.js 24.22.3. Use Node 22+ and system Python 3.9+ with GTK 4.10+ and current WebKitGTK. Package names vary by distribution. On Ubuntu 24.04, use `python3-gi`, `gir1.2-gtk-4.0` and [`gir1.2-webkit-6.0`](https://packages.ubuntu.com/noble/gir1.2-webkit-6.0) including Soup 3. Your distribution’s Node package may be too old. Use a [supported Node.js binary](https://nodejs.org/en/download) or pass `--node` with an absolute executable path. The launcher probes PATH, user and system locations and an existing ChatGPT Node runtime if available. It downloads nothing.
@@ -97,7 +121,7 @@ The helper fetches only the two pinned upstream revisions into temporary bare re
 ## Before any requested publication
 
 1. Confirm that the checked revision is the reviewed public `JramJAM/JAM-AI-Prompt-Library` main tip. Use the local calendar date in `YYYYMMDD` for both tag and title. Check local tags, remote tags and the release first. Stop on an unexplained collision.
-2. Preserve the runtime notices and [component references](../App/ThirdParty.md). For a runtime change, check the official asset digest and rebuild the file digest over the ordinally sorted lines `SHA256 relative/path` using uppercase hashes, UTF-8 and LF separators without a final newline. Recheck component versions, licenses, redistribution rights and source obligations.
+2. Preserve the runtime notices and [component references](../src/ThirdParty.md). For a runtime change, check the official asset digest and rebuild the file digest over the ordinally sorted lines `SHA256 relative/path` using uppercase hashes, UTF-8 and LF separators without a final newline. Recheck component versions, licenses, redistribution rights and source obligations.
 3. Before distributing binaries, verify the matching source and build materials for all components that require them. In particular, use the FFmpeg revision, Electron patch series and release build configuration identified in the notice. Supply the reviewed corresponding source alongside the binary on the same download site, or an applicable compliant alternative. Include the source link and attribution in the release notes. The portable builder creates the application ZIP only. Hold publication until this review and source delivery are complete. See the [FFmpeg compliance checklist](https://ffmpeg.org/legal.html).
 4. Compare the previous distinct release with the reviewed commit. Describe changes, upgrades, prerequisites, exact files, extraction and known limitations in plain English. For a same-day update, keep the verified release URL, date and unrelated assets. Save the previous tag references and object, release details, notes, asset metadata, original ZIP and checksum privately. Recheck for changes immediately before replacing anything. Use a conditional update for the matching tag and replace only the intended asset. Follow the global recovery procedure on failure.
 5. Verify the published tag target, title, notes, download, filename and checksum before removing recovery materials. Keep the tested package through verification. Remove temporary files after testing and report any remaining limitations.

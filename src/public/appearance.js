@@ -129,12 +129,15 @@
   function addCards() {
     const grid = document.getElementById('theme-grid');
     const template = document.getElementById('theme-card');
-    document.getElementById('theme-count').textContent = themes.size ? '(' + themes.size + ')' : '';
+    if (navigator.platform.startsWith('Win')) {
+      document.querySelector('.system-card .theme-description').textContent = 'Follow Windows colors and appearance.';
+    }
     for (const theme of themes.values()) {
       const card = template.content.firstElementChild.cloneNode(true);
       card.querySelector('input').value = theme.id;
       card.querySelector('strong').textContent = theme.name;
-      setPalette(card.querySelector('.theme-preview'), theme);
+      card.querySelector('small').textContent = theme.appearance === 'dark' ? 'Dark' : 'Light';
+      card.querySelector('.theme-description').textContent = typeof theme.description === 'string' ? theme.description : '';
       const swatches = card.querySelector('.theme-swatches');
       for (const color of Object.values(theme.swatches)) {
         const swatch = document.createElement('span');
@@ -174,6 +177,19 @@
     });
     document.getElementById('close-themes').addEventListener('click', () => dialog.close());
     options.addEventListener('change', event => choose(event.target.value));
+    options.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const radios = Array.from(options.querySelectorAll('input'));
+      const index = radios.indexOf(event.target);
+      const target = { Home: 0, End: radios.length - 1, ArrowUp: index - 1, ArrowLeft: index - 1,
+        ArrowDown: index + 1, ArrowRight: index + 1 }[event.key];
+      if (index < 0 || !Number.isInteger(target)) return;
+      event.preventDefault();
+      const next = radios[Math.min(radios.length - 1, Math.max(0, target))];
+      next.focus({ preventScroll: true });
+      next.click();
+      next.closest('label').scrollIntoView({ block: 'nearest' });
+    });
     // A temporary fallback already checks System Default. Explicitly choosing it
     // should still clear a saved ID if the catalog becomes available again.
     options.querySelector('[value="system"]').addEventListener('click', () => {

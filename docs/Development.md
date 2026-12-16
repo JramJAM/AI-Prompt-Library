@@ -132,4 +132,6 @@ The helper fetches only the two pinned upstream revisions into temporary bare re
 
 ## Updating the theme catalog
 
+In the browser and each desktop host, open **Color themes** immediately left of the sun/moon button. Check System Default, the ordered descriptions and swatches, and selection by click, arrow keys, Home and End. Verify that Done and Escape preserve the applied choice, that a narrow window still scrolls vertically, and that forced colors hide the swatches without losing the selected theme.
+
 Only update themes on explicit request. From a sibling Modern Color Schemes checkout, run `npm run catalog -- --only JAM-AI-Prompt-Library` to compare the export with this project. For another location, add `--checkout <path>`. Review the proposed changes, including theme order and saved IDs. Append `--apply <reviewed-sha256>` using the reviewed export digest to import it. Review both the catalog and `tests/catalog.sha256`, then run the platform checks. The checksum is for tests only. Regular builds work without the exporter.

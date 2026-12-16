@@ -215,9 +215,22 @@ async function exercise(page, browser) {
   console.log('Story zoom, mode switching and draft cancellation checked.');
   await click('#themes-button');
   await wait('#theme-grid input');
+  assert.equal(await get('#themes-button').getAttribute('aria-label'), 'Color themes');
   const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
   const catalog = JSON.parse(await readFile(join(app, 'public', 'modern-color-schemes.json')));
   assert.deepEqual(ids, catalog.themes.map(t => t.id));
+  const cards = await get('#theme-grid .theme-card').evaluateAll(rows => rows.map(row => [
+    row.querySelector('strong').textContent, row.querySelector('small').textContent,
+    row.querySelector('.theme-description').textContent, row.querySelectorAll('.theme-swatches span').length,
+  ]));
+  assert.deepEqual(cards, catalog.themes.map(t => [t.name, t.appearance === 'dark' ? 'Dark' : 'Light',
+    t.description, Object.keys(t.swatches).length]));
+  await get('.system-card input').focus();
+  for (const [key, id] of [['ArrowDown', ids[0]], ['End', ids.at(-1)], ['Home', null]]) {
+    await page.keyboard.press(key);
+    assert.equal(await get('html').getAttribute('data-custom-theme'), id);
+    assert.ok(await get('#themes-dialog').isVisible());
+  }
   for (const theme of catalog.themes) {
     await click('#theme-grid input[value="' + theme.id + '"]');
     assert.equal(await get('html').getAttribute('data-custom-theme'), theme.id);
@@ -248,7 +261,8 @@ async function exercise(page, browser) {
   }
   await click('#themes-button');
   await click('#theme-grid input');
-  await click('#close-themes');
+  await page.keyboard.press('Escape');
+  await get('#themes-dialog').waitFor({ state: 'hidden' });
   if (browser) {
     await get('#import-file').setInputFiles({ name: 'damaged.json', mimeType: 'application/json',
       buffer: Buffer.from([123, 34, 255, 34, 58, 49, 125]) });

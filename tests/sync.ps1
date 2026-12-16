@@ -20,9 +20,13 @@ function gh {
     $metadata | ConvertTo-Json -Compress
 }
 
+$public = @{ visibility = 'public'; private = $false }
 foreach ($change in @(
     @{},
-    @{ visibility = 'public'; private = $false },
+    $public,
+    @{ visibility = 'internal'; private = $false },
+    @{ visibility = $null },
+    @{ private = $null },
     @{ visibility = 'public' },
     @{ private = $false },
     @{ private = 'true' },
@@ -37,7 +41,7 @@ foreach ($change in @(
         visibility = 'private'; private = $true; archived = $false; disabled = $false
     }
     foreach ($key in $change.Keys) { $metadata[$key] = $change[$key] }
-    $expected = if ($change.Count) { 'Could not confirm the original private GitHub repository*' }
+    $expected = if ($change.Count -and $change -ne $public) { 'Could not confirm the original GitHub repository*' }
                 else { 'Reached simulated fetch' }
     try {
         & (Join-Path $PSScriptRoot '../App/tools/Sync-Project.ps1')
@@ -46,4 +50,4 @@ foreach ($change in @(
         if ($_.Exception.Message -notlike $expected) { throw }
     }
 }
-Write-Output 'Private origin checks passed.'
+Write-Output 'Public and private origin checks passed.'

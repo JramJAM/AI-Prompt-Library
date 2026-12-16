@@ -10,7 +10,7 @@ function Invoke-ProjectGit {
     $output
 }
 
-function Assert-PrivateOrigin {
+function Assert-ProjectOrigin {
     $urls = @("https://github.com/$repository.git", "https://github.com/$repository",
               "git@github.com:$repository.git", "ssh://git@github.com/$repository.git")
     foreach ($address in @(@(Invoke-ProjectGit remote get-url --all origin),
@@ -21,10 +21,11 @@ function Assert-PrivateOrigin {
     }
     $info = & gh api --hostname github.com "repos/$repository" | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $info.id -ne 1492994681 -or $info.full_name -cne $repository -or
-        $info.visibility -cne 'private' -or $info.default_branch -cne 'main' -or
-        ![object]::Equals($info.private, $true) -or ![object]::Equals($info.archived, $false) -or
+        $info.visibility -isnot [string] -or $info.visibility -cnotin 'public', 'private' -or
+        ![object]::Equals($info.private, ($info.visibility -ceq 'private')) -or
+        $info.default_branch -cne 'main' -or ![object]::Equals($info.archived, $false) -or
         ![object]::Equals($info.disabled, $false)) {
-        throw 'Could not confirm the original private GitHub repository with main as its default branch. Sync stopped.'
+        throw 'Could not confirm the original GitHub repository with main as its default branch. Sync stopped.'
     }
 }
 
@@ -40,7 +41,7 @@ try {
             throw 'A Git operation is in progress. Resolve it before syncing.'
         }
     }
-    Assert-PrivateOrigin
+    Assert-ProjectOrigin
     $previous = Invoke-ProjectGit rev-parse refs/remotes/origin/main
     Invoke-ProjectGit fetch --no-prune --no-tags origin refs/heads/main:refs/remotes/origin/main
     # A rewind could make the outgoing range larger than the range just reviewed.
@@ -76,7 +77,7 @@ try {
         }
         # Scan every outgoing object even in checkouts without a local pre-push hook.
         & (Join-Path $PSScriptRoot 'Check-LibraryPrivacy.ps1') -Head $ReviewedHead -Base (Invoke-ProjectGit rev-parse origin/main)
-        Assert-PrivateOrigin
+        Assert-ProjectOrigin
         $current = (Invoke-ProjectGit ls-remote --exit-code origin refs/heads/main) -split '\s+'
         if ($current[0] -ne (Invoke-ProjectGit rev-parse origin/main) -or
             (Invoke-ProjectGit rev-parse HEAD) -ne $ReviewedHead) {
@@ -88,7 +89,7 @@ try {
     if ($remote[0] -ne (Invoke-ProjectGit rev-parse main) -or $remote[0] -ne (Invoke-ProjectGit rev-parse origin/main)) {
         throw 'GitHub and local refs differ. Fetch and review again before continuing.'
     }
-    Write-Output "Verified private $repository main at $($remote[0])."
+    Write-Output "Verified $repository main at $($remote[0])."
 } finally {
     Pop-Location
 }

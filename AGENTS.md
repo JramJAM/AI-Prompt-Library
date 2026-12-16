@@ -4,7 +4,7 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 
 ## Project and privacy
 
-- Use this development checkout only. The authorized private destination is **JramJAM/JAM-AI-Prompt-Library**, repository ID 1492994681, branch **main** tracking **origin/main**. Routine synchronization of reviewed work is authorized. Never import another project's files or history, change visibility or publish elsewhere.
+- Use this development checkout only. The authorized destination is **JramJAM/JAM-AI-Prompt-Library**, repository ID 1492994681, branch **main** tracking **origin/main**. Routine synchronization of reviewed work is authorized. Never import another project's files or history, change visibility or publish elsewhere.
 - `Start AI Prompt Library.cmd` starts the loopback Node server. `AI Prompt Library Offline.exe` is built locally from `App/desktop/Launcher.cs` and opens Electron. Both use `App/public`, `App/assets.mjs` and the shared storage worker. Keep the browser and desktop asset list, portable builder and package tests in step.
 - Preserve `App/data`, including the live library, private recovery files and desktop profile. Keep prompts, stories, drafts, exports, backups, credentials, machine details, logs, generated launchers, runtime and dependencies out of Git. Never print private values. Test with synthetic data in an isolated `PROMPT_LIBRARY_DATA`, separate browser profile and unused `PROMPT_LIBRARY_PORT`. Clean up only your own files and processes in finally blocks and verify removal.
 
@@ -44,11 +44,11 @@ git status --short --branch
 git rev-list --left-right --count main...origin/main
 ```
 
-For changes to the Windows sync helper, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/sync.ps1` to test private repository checks offline.
+For changes to the Windows sync helper, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/sync.ps1` to test public and private repository checks offline.
 
 Some checkouts also use an independent copy of the privacy checker in the local pre-push hook. When maintaining that checker, run the privacy regression tests and compare the installed copy to the previous reviewed script. Preserve custom hooks. Never disable a hook or skip a file to make a push pass.
 
-The helper verifies GitHub identity, private visibility and default branch, fetches main, allows only safe fast-forwards, repeats privacy checks, pushes the reviewed main alone and compares GitHub and local tips. Expect two zeros. Revalidate any fast-forward. On rejection fetch and inspect both sides. Stop for divergence, overlapping changes, an uncertain destination or privacy risk. Keep commits local during outages, report pending sync and retry when authorized. Never bypass checks, force a push, stash automatically, rewrite history or move tags during routine sync.
+The helper verifies GitHub identity, visibility and default branch, fetches main, allows only safe fast-forwards, repeats privacy checks, pushes the reviewed main alone and compares GitHub and local tips. Accept public or private visibility only when GitHub's private flag agrees. Apply the same privacy checks in both cases. Expect two zeros. Revalidate any fast-forward. On rejection fetch and inspect both sides. Stop for divergence, overlapping changes, an uncertain destination or privacy risk. Keep commits local during outages, report pending sync and retry when authorized. Never bypass checks, force a push, stash automatically, rewrite history or move tags during routine sync.
 
 ## Shared Linux workflow
 

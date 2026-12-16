@@ -170,7 +170,11 @@
     status = document.getElementById('theme-status');
     if (loaded) addCards();
     const dialog = document.getElementById('themes-dialog');
-    document.getElementById('themes-button').addEventListener('click', () => {
+    const palette = document.getElementById('themes-button');
+    dialog.addEventListener('close', () => {
+      if (document.activeElement === document.body) palette.focus();
+    });
+    palette.addEventListener('click', () => {
       dialog.showModal();
       (options.querySelector(':checked') ?? options.querySelector('input')).focus();
     });

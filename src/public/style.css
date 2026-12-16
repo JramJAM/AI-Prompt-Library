@@ -143,7 +143,8 @@ h1, h2, h3, p { margin: 0; }
 }
 .modes button { padding: 1rem .15rem .85rem; background: transparent; border: none; border-bottom: 3px solid transparent; }
 .modes [aria-pressed="true"] { font-weight: 700; border-color: var(--scheme-graphicAccent, var(--accent)); }
-.top-actions { justify-self: end; gap: .4rem; }
+.top-actions { justify-self: end; gap: 6px; }
+#themes-button, #theme-toggle { width: max(34px, 2.125rem); min-height: max(34px, 2.125rem); }
 .topbar .top-actions :is(.icon-button, .button) { background: transparent; color: inherit; }
 .topbar button:enabled:hover { background: transparent; color: inherit; outline: 1px solid currentColor; outline-offset: -2px; }
 #close-library { margin-left: .3rem; padding-left: 1rem; border-left-color: currentColor; border-radius: 0; }

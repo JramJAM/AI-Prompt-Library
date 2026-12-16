@@ -216,6 +216,11 @@ async function exercise(page, browser) {
   await click('#themes-button');
   await wait('#theme-grid input');
   assert.equal(await get('#themes-button').getAttribute('aria-label'), 'Color themes');
+  const palette = await get('#themes-button').boundingBox();
+  const toggleBox = await get('#theme-toggle').boundingBox();
+  assert.equal(toggleBox.width, palette.width);
+  assert.equal(toggleBox.height, palette.height);
+  assert.equal(toggleBox.x - palette.x - palette.width, 6);
   const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
   const catalog = JSON.parse(await readFile(join(app, 'public', 'modern-color-schemes.json')));
   assert.deepEqual(ids, catalog.themes.map(t => t.id));
@@ -246,10 +251,24 @@ async function exercise(page, browser) {
   await page.emulateMedia({ forcedColors: 'none' });
   await page.waitForFunction(() => !!document.documentElement.dataset.customTheme);
   await click('#close-themes');
-  const targetMode = catalog.themes.at(-1).appearance === 'dark' ? 'light' : 'dark';
-  assert.equal(await get('#theme-toggle').getAttribute('data-target'), targetMode);
-  await click('#theme-toggle');
-  await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
+  await wait('#themes-button:focus');
+  // Electron compares custom themes with the native desktop, so release the earlier media override.
+  if (!browser) await page.emulateMedia({ colorScheme: null });
+  for (const current of ['light', 'dark']) {
+    const choice = catalog.themes.find(t => t.appearance === current);
+    await click('#themes-button');
+    await click('#theme-grid input[value="' + choice.id + '"]');
+    await page.keyboard.press('Escape');
+    await wait('#themes-button:focus');
+    const target = current === 'light' ? 'dark' : 'light';
+    const button = get('#theme-toggle');
+    assert.equal(await button.getAttribute('title'), 'Switch to ' + target + ' mode');
+    await button.click();
+    await page.waitForFunction(expected => !document.documentElement.dataset.customTheme &&
+      document.querySelector('#theme-toggle').dataset.current === expected, target);
+    assert.equal(await button.getAttribute('aria-label'), 'Switch to ' + current + ' mode');
+    assert.ok(await button.locator(target === 'dark' ? '[data-icon="moon"]' : '[data-icon="sun"]').isVisible());
+  }
   await page.emulateMedia({ forcedColors: 'active' });
   await wait('#theme-toggle[data-target=system]');
   await click('#theme-toggle');
@@ -392,6 +411,15 @@ async function run(mode) {
     }
     page.setDefaultTimeout(9000);
   }
+  async function restart() {
+    if (browser) await client.close();
+    else {
+      const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
+      await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].destroy());
+      await closed;
+    }
+    await launch();
+  }
   try {
     if (browser) {
       server = spawn(process.execPath, [join(app, 'server.mjs')], { env, windowsHide: true, stdio: ['ignore','pipe','inherit'] });
@@ -399,6 +427,16 @@ async function run(mode) {
       address = 'http://127.0.0.1:' + String(port).trim();
     }
     await launch();
+    await page.waitForSelector('#theme-toggle');
+    const manual = await page.getAttribute('#theme-toggle', 'data-target');
+    await page.click('#theme-toggle');
+    await page.waitForSelector('html[data-theme="' + manual + '"]');
+    await restart();
+    await page.waitForSelector('#theme-toggle[data-current="' + manual + '"]');
+    assert.equal(await page.getAttribute('html', 'data-theme'), manual);
+    await page.click('#themes-button');
+    await page.click('.system-card input');
+    await page.click('#close-themes');
     if (browser) {
       for (const [legacy, expected] of [['125%', '125%'], ['70%', '100%']]) {
         await page.evaluate(value => localStorage.setItem('prompt-library.prompt-zoom', value), legacy);
@@ -410,14 +448,8 @@ async function run(mode) {
     const theme = await exercise(page, browser);
     if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(880, 640));
     // Simulate interruption without accepting a native discard prompt.
-    if (browser) await client.close();
-    else {
-      const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
-      await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].destroy());
-      await closed;
-    }
     console.log('Reopening isolated profile.');
-    await launch();
+    await restart();
     await page.waitForSelector('#form-dialog[open]');
     assert.equal(await page.locator('html').getAttribute('data-custom-theme'), theme);
     assert.equal(await page.inputValue('#prompt-zoom'), '70%');

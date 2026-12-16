@@ -107,8 +107,8 @@
     }
     if (!toggle) return;
     const isDark = mode ? mode === 'dark' : desktop?.dark ?? dark.matches;
-    toggle.dataset.target = isDark ? 'light' : 'dark';
-    if (highContrast) toggle.dataset.target = 'system';
+    toggle.dataset.current = isDark ? 'dark' : 'light';
+    toggle.dataset.target = highContrast ? 'system' : isDark ? 'light' : 'dark';
     toggle.title = highContrast ? 'Use system default' : 'Switch to ' + toggle.dataset.target + ' mode';
     toggle.setAttribute('aria-label', toggle.title);
 

@@ -235,6 +235,8 @@ async function exercise(page, browser) {
     await click('#theme-grid input[value="' + theme.id + '"]');
     assert.equal(await get('html').getAttribute('data-custom-theme'), theme.id);
     assert.equal(await get('html').getAttribute('data-theme'), theme.appearance);
+    const icon = theme.appearance === 'dark' ? 'moon' : 'sun';
+    assert.ok(await get('#theme-toggle [data-icon="' + icon + '"] svg').isVisible());
     await checkWidth(theme.id);
   }
   await page.emulateMedia({ forcedColors: 'active' });
@@ -261,7 +263,7 @@ async function exercise(page, browser) {
   await page.emulateMedia({ colorScheme: 'dark' });
   const toggle = get('#theme-toggle');
   await page.waitForFunction(() => document.querySelector('#theme-toggle').dataset.target === 'light');
-  for (const [target, icon] of [['light', 'sun'], ['dark', 'moon']]) {
+  for (const [target, icon] of [['light', 'moon'], ['dark', 'sun']]) {
     assert.equal(await toggle.getAttribute('aria-label'), 'Switch to ' + target + ' mode');
     assert.equal(await toggle.getAttribute('title'), 'Switch to ' + target + ' mode');
     assert.ok(await toggle.locator('[data-icon="' + icon + '"] svg').isVisible());

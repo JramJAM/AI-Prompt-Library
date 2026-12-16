@@ -148,9 +148,8 @@ h1, h2, h3, p { margin: 0; }
 .topbar button:enabled:hover { background: transparent; color: inherit; outline: 1px solid currentColor; outline-offset: -2px; }
 #close-library { margin-left: .3rem; padding-left: 1rem; border-left-color: currentColor; border-radius: 0; }
 #theme-toggle svg.icon, #themes-button svg.icon { width: 1.1875rem; height: 1.1875rem; stroke-width: 2; }
-#theme-toggle[data-target="system"] [data-icon="moon"],
-#theme-toggle[data-target="dark"] [data-icon="sun"],
-#theme-toggle[data-target="light"] [data-icon="moon"] { display: none; }
+#theme-toggle[data-current="dark"] [data-icon="sun"],
+#theme-toggle[data-current="light"] [data-icon="moon"] { display: none; }
 .search-box { display: flex; align-items: center; gap: 11px; min-height: 42px; border: 1px solid var(--border); border-radius: 5px; padding: 0 10px 0 13px; color: var(--muted); background: var(--bg); }
 .search-box:focus-within { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 1px; }
 .search-box input { min-width: 0; flex: 1; background: transparent; border: 0; outline: 0; color: var(--text); font-size: .92rem; }

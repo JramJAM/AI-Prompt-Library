@@ -132,7 +132,7 @@ The helper fetches only the two pinned upstream revisions into temporary bare re
 
 ## Updating the theme catalog
 
-The sun in dark mode and the moon in light mode show the action. Verify that switching from any custom theme selects the opposite standard appearance. A matching desktop mode resumes System Default. Otherwise the app remembers its own light or dark mode. Shift-click restores System Default. With contrast active the button remains available to clear the override, while contrast keeps priority.
+The sun shows the current light appearance and the moon shows the current dark appearance, including custom themes. The tooltip and accessible name describe the next action. Verify that switching from any custom theme selects the opposite standard appearance. A matching desktop mode resumes System Default. Otherwise the app remembers its own light or dark mode. Shift-click restores System Default. With contrast active the button remains available to clear the override, while contrast keeps priority.
 
 In the browser and each desktop host, open **Color themes** immediately left of the sun/moon button. Check System Default, the ordered descriptions and swatches, and selection by click, arrow keys, Home and End. Verify that Done and Escape preserve the applied choice, that a narrow window still scrolls vertically, and that forced colors hide the swatches without losing the selected theme.
 

@@ -61,3 +61,7 @@ For the owner's linked Linux checkout, run these steps automatically on authoriz
 1. From the project root, check status, current branch, upstream and origin URLs. Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
 2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
 3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.
+
+## Catalog updates
+
+Only update the bundled catalog on explicit request. Review the Modern Color Schemes export and import it together with its test approval as described in [the development guide](docs/Development.md). Keep `tests/catalog.sha256` out of runtime builds.

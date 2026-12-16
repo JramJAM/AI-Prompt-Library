@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
 const source = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8');
-const catalog = JSON.parse(await source('public/modern-color-schemes.json'));
+const catalogBytes = await readFile(new URL('../src/public/modern-color-schemes.json', import.meta.url));
+const catalog = JSON.parse(catalogBytes);
+
+test('bundled catalog matches the reviewed export', async () => {
+  const approved = await readFile(new URL('catalog.sha256', import.meta.url), 'utf8');
+  assert.equal(approved, createHash('sha256').update(catalogBytes).digest('hex') + '\n');
+});
+
 const appearance = await source('public/appearance.js');
 
 function luminance(color) {
@@ -94,6 +102,12 @@ test('Linux desktop updates font, accent and scheme live, suspending saved overr
     assert.equal(app.root.style['--accent-source'], 'rgb(160,80,20)');
     assert.deepEqual(app.current(), saved);
   }
+});
+
+test('an added catalog theme is selectable without a code change', async () => {
+  const added = { ...catalog.themes[0], id: 'test-added-theme', name: 'Added theme' };
+  const app = await start(added.id, { ...catalog, themes: [...catalog.themes, added] });
+  assert.deepEqual(app.current(), [added.appearance, added.appearance, added.id]);
 });
 
 test('missing or invalid themes fall back to system without rewriting the preference', async () => {

@@ -107,11 +107,10 @@
     }
     if (!toggle) return;
     const isDark = mode ? mode === 'dark' : desktop?.dark ?? dark.matches;
-    toggle.setAttribute('aria-pressed', String(isDark));
-    toggle.disabled = !!highContrast;
-    toggle.title = highContrast ? 'System contrast colors are active' :
-      'Switch to ' + (isDark ? 'light' : 'dark') + ' mode' +
-      (theme ? ' and leave ' + theme.name : mode ? '. Shift-click to follow the system.' : ' (following the system)');
+    toggle.dataset.target = isDark ? 'light' : 'dark';
+    if (highContrast) toggle.dataset.target = 'system';
+    toggle.title = highContrast ? 'Use system default' : 'Switch to ' + toggle.dataset.target + ' mode';
+    toggle.setAttribute('aria-label', toggle.title);
 
     // A pinned light/dark override is distinct from automatically following the system.
     for (const radio of options.querySelectorAll('input')) {
@@ -195,9 +194,16 @@
     options.querySelector('[value="system"]').addEventListener('click', () => {
       if (preference && !modes.includes(preference) && !themes.has(preference)) choose('system');
     });
-    toggle.addEventListener('click', event => {
-      const next = toggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
-      choose(event.shiftKey ? 'system' : next);
+    toggle.addEventListener('click', async event => {
+      const target = toggle.dataset.target;
+      if (event.shiftKey || target === 'system') return choose('system');
+      // Electron's media query follows an active app override, unlike the browser's.
+      const before = preference;
+      const systemDark = window.desktopAppearance && nativeSource !== 'system'
+        ? await window.desktopAppearance.systemDark() : desktop?.dark ?? dark.matches;
+      if (before === preference && target === toggle.dataset.target) {
+        choose(target === (systemDark ? 'dark' : 'light') ? 'system' : target);
+      }
     });
     apply();
   });

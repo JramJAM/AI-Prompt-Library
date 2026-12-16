@@ -239,18 +239,39 @@ async function exercise(page, browser) {
   }
   await page.emulateMedia({ forcedColors: 'active' });
   await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
+  assert.ok(await get('#theme-toggle').isEnabled());
+  assert.equal(await get('#theme-toggle').getAttribute('aria-label'), 'Use system default');
   await page.emulateMedia({ forcedColors: 'none' });
   await page.waitForFunction(() => !!document.documentElement.dataset.customTheme);
+  await click('#close-themes');
+  const targetMode = catalog.themes.at(-1).appearance === 'dark' ? 'light' : 'dark';
+  assert.equal(await get('#theme-toggle').getAttribute('data-target'), targetMode);
+  await click('#theme-toggle');
+  await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await wait('#theme-toggle[data-target=system]');
+  await click('#theme-toggle');
+  assert.equal(await get('html').getAttribute('data-theme'), null);
+  await page.emulateMedia({ forcedColors: 'none' });
+  await click('#themes-button');
   await click('.system-card input');
   await get('#theme-grid').evaluate(el => { el.scrollTop = 0; });
   await shot('themes');
   await click('#close-themes');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.waitForFunction(() => document.querySelector('#theme-toggle').getAttribute('aria-pressed') === 'true');
-  await click('#theme-toggle');
+  const toggle = get('#theme-toggle');
+  await page.waitForFunction(() => document.querySelector('#theme-toggle').dataset.target === 'light');
+  for (const [target, icon] of [['light', 'sun'], ['dark', 'moon']]) {
+    assert.equal(await toggle.getAttribute('aria-label'), 'Switch to ' + target + ' mode');
+    assert.equal(await toggle.getAttribute('title'), 'Switch to ' + target + ' mode');
+    assert.ok(await toggle.locator('[data-icon="' + icon + '"] svg').isVisible());
+    if (target === 'light') await toggle.press('Enter');
+  }
   assert.equal(await get('html').getAttribute('data-theme'), 'light');
   await click('#theme-toggle');
-  assert.equal(await get('html').getAttribute('data-theme'), 'dark');
+  await page.waitForFunction(() => document.querySelector('#theme-toggle').dataset.target === 'light');
+  // Electron's native system mode is independent of Playwright media emulation.
+  if (browser) assert.equal(await get('html').getAttribute('data-theme'), null);
   await get('#theme-toggle').click({ modifiers: ['Shift'] });
   assert.equal(await get('html').getAttribute('data-theme'), null);
   await click('#sidebar-position');
@@ -418,8 +439,8 @@ async function run(mode) {
       assert.equal(await page.locator('html').getAttribute('data-custom-theme'), null);
       for (const colorScheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme });
-        await page.waitForFunction(dark => document.querySelector('#theme-toggle').getAttribute('aria-pressed') === String(dark),
-          colorScheme === 'dark');
+        await page.waitForFunction(target => document.querySelector('#theme-toggle').dataset.target === target,
+          colorScheme === 'dark' ? 'light' : 'dark');
       }
       await page.click('#close-themes');
     }

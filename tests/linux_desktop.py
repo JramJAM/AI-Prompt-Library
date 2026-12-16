@@ -146,7 +146,8 @@ def exercise(phase):
               const root = document.documentElement;
               await wait(() => root.dataset.systemScheme === 'dark' &&
                 root.hasAttribute('data-high-contrast') && root.hasAttribute('data-opaque') &&
-                !root.dataset.customTheme && get('#theme-toggle').disabled, 'high contrast');
+                !root.dataset.customTheme && !get('#theme-toggle').disabled &&
+                get('#theme-toggle').title === 'Use system default', 'high contrast');
               return 'ok';
             """, -1, None, None, None, None, check_appearance)
         elif phase == 'edit':

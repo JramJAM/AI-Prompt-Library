@@ -66,6 +66,16 @@ else {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     nativeTheme.themeSource = 'system';
+    ipcMain.handle('system-dark', event => {
+      if (event.senderFrame?.url !== origin + '/') throw new Error('Unexpected frame');
+      const source = nativeTheme.themeSource;
+      try {
+        nativeTheme.themeSource = 'system';
+        return nativeTheme.shouldUseDarkColors;
+      } finally {
+        nativeTheme.themeSource = source;
+      }
+    });
     ipcMain.on('set-theme', (event, mode) => {
       if (event.senderFrame?.url === origin + '/' && ['system', 'dark', 'light'].includes(mode)) {
         nativeTheme.themeSource = mode;

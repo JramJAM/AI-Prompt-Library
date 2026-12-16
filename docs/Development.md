@@ -26,7 +26,7 @@ mkdir -p dist/linux
 python3 -IB tools/build-linux.py dist/linux --stage
 ```
 
-Each platform folder contains `JAM AI Prompt Library/`. Do not copy a personal profile into a build. Windows defaults to a separate library in each copy. Linux uses the user's XDG locations, so always set temporary data and XDG paths when testing.
+Each platform folder contains `JAM AI Prompt Library/`. On Linux, only `jam-ai-prompt-library` and `app/` belong at that level. Keep the offline guide at `app/README.md` and its images under `app/docs/screenshots/` in both staged builds and archives. Do not copy a personal profile into a build. Windows defaults to a separate library in each copy. Linux uses the user's XDG locations, so always set temporary data and XDG paths when testing.
 
 ## Linux desktop and browser
 

@@ -102,11 +102,11 @@ class Launcher(unittest.TestCase):
                               "import {assets} from " + json.dumps((ROOT / 'src/assets.mjs').as_uri()) + "; "
                               "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
         expected = {
-            NAME, 'README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
+            NAME, 'app/README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
             'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/assets.mjs',
             'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
             *('app/public/' + x for x in json.loads(assets)),
-            *re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text()),
+            *('app/' + image for image in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text())),
         }
         with tarfile.open(path) as archive:
             self.assertCountEqual(archive.getnames(), ['JAM AI Prompt Library/' + x for x in expected])
@@ -115,9 +115,20 @@ class Launcher(unittest.TestCase):
                 self.assertFalse(member.uname or member.gname)
                 name = member.name.split('/', 1)[1]
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
-                self.assertEqual(archive.extractfile(member).read(), (ROOT / name.replace('app/', 'src/', 1)).read_bytes())
+                if name != 'app/README.md':
+                    source = name[4:] if name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
+                    self.assertEqual(archive.extractfile(member).read(), (ROOT / source).read_bytes())
             archive.extractall(self.home, filter='data')
-        return self.home / 'JAM AI Prompt Library'
+        package = self.home / 'JAM AI Prompt Library'
+        self.assertEqual({item.name for item in package.iterdir()}, {NAME, 'app'})
+        manual = package / 'app/README.md'
+        guide = manual.read_text()
+        self.assertIn('`app/README.md`', guide)
+        images = re.findall(r'!\[[^\]]*\]\(([^)]+)\)', guide)
+        self.assertTrue(images)
+        for image in images:
+            self.assertTrue((manual.parent / image).is_file())
+        return package
 
     def test_browser_open_failure_stops_new_server(self):
         opener = self.home / 'gio'

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TITLE = 'JAM AI Prompt Library'
 LAUNCHER = 'jam-ai-prompt-library'
 FILES = [
-    LAUNCHER, 'README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
+    LAUNCHER, 'app/linux/desktop.py', 'app/linux/bridge.mjs',
     'app/linux/io.github.JramJAM.PromptLibrary.svg',
     'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/public/index.html', 'app/public/style.css', 'app/public/icon.svg', 'app/public/app.js',
@@ -45,11 +45,15 @@ def sources(head):
         return path.read_bytes()
 
     files = {name: read(name) for name in FILES}
-    images = re.findall(r'!\[[^\]]*\]\(([^)]+)\)', files['README.md'].decode('utf-8'))
+    # Keep the published guide unchanged while adapting its Linux installation step.
+    files['app/README.md'] = read('README.md').replace(
+        b'the launcher, the `App` folder and this guide in `README.md`',
+        b'the launcher and the `app` folder. Open `app/README.md` to read this guide offline')
+    images = re.findall(r'!\[[^\]]*\]\(([^)]+)\)', files['app/README.md'].decode('utf-8'))
     if not images or not all(re.fullmatch(r'docs/screenshots/[\w-]+\.png', name) for name in images):
         raise SystemExit('Expected reviewed screenshots under docs/screenshots.')
     for name in images:
-        files[name] = read(name)
+        files['app/' + name] = read(name)
     return {f'{TITLE}/{name}': data for name, data in files.items()}
 
 

@@ -1,4 +1,4 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
-App/public/modern-color-schemes.json text eol=lf
+src/public/modern-color-schemes.json text eol=lf
 *.png binary

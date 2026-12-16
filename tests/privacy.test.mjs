@@ -4,19 +4,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { isolate } from './backend-fixture.mjs';
-import { newLibrary } from '../App/library.mjs';
+import { newLibrary } from '../src/library.mjs';
 
 test('privacy check scans binary and text objects without losing text near Unicode noncharacters',
   { skip: process.platform !== 'win32' }, async () => {
     const { dir, cleanup } = await isolate('JAM privacy ');
     const root = resolve(import.meta.dirname, '..');
     const data = join(dir, 'fixture');
-    const env = { ...process.env, PROMPT_LIBRARY_DATA: data };
+    const env = { ...process.env, LOCALAPPDATA: dir, PROMPT_LIBRARY_DATA: data };
     // Keep synthetic Git objects and identity entirely outside the project.
     for (const key of Object.keys(env)) if (/^GIT_/i.test(key)) delete env[key];
     const run = (args, input, cwd = dir) => execFileSync('git', args, { cwd, input, env, windowsHide: true });
     const hash = bytes => run(['hash-object', '-w', '--stdin'], bytes).toString().trim();
-    const guard = join(root, 'App/tools/Check-LibraryPrivacy.ps1');
+    const guard = join(root, 'tools/Check-LibraryPrivacy.ps1');
     const marker = 'Synthetic phrase reserved for checking private text';
     try {
       run(['init', '--quiet']);
@@ -42,5 +42,10 @@ test('privacy check scans binary and text objects without losing text near Unico
       check('Ordinary text' + special + 'Other text');
       check(special + marker + special, /matches saved prompt/);
       check(JSON.stringify(sample), /library or export/);
+      const profile = join(dir, 'JAM AI Prompt Library', 'Development');
+      await mkdir(profile, { recursive: true });
+      await writeFile(join(profile, 'library.json'), JSON.stringify(sample));
+      delete env.PROMPT_LIBRARY_DATA;
+      check(marker, /matches saved prompt/);
     } finally { await cleanup(); }
   });

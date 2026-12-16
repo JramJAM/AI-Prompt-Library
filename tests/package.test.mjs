@@ -6,13 +6,17 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assets } from '../App/assets.mjs';
+import { assets } from '../src/assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
 const launcher = 'AI Prompt Library Offline.exe';
 const restore = 'App/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
+
+function source(name) {
+  return join(root, name.replace(/^App\/tools\//, 'tools/').replace(/^App\//, 'src/'));
+}
 
 const originals = ['README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
   'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
@@ -28,8 +32,8 @@ test('Windows ZIP manifest covers the shared assets, desktop and browser entry p
   assert.deepEqual(Array.from(files.matchAll(/'([^']+)'/g), match => match[1]).sort(), [...originals].sort());
   assert.ok(images.length);
   for (const name of images) assert.match(name, /^docs\/screenshots\/[a-zA-Z0-9_-]+\.(png|jpg|webp)$/);
-  for (const name of [...originals, ...images]) assert.ok(existsSync(join(root, name)), name);
-  const desktop = JSON.parse(readFileSync(join(root, 'App/desktop/package.json'), 'utf8'));
+  for (const name of [...originals, ...images]) assert.ok(existsSync(source(name)), name);
+  const desktop = JSON.parse(readFileSync(source('App/desktop/package.json'), 'utf8'));
   assert.ok(originals.includes('App/desktop/' + desktop.main));
 });
 
@@ -56,7 +60,7 @@ test('desktop setup rejects a damaged download and cleans up', { skip: process.p
   isolated((dir, invoke) => {
     mkdirSync(join(dir, 'App/tools'), { recursive: true });
     mkdirSync(join(dir, 'App/desktop'));
-    copyFileSync(join(root, restore), join(dir, restore));
+    copyFileSync(source(restore), join(dir, restore));
     writeFileSync(join(dir, 'bad.zip'), 'damaged');
     assert.throws(() => invoke('-File', restore, '-ElectronArchive', 'bad.zip'),
       error => error.stderr.includes('checksum mismatch'));
@@ -70,7 +74,7 @@ test('clean setup, repeat setup, damaged runtime and preservation of the install
   isolated((dir, invoke) => {
     for (const name of [restore, 'App/desktop/Launcher.cs']) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
-      copyFileSync(join(root, name), join(dir, name));
+      copyFileSync(source(name), join(dir, name));
     }
     invoke('-File', restore, '-ElectronArchive', resolve(archive));
     invoke('-File', restore);
@@ -103,7 +107,7 @@ test('portable preview extracts only application files, licensed runtime and lin
     for (const file of [...originals, ...images]) {
       const rel = file.replace(/^App\//, '');
       expected.add(rel);
-      assert.deepEqual(readFileSync(join(app, rel)), readFileSync(join(root, file)));
+      assert.deepEqual(readFileSync(join(app, rel)), readFileSync(source(file)));
     }
     for (const name of ['electron.exe', 'ffmpeg.dll', 'LICENSE', 'LICENSES.chromium.html', 'resources/default_app.asar']) {
       assert.ok(existsSync(join(app, 'desktop/runtime', name)));

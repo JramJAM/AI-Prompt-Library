@@ -92,7 +92,7 @@ return 'ok';
 
 
 def exercise(phase):
-    sys.path.insert(0, str(ROOT / 'App/linux'))
+    sys.path.insert(0, str(ROOT / 'src/linux'))
     from desktop import Library, GLib, Gio, Gtk, read_bounds
     folder = Path(os.environ['PROMPT_LIBRARY_DATA'])
     backup = folder / 'export.json'

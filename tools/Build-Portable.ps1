@@ -58,7 +58,9 @@ try {
     # application sources come from src, never from the local runnable copy.
     $inputs = @{}
     foreach ($name in $files + $build) {
-        $inputs[$name] = if ($name.StartsWith('App/') -and !$name.EndsWith('.json') -and !$name.StartsWith('App/tools/')) {
+        $inputs[$name] = if ($name.StartsWith('App/tools/')) {
+            $name.Substring(4)
+        } elseif ($name.StartsWith('App/')) {
             'src/' + $name.Substring(4)
         } else { $name }
     }

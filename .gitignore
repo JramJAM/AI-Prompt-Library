@@ -14,8 +14,10 @@ exports/
 *.[jJ][sS][oO][nN]
 !/App/desktop/package.json
 !/App/public/modern-color-schemes.json
+!/src/desktop/package.json
+!/src/public/modern-color-schemes.json
 
-# Rebuilt by App/tools/Restore-Desktop.ps1
+# Preserve exclusions for older local builds
 /AI Prompt Library Offline.exe
 /App/desktop/runtime/
 /App/desktop/icon.ico
@@ -78,29 +80,3 @@ Desktop.ini
 
 # Hold native captures privately until the public screenshot hashes are approved.
 /docs/screenshots/review/
-
-# Runtime copies generated from src by tools/prepare.mjs
-/App/Start AI Prompt Library.ps1
-/App/ThirdParty.md
-/App/assets.mjs
-/App/desktop/Launcher.cs
-/App/desktop/appearance.cjs
-/App/desktop/main.mjs
-/App/desktop/window-state.mjs
-/App/library.mjs
-/App/linux/bridge.mjs
-/App/linux/desktop.py
-/App/linux/io.github.JramJAM.PromptLibrary.svg
-/App/public/app.js
-/App/public/appearance.js
-/App/public/context-menu.js
-/App/public/drafts.js
-/App/public/icon.svg
-/App/public/icons.js
-/App/public/index.html
-/App/public/requests.js
-/App/public/style.css
-/App/public/text.js
-/App/server.mjs
-/App/storage-worker.mjs
-/App/store.mjs

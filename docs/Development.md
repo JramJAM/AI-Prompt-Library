@@ -2,7 +2,11 @@
 
 ## Prepare the checkout
 
-Use Node.js 22 or later. Run `node tools/prepare.mjs` at the project root before the steps below and after each source change. This updates individual runtime files from `src/`. Keep `App/data`, the two tracked JSON inputs, setup scripts and local Electron installation in place. Never clean the entire App folder. The package builders read the selected source files directly.
+Use Node.js 22 or later. The root launchers read `src/` for Linux and the Windows browser. The Windows desktop launcher uses the standalone build in `dist/windows/`. The old preparation step is retired.
+
+- On Windows, `Start AI Prompt Library.cmd` and `AI Prompt Library Offline.cmd` share `%LOCALAPPDATA%\JAM AI Prompt Library\Development`. An explicit `PROMPT_LIBRARY_DATA` takes priority. For compatibility, a checkout that still has `App/data` continues using that profile ahead of the new default.
+- To move an older checkout profile, close the browser server and desktop. Verify a private backup of the complete `App/data` including the desktop profile. Copy it into the new location only if that location is unused. Compare all files before moving the older runtime and matching EXE to private storage. If both profiles already contain data, keep them separate and select the intended folder explicitly.
+- An EXE opened directly inside a portable build uses its own `App/data` by default. Never replace a build until you have checked it for personal data. Linux retains its XDG locations.
 
 ## Stage a runnable application
 
@@ -54,7 +58,7 @@ Extract to a fresh folder and check the launcher, menu entry, offline edits and 
 
 Use Windows x64 with Windows PowerShell 5.1, the 64-bit .NET Framework 4.x C# compiler, Git and Node.js 22 or later. Run commands from the project root. Use a fresh checkout in a short, writable path for a release build. The app has no npm runtime dependencies.
 
-1. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\App\tools\Restore-Desktop.ps1` to build the launcher and icon. It downloads the [official Electron 45.6.1 Windows x64 ZIP](https://github.com/electron/electron/releases/tag/v45.6.1) when required. Add `-ElectronArchive` followed by the local path to that ZIP to build offline. The script checks the archive's SHA-256, then checks all extracted files before installing. It also checks an existing runtime and stops if it differs.
+1. Run the [Windows staging command](#stage-a-runnable-application) to build the launcher and icon. It downloads the [official Electron 45.6.1 Windows x64 ZIP](https://github.com/electron/electron/releases/tag/v45.6.1) when required. Add `-ElectronArchive` followed by the local path to that ZIP to build offline. The script checks the archive's SHA-256, then checks all extracted files before installing. It also checks an existing runtime and stops if it differs.
 2. Run `node --test tests/*.test.mjs`. For full packaging tests, set `PROMPT_LIBRARY_ELECTRON_ARCHIVE` in the test process to the absolute path of the official ZIP. Without that file the tests skip building and extracting the large runtime.
 3. Run `node tests/ui.mjs` with Microsoft Edge and Playwright available to Node. This was tested with Playwright 1.62.1 and Node 24.22.3. Playwright is a development dependency only. The tests use temporary profiles, a separate port and synthetic libraries. Use `--screenshots` only when intentionally refreshing the public manual. Inspect every image before staging it.
 4. For additional manual testing, point `PROMPT_LIBRARY_DATA` to a fresh private test directory and set `PROMPT_LIBRARY_PORT` to an unused local port. Use an isolated browser profile. Close both applications and remove only the test directories that you created.
@@ -82,7 +86,7 @@ python3 -I -B tools/linux_privacy.py --range origin/main..HEAD
 
 - The first command creates disposable repositories and synthetic libraries. On Windows also run `node --test tests/privacy.test.mjs` to exercise the PowerShell scanner.
 - The staged check inspects the Git index. The range check inspects each outgoing commit, including messages, identities, paths and file contents. Use `--range HEAD` to scan the complete history. Use the shared sync helper to verify the GitHub destination and publish only the reviewed commit.
-- Local comparisons read prompt and template histories, including Trash, and story steps from `App/data/library.json` and the folder specified by `PROMPT_LIBRARY_DATA`, if present. Only the original sample prompts and templates are exempt. Never expose local values in logs. When a library is absent, ignored files, exports, binary files and common secret patterns are still checked. Text that exists only on another computer cannot be matched locally. Review every outgoing change.
+- Local comparisons read prompt and template histories, including Trash, and story steps from legacy `App/data`, the staged Windows profile, the development and recovery profiles under `LOCALAPPDATA` when available, and any explicit `PROMPT_LIBRARY_DATA`. Only the original sample prompts and templates are exempt. Never expose local values in logs. When a library is absent, ignored files, exports, binary files and common secret patterns are still checked. Text that exists only on another computer cannot be matched locally. Review every outgoing change.
 - Stop on an unreadable library, an incomplete checkout or an unexpected file. Preserve damaged files for recovery. Before adding a screenshot, inspect its pixels and metadata for private content. Register the exact reviewed path and `git hash-object` ID in the scanner, retaining previously approved images for history checks.
 
 ## Make a portable Windows ZIP

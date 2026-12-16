@@ -33,7 +33,8 @@ IMAGES = {
         "c64c72ceeba7147c14f33fa06157ff18e445fa52",
     },
 }
-CONFIGS = {"App/desktop/package.json", "App/public/modern-color-schemes.json"}
+CONFIGS = {"src/desktop/package.json", "src/public/modern-color-schemes.json",
+           "App/desktop/package.json", "App/public/modern-color-schemes.json"}
 PRIVATE_FILE = re.compile(
     r"(^|/)(data|backups|exports|desktop-profile|runtime|node_modules|secrets|\.ssh)(/|$)"
     r"|(^|/)(library\.json.*|\.env(?:\..*)?|id_rsa|id_ed25519)$"
@@ -74,7 +75,10 @@ def private_text():
         examples.update(comparable(columns[i]) for i in (4, 5))
 
     saved = set()
-    directories = {Path("App/data")}
+    directories = {Path("App/data"), Path("dist/windows/JAM AI Prompt Library/App/data")}
+    if os.environ.get("LOCALAPPDATA"):
+        base = Path(os.environ["LOCALAPPDATA"]) / "JAM AI Prompt Library"
+        directories.update((base / "Development", base / "Recovery-c794753/App/data"))
     if os.environ.get("PROMPT_LIBRARY_DATA"):
         directories.add(Path(os.environ["PROMPT_LIBRARY_DATA"]))
     for directory in directories:

@@ -29,7 +29,7 @@ function Assert-ProjectOrigin {
     }
 }
 
-Push-Location (Join-Path $PSScriptRoot '..\..')
+Push-Location (Join-Path $PSScriptRoot '..')
 try {
     Invoke-ProjectGit status --short --branch
     if ((Invoke-ProjectGit branch --show-current) -cne 'main' -or

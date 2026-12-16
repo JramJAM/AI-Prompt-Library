@@ -3,11 +3,11 @@ import test from 'node:test';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isolate } from './backend-fixture.mjs';
-import { fitWindow, readWindowState, writeWindowState } from '../App/desktop/window-state.mjs';
-import { newLibrary } from '../App/library.mjs';
-import { createRecovery } from '../App/public/drafts.js';
-import { requestLibrary } from '../App/public/requests.js';
-import { compareLines, editExactText, lineCount } from '../App/public/text.js';
+import { fitWindow, readWindowState, writeWindowState } from '../src/desktop/window-state.mjs';
+import { newLibrary } from '../src/library.mjs';
+import { createRecovery } from '../src/public/drafts.js';
+import { requestLibrary } from '../src/public/requests.js';
+import { compareLines, editExactText, lineCount } from '../src/public/text.js';
 
 test('window location follows the current work area, including smaller and negative-coordinate displays', () => {
   const primary = { workArea: { x: 0, y: 40, width: 940, height: 580 } };

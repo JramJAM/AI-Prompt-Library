@@ -35,7 +35,7 @@ def sources(head):
             raise SystemExit('Use the builder and full commit ID from the checked out, reviewed revision.')
 
     def read(name):
-        if name.startswith('App/') and name != 'App/public/modern-color-schemes.json':
+        if name.startswith('App/'):
             name = 'src/' + name[4:]
         if head:
             return git('cat-file', 'blob', f'{head}:{name}')

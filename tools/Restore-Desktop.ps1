@@ -9,6 +9,7 @@ $version = '45.6.1'
 $digest = 'e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d'
 $runtimeDigest = '0e391a06f64d6d70e4e464933a0c2526cd3ee608796c455aeff28dfd5bcf94a1'
 $appDir = Split-Path -Parent $PSScriptRoot
+if ((Split-Path -Leaf $appDir) -cne 'App') { throw 'Run tools\Build-Portable.ps1 to stage the desktop.' }
 $desktop = Join-Path $appDir 'desktop'
 $runtime = Join-Path $desktop 'runtime'
 $launcher = Join-Path (Split-Path -Parent $appDir) 'AI Prompt Library Offline.exe'

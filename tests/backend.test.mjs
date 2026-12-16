@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { chmod, readdir, readFile, rename, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { applyAction, newLibrary, purgeExpired, readLibrary } from '../App/library.mjs';
+import { applyAction, newLibrary, purgeExpired, readLibrary } from '../src/library.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 async function fixture(t) {
@@ -17,7 +17,7 @@ async function fixture(t) {
     const previous = process.env.PROMPT_LIBRARY_DATA;
     try {
       process.env.PROMPT_LIBRARY_DATA = dir;
-      const store = await import('../App/store.mjs?' + randomUUID());
+      const store = await import('../src/store.mjs?' + randomUUID());
       stores.push(store);
       return store;
     } finally {

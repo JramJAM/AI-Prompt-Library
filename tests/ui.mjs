@@ -10,9 +10,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const { chromium, _electron } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '..');
-const app = join(root, 'App');
+const app = join(root, 'src');
 const desktop = join(app, 'desktop');
-const executablePath = join(desktop, 'runtime', 'electron.exe');
+const executablePath = join(root, 'dist/windows/JAM AI Prompt Library/App/desktop/runtime/electron.exe');
 const images = join(root, 'docs', 'screenshots');
 const capture = process.argv.includes('--screenshots');
 const windows = process.platform === 'win32';

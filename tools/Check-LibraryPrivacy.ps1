@@ -73,7 +73,10 @@ try {
 
     # Include old versions, Trash, templates and story steps. Keep comparisons in memory.
     $bodies = [Collections.Generic.HashSet[string]]::new()
-    $directories = @('App\data', $env:PROMPT_LIBRARY_DATA) | Where-Object { $_ } | Sort-Object -Unique
+    $directories = @('App\data', 'dist\windows\JAM AI Prompt Library\App\data',
+        (Join-Path $env:LOCALAPPDATA 'JAM AI Prompt Library\Development'),
+        (Join-Path $env:LOCALAPPDATA 'JAM AI Prompt Library\Recovery-c794753\App\data'),
+        $env:PROMPT_LIBRARY_DATA) | Where-Object { $_ } | Sort-Object -Unique
     foreach ($directory in $directories) {
         $path = Join-Path $directory 'library.json'
         if (!(Test-Path -LiteralPath $path)) { continue }

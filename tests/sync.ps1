@@ -44,7 +44,7 @@ foreach ($change in @(
     $expected = if ($change.Count -and $change -ne $public) { 'Could not confirm the original GitHub repository*' }
                 else { 'Reached simulated fetch' }
     try {
-        & (Join-Path $PSScriptRoot '../App/tools/Sync-Project.ps1')
+        & (Join-Path $PSScriptRoot '../tools/Sync-Project.ps1')
         throw 'Unexpected normal return'
     } catch {
         if ($_.Exception.Message -notlike $expected) { throw }

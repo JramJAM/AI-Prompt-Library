@@ -52,7 +52,7 @@ class Launcher(unittest.TestCase):
         desktop.mkdir(parents=True)
         launcher = root / NAME
         shutil.copy2(ROOT / NAME, launcher)
-        shutil.copy2(ROOT / 'App/linux' / (APP_ID + '.svg'), desktop)
+        shutil.copy2(ROOT / 'src/linux' / (APP_ID + '.svg'), desktop)
         (desktop / 'bridge.mjs').touch()
         (desktop / 'desktop.py').write_text(
             'import sys, pathlib\n(pathlib.Path.home() / "called").write_text(sys.argv[1])')
@@ -99,7 +99,7 @@ class Launcher(unittest.TestCase):
         self.command('/usr/bin/python3', '-IB', ROOT / 'tools/build-linux.py', self.home, success=False)
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
         assets = self.command(NODE, '--input-type=module', '--eval',
-                              "import {assets} from " + json.dumps((ROOT / 'App/assets.mjs').as_uri()) + "; "
+                              "import {assets} from " + json.dumps((ROOT / 'src/assets.mjs').as_uri()) + "; "
                               "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
         expected = {
             NAME, 'README.md', 'App/linux/desktop.py', 'App/linux/bridge.mjs',
@@ -115,7 +115,7 @@ class Launcher(unittest.TestCase):
                 self.assertFalse(member.uname or member.gname)
                 name = member.name.split('/', 1)[1]
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
-                self.assertEqual(archive.extractfile(member).read(), (ROOT / name).read_bytes())
+                self.assertEqual(archive.extractfile(member).read(), (ROOT / name.replace('App/', 'src/', 1)).read_bytes())
             archive.extractall(self.home, filter='data')
         return self.home / 'JAM AI Prompt Library'
 

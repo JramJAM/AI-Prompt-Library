@@ -8,11 +8,11 @@ import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { assets } from '../App/assets.mjs';
+import { assets } from '../src/assets.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const app = join(root, 'App');
+const app = join(root, 'src');
 const post = { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' };
 
 async function freePort() {

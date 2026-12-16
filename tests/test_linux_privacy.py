@@ -116,6 +116,14 @@ class PrivacyTests(unittest.TestCase):
         self.stage(image + b"changed", filename)
         self.check(False)
 
+    def test_development_profile(self):
+        self.env["LOCALAPPDATA"] = str(self.data)
+        data = self.data / "JAM AI Prompt Library" / "Development"
+        data.mkdir(parents=True)
+        (self.data / "library.json").rename(data / "library.json")
+        self.stage(MARKER)
+        self.check(False)
+
     def test_standard_data_path_and_immutable_examples(self):
         data = self.repo / "App" / "data"
         data.mkdir(parents=True)

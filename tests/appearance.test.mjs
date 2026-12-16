@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
-const source = name => readFile(new URL('../App/' + name, import.meta.url), 'utf8');
+const source = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8');
 const catalog = JSON.parse(await source('public/modern-color-schemes.json'));
 const appearance = await source('public/appearance.js');
 

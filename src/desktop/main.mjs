@@ -140,5 +140,5 @@ else {
       app.quit();
     });
     await window.loadURL(origin + '/');
-  }).catch(() => { dialog.showErrorBox(title, 'Could not start the desktop app. Check the App folder and write access to the data folder, then run desktop setup again.'); app.quit(); });
+  }).catch(() => { dialog.showErrorBox(title, 'Could not start the desktop app. Check the app folder and write access to the data folder, then run desktop setup again.'); app.quit(); });
 }

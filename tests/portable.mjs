@@ -32,7 +32,9 @@ delete env.PSModulePath;
 const ps = (...args) => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', ...args], {
   cwd: dir, windowsHide: true, encoding: 'utf8', timeout: 180000, env,
 });
-const dataPath = path => join(path, 'App', 'data');
+const old = join(dir, 'previous');
+const appPath = path => join(path, path === old ? 'App' : 'app');
+const dataPath = path => join(appPath(path), 'data');
 const bytes = path => readFile(join(dataPath(path), 'library.json'));
 
 async function checksum(file) {
@@ -48,7 +50,7 @@ async function launch(path) {
   const result = ps('-Command', `
     $ErrorActionPreference='Stop'
     $launcher = Join-Path $env:JAM_TEST_COPY 'AI Prompt Library Offline.exe'
-    $runtime = Join-Path $env:JAM_TEST_COPY 'App/desktop/runtime/electron.exe'
+    $runtime = Join-Path $env:JAM_TEST_COPY 'app/desktop/runtime/electron.exe'
     function Get-TestProcesses {
       Get-Process -Name electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime }
     }
@@ -85,7 +87,7 @@ async function launch(path) {
 }
 
 async function inspect(path, runtime, callback) {
-  const desktop = join(path, 'App', 'desktop');
+  const desktop = join(appPath(path), 'desktop');
   const client = await _electron.launch({ executablePath: runtime, args: [desktop],
     env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path) }, timeout: 20000 });
   try {
@@ -103,7 +105,7 @@ async function inspect(path, runtime, callback) {
 }
 
 async function browserLaunch(path, previous) {
-  const folder = join(path, 'App');
+  const folder = appPath(path);
   const data = dataPath(path);
   const instance = createHash('sha256').update([folder, data].join('\n').toLowerCase()).digest('hex');
   const socket = createServer();
@@ -154,14 +156,13 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'previous.zip').Path, (Join-Path $PWD 'previous'))`);
   const fresh = join(dir, 'extract', project);
   const moved = join(dir, 'moved é', project);
-  const old = join(dir, 'previous');
   if (sourceOnly) await rename(join(old, 'src'), join(old, 'App'));
   else if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
-  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Offline.exe', 'App']);
+  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Offline.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
-  const manual = await readFile(join(fresh, 'App', 'README.md'), 'utf8');
+  const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
-    assert.equal((await readFile(join(fresh, 'App', image))).toString('ascii', 1, 4), 'PNG');
+    assert.equal((await readFile(join(fresh, 'app', image))).toString('ascii', 1, 4), 'PNG');
   }
   await launch(fresh);
   assert.equal(JSON.parse(await bytes(fresh)).prompts.length, 6);
@@ -169,7 +170,7 @@ try {
   await mkdir(join(dir, 'moved é'));
   await rename(fresh, moved);
   await launch(moved);
-  const runtime = join(moved, 'App', 'desktop', 'runtime', 'electron.exe');
+  const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
   let theme, indexOnRight;
   await inspect(old, runtime, async page => {
     await page.click('#sidebar-position');

@@ -9,7 +9,7 @@ $version = '45.6.1'
 $digest = 'e7677a96d51a3c6f4eb6b3d9fc68600f50720e31b9d9ce2f5afab1bbe091348d'
 $runtimeDigest = '0e391a06f64d6d70e4e464933a0c2526cd3ee608796c455aeff28dfd5bcf94a1'
 $appDir = Split-Path -Parent $PSScriptRoot
-if ((Split-Path -Leaf $appDir) -cne 'App') { throw 'Run tools\Build-Portable.ps1 to stage the desktop.' }
+if ((Split-Path -Leaf $appDir) -cne 'app') { throw 'Run tools\Build-Portable.ps1 to stage the desktop.' }
 $desktop = Join-Path $appDir 'desktop'
 $runtime = Join-Path $desktop 'runtime'
 $launcher = Join-Path (Split-Path -Parent $appDir) 'AI Prompt Library Offline.exe'
@@ -26,7 +26,7 @@ function Assert-ElectronRuntime([string]$Directory) {
     $stream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($records -join [char]10))
     try {
         if ((Get-FileHash -Algorithm SHA256 -InputStream $stream).Hash -ne $runtimeDigest) {
-            throw 'Incomplete or different Electron runtime. Close the app, move App\desktop\runtime aside and run setup again.'
+            throw 'Incomplete or different Electron runtime. Close the app, move app\desktop\runtime aside and run setup again.'
         }
     } finally { $stream.Dispose() }
 }

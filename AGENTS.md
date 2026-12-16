@@ -4,7 +4,7 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 
 ## Source and local runtime
 
-Use `src/` for application code and the two reviewed JSON inputs. The browser and Linux development launchers load source directly. Build the Windows desktop in `dist/windows/` with `tools/Build-Portable.ps1`. Keep `App/` inside portable outputs. Never delete older checkout data. See [Contributing](CONTRIBUTING.md).
+Use `src/` for application code and the two reviewed JSON inputs. The browser and Linux development launchers load source directly. Build the Windows desktop in `dist/windows/` with `tools/Build-Portable.ps1`. Keep `app/` inside portable outputs. Never delete older checkout data. See [Contributing](CONTRIBUTING.md).
 
 ## Project and privacy
 

@@ -15,13 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 TITLE = 'JAM AI Prompt Library'
 LAUNCHER = 'jam-ai-prompt-library'
 FILES = [
-    LAUNCHER, 'README.md', 'App/linux/desktop.py', 'App/linux/bridge.mjs',
-    'App/linux/io.github.JramJAM.PromptLibrary.svg',
-    'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
-    'App/public/index.html', 'App/public/style.css', 'App/public/icon.svg', 'App/public/app.js',
-    'App/public/appearance.js', 'App/public/context-menu.js', 'App/public/drafts.js',
-    'App/public/icons.js', 'App/public/requests.js', 'App/public/text.js',
-    'App/public/modern-color-schemes.json',
+    LAUNCHER, 'README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
+    'app/linux/io.github.JramJAM.PromptLibrary.svg',
+    'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
+    'app/public/index.html', 'app/public/style.css', 'app/public/icon.svg', 'app/public/app.js',
+    'app/public/appearance.js', 'app/public/context-menu.js', 'app/public/drafts.js',
+    'app/public/icons.js', 'app/public/requests.js', 'app/public/text.js',
+    'app/public/modern-color-schemes.json',
 ]
 
 
@@ -35,7 +35,7 @@ def sources(head):
             raise SystemExit('Use the builder and full commit ID from the checked out, reviewed revision.')
 
     def read(name):
-        if name.startswith('App/'):
+        if name.startswith('app/'):
             name = 'src/' + name[4:]
         if head:
             return git('cat-file', 'blob', f'{head}:{name}')

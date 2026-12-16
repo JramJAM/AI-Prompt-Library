@@ -11,7 +11,7 @@ Work on a branch from current `main`. Use Node.js 22 or newer. No Codex account,
 
 ## Check your work
 
-Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with the [Playwright setup](docs/Development.md#linux-desktop-and-browser). Use the Windows packaging tests and Linux launcher and GTK checks for the affected platforms. The [staging commands](docs/Development.md#stage-a-runnable-application) produce independent application folders. Never distribute a working copy of `App/`.
+Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with the [Playwright setup](docs/Development.md#linux-desktop-and-browser). Use the Windows packaging tests and Linux launcher and GTK checks for the affected platforms. The [staging commands](docs/Development.md#stage-a-runnable-application) produce independent application folders. Never distribute a working copy of `app/`.
 
 ## Submit a pull request
 

@@ -18,7 +18,7 @@ import time
 TITLE = 'JAM AI Prompt Library'
 APP_ID = 'io.github.JramJAM.PromptLibrary'
 LAUNCHER = Path(__file__).resolve()
-APP = LAUNCHER.parent / ('src' if (LAUNCHER.parent / 'src/linux/desktop.py').is_file() else 'App')
+APP = LAUNCHER.parent / ('src' if (LAUNCHER.parent / 'src/linux/desktop.py').is_file() else 'app')
 DESKTOP = APP / 'linux' / 'desktop.py'
 ICON = APP / 'linux' / (APP_ID + '.svg')
 DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', ''))

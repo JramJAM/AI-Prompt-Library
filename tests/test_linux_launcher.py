@@ -48,7 +48,7 @@ class Launcher(unittest.TestCase):
     def test_menu_escaping_launch_update_and_removal(self):
         # Use a probe in place of the UI to verify the real desktop file parser.
         root = self.home / 'Café "$x" 50% (試験)'
-        desktop = root / 'App/linux'
+        desktop = root / 'app/linux'
         desktop.mkdir(parents=True)
         launcher = root / NAME
         shutil.copy2(ROOT / NAME, launcher)
@@ -102,10 +102,10 @@ class Launcher(unittest.TestCase):
                               "import {assets} from " + json.dumps((ROOT / 'src/assets.mjs').as_uri()) + "; "
                               "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
         expected = {
-            NAME, 'README.md', 'App/linux/desktop.py', 'App/linux/bridge.mjs',
-            'App/linux/' + APP_ID + '.svg', 'App/server.mjs', 'App/assets.mjs',
-            'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
-            *('App/public/' + x for x in json.loads(assets)),
+            NAME, 'README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
+            'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/assets.mjs',
+            'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
+            *('app/public/' + x for x in json.loads(assets)),
             *re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text()),
         }
         with tarfile.open(path) as archive:
@@ -115,7 +115,7 @@ class Launcher(unittest.TestCase):
                 self.assertFalse(member.uname or member.gname)
                 name = member.name.split('/', 1)[1]
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
-                self.assertEqual(archive.extractfile(member).read(), (ROOT / name.replace('App/', 'src/', 1)).read_bytes())
+                self.assertEqual(archive.extractfile(member).read(), (ROOT / name.replace('app/', 'src/', 1)).read_bytes())
             archive.extractall(self.home, filter='data')
         return self.home / 'JAM AI Prompt Library'
 

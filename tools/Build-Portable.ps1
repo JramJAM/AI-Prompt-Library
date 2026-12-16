@@ -23,15 +23,15 @@ if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronA
 
 # Read only known runtime files and the pictures actually linked in the manual.
 $files = @(
-    'README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
-    'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
-    'App/desktop/package.json', 'App/desktop/main.mjs', 'App/desktop/appearance.cjs',
-    'App/desktop/window-state.mjs', 'App/public/index.html', 'App/public/style.css',
-    'App/public/icon.svg', 'App/public/app.js', 'App/public/appearance.js',
-    'App/public/context-menu.js', 'App/public/drafts.js', 'App/public/icons.js',
-    'App/public/requests.js', 'App/public/text.js', 'App/public/modern-color-schemes.json'
+    'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+    'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
+    'app/desktop/package.json', 'app/desktop/main.mjs', 'app/desktop/appearance.cjs',
+    'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
+    'app/public/icon.svg', 'app/public/app.js', 'app/public/appearance.js',
+    'app/public/context-menu.js', 'app/public/drafts.js', 'app/public/icons.js',
+    'app/public/requests.js', 'app/public/text.js', 'app/public/modern-color-schemes.json'
 )
-$build = @('App/desktop/Launcher.cs', 'App/tools/Restore-Desktop.ps1')
+$build = @('app/desktop/Launcher.cs', 'app/tools/Restore-Desktop.ps1')
 if ($WorkingTree) {
     Write-Warning 'Working tree preview for testing only. Rebuild the reviewed commit before publication.'
     $manual = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'README.md')
@@ -58,9 +58,9 @@ try {
     # application sources come from src, never from the local runnable copy.
     $inputs = @{}
     foreach ($name in $files + $build) {
-        $inputs[$name] = if ($name.StartsWith('App/tools/')) {
+        $inputs[$name] = if ($name.StartsWith('app/tools/')) {
             $name.Substring(4)
-        } elseif ($name.StartsWith('App/')) {
+        } elseif ($name.StartsWith('app/')) {
             'src/' + $name.Substring(4)
         } else { $name }
     }
@@ -83,9 +83,9 @@ try {
             [IO.File]::Move((Join-Path $source $inputs[$name]), $path)
         }
     }
-    & (Join-Path $source 'App/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
-    $files += 'App/desktop/icon.ico', $launcher
-    $files += Get-ChildItem -File -Force -Recurse -LiteralPath (Join-Path $source 'App/desktop/runtime') |
+    & (Join-Path $source 'app/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
+    $files += 'app/desktop/icon.ico', $launcher
+    $files += Get-ChildItem -File -Force -Recurse -LiteralPath (Join-Path $source 'app/desktop/runtime') |
         ForEach-Object { $_.FullName.Substring($source.Length + 1).Replace('\','/') }
 
     $manifest = @{}
@@ -93,7 +93,7 @@ try {
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
         foreach ($name in $files) {
-            $entry = if ($name -eq $launcher -or $name.StartsWith('App/')) { "$product/$name" } else { "$product/App/$name" }
+            $entry = if ($name -eq $launcher -or $name.StartsWith('app/')) { "$product/$name" } else { "$product/app/$name" }
             $path = Join-Path $source $name
             $manifest.Add($entry, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $entry, 'Fastest')

@@ -11,17 +11,17 @@ import { assets } from '../src/assets.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
 const launcher = 'AI Prompt Library Offline.exe';
-const restore = 'App/tools/Restore-Desktop.ps1';
+const restore = 'app/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
 function source(name) {
-  return join(root, name.replace(/^App\/tools\//, 'tools/').replace(/^App\//, 'src/'));
+  return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
 
-const originals = ['README.md', 'App/ThirdParty.md', 'Start AI Prompt Library.cmd', 'App/Start AI Prompt Library.ps1',
-  'App/server.mjs', 'App/assets.mjs', 'App/library.mjs', 'App/store.mjs', 'App/storage-worker.mjs',
-  'App/desktop/package.json', 'App/desktop/appearance.cjs', 'App/desktop/main.mjs', 'App/desktop/window-state.mjs',
-  ...Array.from(assets.values(), ([name]) => 'App/public/' + name)];
+const originals = ['README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+  'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
+  'app/desktop/package.json', 'app/desktop/appearance.cjs', 'app/desktop/main.mjs', 'app/desktop/window-state.mjs',
+  ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];
 const manual = readFileSync(join(root, 'README.md'), 'utf8');
 const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
 
@@ -33,8 +33,8 @@ test('Windows ZIP manifest covers the shared assets, desktop and browser entry p
   assert.ok(images.length);
   for (const name of images) assert.match(name, /^docs\/screenshots\/[a-zA-Z0-9_-]+\.(png|jpg|webp)$/);
   for (const name of [...originals, ...images]) assert.ok(existsSync(source(name)), name);
-  const desktop = JSON.parse(readFileSync(source('App/desktop/package.json'), 'utf8'));
-  assert.ok(originals.includes('App/desktop/' + desktop.main));
+  const desktop = JSON.parse(readFileSync(source('app/desktop/package.json'), 'utf8'));
+  assert.ok(originals.includes('app/desktop/' + desktop.main));
 });
 
 function isolated(run) {
@@ -58,13 +58,13 @@ function isolated(run) {
 
 test('desktop setup rejects a damaged download and cleans up', { skip: process.platform !== 'win32' }, () => {
   isolated((dir, invoke) => {
-    mkdirSync(join(dir, 'App/tools'), { recursive: true });
-    mkdirSync(join(dir, 'App/desktop'));
+    mkdirSync(join(dir, 'app/tools'), { recursive: true });
+    mkdirSync(join(dir, 'app/desktop'));
     copyFileSync(source(restore), join(dir, restore));
     writeFileSync(join(dir, 'bad.zip'), 'damaged');
     assert.throws(() => invoke('-File', restore, '-ElectronArchive', 'bad.zip'),
       error => error.stderr.includes('checksum mismatch'));
-    assert.deepEqual(readdirSync(join(dir, 'App/desktop')), []);
+    assert.deepEqual(readdirSync(join(dir, 'app/desktop')), []);
     assert.equal(existsSync(join(dir, launcher)), false);
   });
 });
@@ -72,7 +72,7 @@ test('desktop setup rejects a damaged download and cleans up', { skip: process.p
 const offline = { skip: process.platform !== 'win32' || !archive ? 'Needs Windows and PROMPT_LIBRARY_ELECTRON_ARCHIVE' : false };
 test('clean setup, repeat setup, damaged runtime and preservation of the installed launcher', offline, () => {
   isolated((dir, invoke) => {
-    for (const name of [restore, 'App/desktop/Launcher.cs']) {
+    for (const name of [restore, 'app/desktop/Launcher.cs']) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       copyFileSync(source(name), join(dir, name));
     }
@@ -80,11 +80,11 @@ test('clean setup, repeat setup, damaged runtime and preservation of the install
     invoke('-File', restore);
     const original = readFileSync(join(dir, launcher));
     assert.equal(original.toString('ascii', 0, 2), 'MZ');
-    assert.equal(readFileSync(join(dir, 'App/desktop/icon.ico')).readUInt16LE(4), 4);
-    writeFileSync(join(dir, 'App/desktop/runtime/LICENSE'), 'damaged');
+    assert.equal(readFileSync(join(dir, 'app/desktop/icon.ico')).readUInt16LE(4), 4);
+    writeFileSync(join(dir, 'app/desktop/runtime/LICENSE'), 'damaged');
     assert.throws(() => invoke('-File', restore), error => error.stderr.includes('Incomplete or different'));
     assert.deepEqual(readFileSync(join(dir, launcher)), original);
-    assert.equal(readdirSync(join(dir, 'App/desktop')).some(name => name.startsWith('.restore-')), false);
+    assert.equal(readdirSync(join(dir, 'app/desktop')).some(name => name.startsWith('.restore-')), false);
   });
 });
 
@@ -100,12 +100,12 @@ test('portable preview extracts only application files, licensed runtime and lin
     const extracted = join(dir, 'extracted');
     const product = 'JAM AI Prompt Library';
     assert.deepEqual(readdirSync(extracted), [product]);
-    assert.deepEqual(readdirSync(join(extracted, product)).sort(), [launcher, 'App']);
-    const app = join(extracted, product, 'App');
+    assert.deepEqual(readdirSync(join(extracted, product)).sort(), [launcher, 'app']);
+    const app = join(extracted, product, 'app');
     assert.ok(images.length);
     const expected = new Set(['desktop/icon.ico']);
     for (const file of [...originals, ...images]) {
-      const rel = file.replace(/^App\//, '');
+      const rel = file.replace(/^app\//, '');
       expected.add(rel);
       assert.deepEqual(readFileSync(join(app, rel)), readFileSync(source(file)));
     }

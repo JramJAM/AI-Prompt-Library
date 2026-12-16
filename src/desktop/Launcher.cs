@@ -16,7 +16,7 @@ static class Launcher
         Application.EnableVisualStyles();
         try
         {
-            string app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App");
+            string app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
             string desktop = Path.Combine(app, "desktop");
             string runtime = Path.Combine(desktop, @"runtime\electron.exe");
             string[] required = {
@@ -39,9 +39,9 @@ static class Launcher
         }
         catch (Exception)
         {
-            MessageBox.Show("The desktop library could not start. Keep the launcher beside the App folder. " +
+            MessageBox.Show("The desktop library could not start. Keep the launcher beside the app folder. " +
                 "Check access to the folder and extract a fresh copy or repeat desktop setup. " +
-                "Keep your original App\\data folder safe.", "JAM AI Prompt Library",
+                "Keep your original app\\data folder safe.", "JAM AI Prompt Library",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

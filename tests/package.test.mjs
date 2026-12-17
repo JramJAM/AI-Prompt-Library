@@ -16,7 +16,7 @@ const restore = 'app/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
 function source(name) {
-  if (name === 'Start AI Prompt Library.cmd') return join(root, 'Start AI Prompt Library Server.cmd');
+  if (name === 'Start AI Prompt Library.cmd') return join(root, 'AI Prompt Library Server.cmd');
   return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
 

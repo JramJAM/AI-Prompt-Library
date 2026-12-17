@@ -15,7 +15,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0src\Start AI Promp
 exit /b %errorlevel%
 
 :desktop
-set "launcher=%~dp0dist\windows\JAM AI Prompt Library\AI Prompt Library Offline.exe"
+set "launcher=%~dp0dist\windows\JAM AI Prompt Library\AI Prompt Library.exe"
 if not exist "%launcher%" (
     echo Build the Windows desktop with tools\Build-Portable.ps1 -WorkingTree -StageOnly first.
     exit /b 1

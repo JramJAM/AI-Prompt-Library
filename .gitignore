@@ -19,6 +19,7 @@ exports/
 
 # Preserve exclusions for older local builds
 /AI Prompt Library Offline.exe
+/AI Prompt Library.exe
 /App/desktop/runtime/
 /App/desktop/icon.ico
 /App/desktop/.restore-*/

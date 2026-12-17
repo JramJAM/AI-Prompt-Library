@@ -6,7 +6,7 @@ Use Node.js 22 or later. The root launchers read `src/` for Linux and the Window
 
 - On Windows, `Start AI Prompt Library.cmd` and `AI Prompt Library Offline.cmd` share `%LOCALAPPDATA%\JAM AI Prompt Library\Development`. An explicit `PROMPT_LIBRARY_DATA` takes priority. For compatibility, a checkout that still has `App/data` continues using that profile ahead of the new default.
 - To move an older checkout profile, close the browser server and desktop. Verify a private backup of the complete `App/data` including the desktop profile. Copy it into the new location only if that location is unused. Compare all files before moving the older runtime and matching EXE to private storage. If both profiles already contain data, keep them separate and select the intended folder explicitly.
-- An EXE opened directly inside a portable build uses its own `app/data` by default. Never replace a build until you have checked it for personal data. For an upgrade, extract to a fresh folder and copy the complete previous `App/data` into the unused `app/data` location with both copies closed. Verify your library before retiring the previous copy. Linux retains its XDG locations.
+- In the portable Windows folder, run `AI Prompt Library.exe` for the offline desktop or `AI Prompt Library Server.bat` for the server alone. Both use `app/data` by default. The batch file uses the bundled runtime and prints the local address (normally `http://127.0.0.1:8765/`). Open it manually if needed. Press Ctrl+C in the console to stop the server. Set `PROMPT_LIBRARY_PORT` to choose another port. Never replace a build until you have checked it for personal data. For an upgrade, extract to a fresh folder and copy the complete previous `App/data` into the unused `app/data` location with both copies closed. Verify your library before retiring the previous copy. Linux retains its XDG locations.
 
 ## Stage a runnable application
 
@@ -108,7 +108,7 @@ For publication, set `$previous` to the previous trusted commit and pass an empt
 node tests/portable.mjs $previous $reviewed $outputDirectory
 ```
 
-- `JAM AI Prompt Library-YYYYMMDD.zip` contains one `JAM AI Prompt Library` folder with `AI Prompt Library Offline.exe` and `app`. Use the intended filenames as asset labels. Check the filenames GitHub assigns and use the resulting download URLs in the release notes.
+- `JAM AI Prompt Library-YYYYMMDD.zip` contains one `JAM AI Prompt Library` folder with `AI Prompt Library.exe`, `AI Prompt Library Server.bat` and `app`. Use the intended filenames as asset labels. Check the filenames GitHub assigns and use the resulting download URLs in the release notes.
 - The browser scripts, shared modules, runtime, licenses, manual and linked screenshots are inside `app`. Add new runtime files to the builder and its tests together. Keep profiles, libraries, backups, exports, logs, tests and build tools out.
 - Extract the complete candidate to a fresh location. Inspect every path and configuration, check offline images in `app/README.md`, and start the actual launcher. Exercise both modes with isolated data, then move the extracted folder and repeat. For upgrades use an isolated previous release, retain an untouched copy, close both modes and copy the old `app/data` to the fresh package. Check saved entries, versions, stories, preferences, recovery and clean defaults. Keep browser preferences on the same test origin and profile.
 

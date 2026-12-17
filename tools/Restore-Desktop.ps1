@@ -12,7 +12,7 @@ $appDir = Split-Path -Parent $PSScriptRoot
 if ((Split-Path -Leaf $appDir) -cne 'app') { throw 'Run tools\Build-Portable.ps1 to stage the desktop.' }
 $desktop = Join-Path $appDir 'desktop'
 $runtime = Join-Path $desktop 'runtime'
-$launcher = Join-Path (Split-Path -Parent $appDir) 'AI Prompt Library Offline.exe'
+$launcher = Join-Path (Split-Path -Parent $appDir) 'AI Prompt Library.exe'
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw 'Install the .NET Framework 4.x x64 compiler to build the Windows launcher.' }
 
@@ -114,7 +114,7 @@ try {
     }
     $icon = Join-Path $stage 'icon.ico'
     New-LibraryIcon $icon
-    $built = Join-Path $stage 'AI Prompt Library Offline.exe'
+    $built = Join-Path $stage 'AI Prompt Library.exe'
     & $compiler /nologo /target:winexe "/out:$built" "/win32icon:$icon" /reference:System.Windows.Forms.dll (Join-Path $desktop 'Launcher.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Windows launcher build failed.' }
     Install-DesktopFile $icon (Join-Path $desktop 'icon.ico')

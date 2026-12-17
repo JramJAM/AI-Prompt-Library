@@ -14,7 +14,7 @@ Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
 $product = 'JAM AI Prompt Library'
-$launcher = 'AI Prompt Library Offline.exe'
+$launcher = 'AI Prompt Library.exe'
 $stamp = [DateTime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
 $output = (Get-Item -LiteralPath $OutputDirectory).FullName
 $destination = if ($StageOnly) { Join-Path $output $product } else { Join-Path $output "$product-$stamp.zip" }
@@ -23,7 +23,7 @@ if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronA
 
 # Read only known runtime files and the pictures actually linked in the manual.
 $files = @(
-    'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+    'app/AI Prompt Library Server.bat', 'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
     'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/desktop/package.json', 'app/desktop/main.mjs', 'app/desktop/appearance.cjs',
     'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
@@ -93,7 +93,9 @@ try {
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
         foreach ($name in $files) {
-            $entry = if ($name -eq $launcher -or $name.StartsWith('app/')) { "$product/$name" } else { "$product/app/$name" }
+            $entry = if ($name -eq 'app/AI Prompt Library Server.bat') {
+                "$product/AI Prompt Library Server.bat"
+            } elseif ($name -eq $launcher -or $name.StartsWith('app/')) { "$product/$name" } else { "$product/app/$name" }
             $path = Join-Path $source $name
             $manifest.Add($entry, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $path, $entry, 'Fastest')

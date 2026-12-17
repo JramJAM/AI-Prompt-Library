@@ -1,6 +1,7 @@
 // Explicit integration run. Build and open only disposable copies of reviewed code.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { constants, createReadStream } from 'node:fs';
@@ -49,7 +50,7 @@ async function launch(path) {
   // Only manage processes from this extraction's private runtime.
   const result = ps('-Command', `
     $ErrorActionPreference='Stop'
-    $launcher = Join-Path $env:JAM_TEST_COPY 'AI Prompt Library Offline.exe'
+    $launcher = Join-Path $env:JAM_TEST_COPY 'AI Prompt Library.exe'
     $runtime = Join-Path $env:JAM_TEST_COPY 'app/desktop/runtime/electron.exe'
     function Get-TestProcesses {
       Get-Process -Name electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime }
@@ -104,7 +105,7 @@ async function inspect(path, runtime, callback) {
   }
 }
 
-async function browserLaunch(path, previous) {
+async function browserLaunch(path, previous, bundled = false) {
   const folder = appPath(path);
   const data = dataPath(path);
   const instance = createHash('sha256').update([folder, data].join('\n').toLowerCase()).digest('hex');
@@ -120,21 +121,56 @@ async function browserLaunch(path, previous) {
       return (await response.json()).instance === instance;
     } catch { return false; }
   };
+  let child, closed;
+  let output = '';
+  const options = {
+    cwd: folder, windowsHide: true, windowsVerbatimArguments: true,
+    env: { ...env, PROMPT_LIBRARY_DATA: data, PROMPT_LIBRARY_PORT: String(port) },
+  };
   try {
-    execFileSync('cmd.exe', ['/d', '/c', 'call "Start AI Prompt Library.cmd" -NoBrowser'], {
-      cwd: folder, windowsHide: true, timeout: 30000, windowsVerbatimArguments: true,
-      env: { ...env, PROMPT_LIBRARY_DATA: data, PROMPT_LIBRARY_PORT: String(port) },
-    });
+    if (bundled) {
+      // Start outside the package, without system Node or a data override.
+      options.cwd = dir;
+      delete options.env.PROMPT_LIBRARY_DATA;
+      for (const key of Object.keys(options.env)) {
+        if (key.toLowerCase() === 'path') options.env[key] = join(env.SystemRoot, 'System32');
+      }
+      child = spawn('cmd.exe', ['/d', '/c', 'call "' + join(path, 'AI Prompt Library Server.bat') + '"'], options);
+      closed = once(child, 'close');
+      child.stdout.on('data', chunk => { output += chunk; });
+      child.stderr.on('data', chunk => { output += chunk; });
+      for (let i = 0; i < 100 && child.exitCode === null && !await ours(); i++) await delay(100);
+      assert.equal(child.exitCode, null, output);
+    } else {
+      execFileSync('cmd.exe', ['/d', '/c', 'call "Start AI Prompt Library.cmd" -NoBrowser'], {
+        ...options, timeout: 30000,
+      });
+    }
     assert.ok(await ours());
     const response = await fetch(api + 'library', { signal: AbortSignal.timeout(5000) });
     assert.deepEqual(await response.json(), JSON.parse(previous));
   } finally {
-    if (await ours()) {
-      const stop = await fetch(api + 'shutdown', { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000),
-        headers: { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' } });
-      assert.equal((await stop.json()).stopping, true);
-      assert.equal(await ours(), false);
+    try {
+      if (await ours()) {
+        const stop = await fetch(api + 'shutdown', { method: 'POST', body: '{}', signal: AbortSignal.timeout(5000),
+          headers: { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' } });
+        assert.equal((await stop.json()).stopping, true);
+        assert.equal(await ours(), false);
+      }
+      if (child) {
+        const result = await Promise.race([closed, delay(10000, null, { ref: false })]);
+        assert.deepEqual(result, [0, null], output);
+      }
+    } finally {
+      if (child?.pid && child.exitCode === null) {
+        execFileSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+        await closed;
+      }
     }
+  }
+  if (bundled) {
+    assert.ok(output.includes(new URL(api).origin), output);
+    assert.match(output, /Ctrl\s*\+\s*C/i);
   }
 }
 
@@ -158,7 +194,7 @@ try {
   const moved = join(dir, 'moved é', project);
   if (sourceOnly) await rename(join(old, 'src'), join(old, 'App'));
   else if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
-  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Offline.exe', 'app']);
+  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Server.bat', 'AI Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -204,6 +240,8 @@ try {
     await page.click('#mode-switch');
     await page.waitForSelector('#story-controls h2:has-text("Upgrade story")');
   });
+  await browserLaunch(moved, previous, true);
+  console.log('Bundled server address, stop instructions, shared desktop library and shutdown passed.');
   await browserLaunch(moved, previous);
   assert.deepEqual(await bytes(moved), previous);
   assert.deepEqual(await bytes(old), previous);

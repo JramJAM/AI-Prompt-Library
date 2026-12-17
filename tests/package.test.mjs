@@ -10,7 +10,8 @@ import { assets } from '../src/assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
-const launcher = 'AI Prompt Library Offline.exe';
+const launcher = 'AI Prompt Library.exe';
+const server = 'AI Prompt Library Server.bat';
 const restore = 'app/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
@@ -18,7 +19,7 @@ function source(name) {
   return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
 
-const originals = ['README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+const originals = ['app/' + server, 'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
   'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
   'app/desktop/package.json', 'app/desktop/appearance.cjs', 'app/desktop/main.mjs', 'app/desktop/window-state.mjs',
   ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];
@@ -100,12 +101,16 @@ test('portable preview extracts only application files, licensed runtime and lin
     const extracted = join(dir, 'extracted');
     const product = 'JAM AI Prompt Library';
     assert.deepEqual(readdirSync(extracted), [product]);
-    assert.deepEqual(readdirSync(join(extracted, product)).sort(), [launcher, 'app']);
+    assert.deepEqual(readdirSync(join(extracted, product)).sort(), [server, launcher, 'app']);
     const app = join(extracted, product, 'app');
     assert.ok(images.length);
     const expected = new Set(['desktop/icon.ico']);
     for (const file of [...originals, ...images]) {
       const rel = file.replace(/^app\//, '');
+      if (rel === server) {
+        assert.deepEqual(readFileSync(join(extracted, product, server)), readFileSync(source(file)));
+        continue;
+      }
       expected.add(rel);
       assert.deepEqual(readFileSync(join(app, rel)), readFileSync(source(file)));
     }

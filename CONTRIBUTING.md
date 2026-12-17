@@ -4,7 +4,7 @@ Work on a branch from current `main`. Use Node.js 22 or newer. No Codex account,
 
 ## Start with a clean checkout
 
-1. Run `Start AI Prompt Library.cmd` to open the Windows browser version or `./jam-ai-prompt-library` on Linux. For Electron, [stage the Windows desktop](docs/Development.md#stage-a-runnable-application), then open `AI Prompt Library Offline.cmd`. Rebuild it after editing source.
+1. Run `Start AI Prompt Library Server.cmd` to open the Windows browser version or `./jam-ai-prompt-library` on Linux. For Electron, [stage the Windows desktop](docs/Development.md#stage-a-runnable-application), then open `AI Prompt Library Offline.cmd`. Rebuild it after editing source.
 2. Edit the shared frontend in `src/public/`, the Node modules in `src/`, Electron in `src/desktop/` or GTK in `src/linux/`. Update the asset list and relevant builders together when adding files.
 3. Keep personal libraries outside the checkout. Use the root launchers for development and preserve any older `App/data`. Read the [profile and upgrade notes](docs/Development.md#prepare-the-checkout) before moving a library.
 4. For manual tests, set `PROMPT_LIBRARY_DATA` to a new temporary directory, choose an unused port and use a separate browser profile. On Linux also isolate the XDG directories. Close your test processes before removing the temporary profile.

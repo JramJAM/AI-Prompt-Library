@@ -25,7 +25,7 @@ async function freePort() {
 }
 
 function launch(data, port, cmd = false) {
-  const args = cmd ? ['/d', '/c', 'call "Start AI Prompt Library.cmd" -NoBrowser']
+  const args = cmd ? ['/d', '/c', 'call "Start AI Prompt Library Server.cmd" -NoBrowser']
     : ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(app, 'Start AI Prompt Library.ps1'), '-NoBrowser'];
   const child = spawn(cmd ? 'cmd.exe' : 'powershell.exe', args, {
     cwd: root, windowsHide: true, timeout: 30000,

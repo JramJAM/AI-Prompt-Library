@@ -58,7 +58,10 @@ try {
     # application sources come from src, never from the local runnable copy.
     $inputs = @{}
     foreach ($name in $files + $build) {
-        $inputs[$name] = if ($name.StartsWith('app/tools/')) {
+        $inputs[$name] = if ($name -eq 'Start AI Prompt Library.cmd') {
+            # Preserve the portable browser command inside app/.
+            'Start AI Prompt Library Server.cmd'
+        } elseif ($name.StartsWith('app/tools/')) {
             $name.Substring(4)
         } elseif ($name.StartsWith('app/')) {
             'src/' + $name.Substring(4)

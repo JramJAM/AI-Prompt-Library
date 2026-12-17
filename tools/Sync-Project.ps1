@@ -2,7 +2,7 @@
 param([ValidatePattern('^[a-f0-9]{40}$')][string]$ReviewedHead)
 
 $ErrorActionPreference = 'Stop'
-$repository = 'JramJAM/JAM-AI-Prompt-Library'
+$repository = 'JramJAM/AI-Prompt-Library'
 
 function Invoke-ProjectGit {
     $output = & git @args

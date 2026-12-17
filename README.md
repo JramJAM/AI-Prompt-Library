@@ -24,7 +24,7 @@ For optional browser mode, you also need Windows PowerShell 5.1, a current brows
 
 ### Linux
 
-1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** file with **Linux** in its name and the `.tar.gz` extension. Skip GitHub’s **Source code** downloads.
+1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** file with **Linux** in its name and the `.tar.gz` extension. Skip GitHub’s **Source code** downloads.
 2. Extract the entire archive into a folder you plan to keep, such as **Documents**. Open the extracted `JAM AI Prompt Library` folder. It contains the launcher, the `App` folder and this guide in `README.md`.
 3. Open a terminal in that folder. In many file managers, you can right-click a blank area and choose **Open in Terminal**. Run one of the following commands.
 
@@ -42,12 +42,12 @@ To remove the menu shortcut, run `./jam-ai-prompt-library --uninstall` in the ap
 
 ### Portable Windows app
 
-1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** Windows ZIP. Skip the FFmpeg source ZIP and GitHub’s **Source code** downloads.
+1. Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). Under **Assets**, download the **JAM AI Prompt Library** Windows ZIP. Skip the FFmpeg source ZIP and GitHub’s **Source code** downloads.
 2. In File Explorer, right-click the ZIP and choose **Extract All**. Choose a new folder in a location such as **Documents**.
 3. Open the extracted `JAM AI Prompt Library` folder. Keep `AI Prompt Library Offline.exe` beside the `App` folder. Double-click the executable to start the library.
 4. To read this guide offline, open `App\README.md` in a text editor or Markdown viewer.
 
-The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). For the matching source code, look under **Assets** on the [latest release](https://github.com/JramJAM/JAM-AI-Prompt-Library/releases/latest) for the file ending in `-FFmpeg-source.zip`. If you use an older copy, get the source from the release you installed. See `App\ThirdParty.md` for license details.
+The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). For the matching source code, look under **Assets** on the [latest release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest) for the file ending in `-FFmpeg-source.zip`. If you use an older copy, get the source from the release you installed. See `App\ThirdParty.md` for license details.
 
 ### Windows browser mode
 
@@ -56,7 +56,7 @@ The desktop runtime uses [FFmpeg](https://ffmpeg.org/) under the [GNU LGPL 2.1](
 
 ### Windows from source
 
-The **Code** → **Download ZIP** option on the [project page](https://github.com/JramJAM/JAM-AI-Prompt-Library) gives you the source files. Extract the entire ZIP. The browser launcher is beside `App` in this copy. To use the desktop app, you can download the [portable Windows app](#portable-windows-app) or follow the source setup below.
+The **Code** → **Download ZIP** option on the [project page](https://github.com/JramJAM/AI-Prompt-Library) gives you the source files. Extract the entire ZIP. The browser launcher is beside `App` in this copy. To use the desktop app, you can download the [portable Windows app](#portable-windows-app) or follow the source setup below.
 
 #### Desktop setup from source
 

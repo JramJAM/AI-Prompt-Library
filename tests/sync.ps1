@@ -10,7 +10,7 @@ function git {
             if ($args[1] -eq '--git-path') { return (Join-Path $PSScriptRoot 'absent-state') }
             return ('a' * 40)
         }
-        'remote' { return 'https://github.com/JramJAM/JAM-AI-Prompt-Library.git' }
+        'remote' { return 'https://github.com/JramJAM/AI-Prompt-Library.git' }
         'fetch' { throw 'Reached simulated fetch' }
         default { throw "Unexpected Git call: $args" }
     }
@@ -37,7 +37,7 @@ foreach ($change in @(
     @{ disabled = $true }
 )) {
     $metadata = @{
-        id = 1492994681; full_name = 'JramJAM/JAM-AI-Prompt-Library'; default_branch = 'main'
+        id = 1492994681; full_name = 'JramJAM/AI-Prompt-Library'; default_branch = 'main'
         visibility = 'private'; private = $true; archived = $false; disabled = $false
     }
     foreach ($key in $change.Keys) { $metadata[$key] = $change[$key] }

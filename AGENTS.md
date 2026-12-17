@@ -64,4 +64,4 @@ For the owner's linked Linux checkout, run these steps automatically on authoriz
 
 ## Catalog updates
 
-Only update the bundled catalog on explicit request. Review the Modern Color Schemes export and import it together with its test approval as described in [the development guide](docs/Development.md). Keep `tests/catalog.sha256` out of runtime builds.
+Maintain the bundled theme catalog independently. Never synchronize it with another project. Only change it on explicit request and review the matching test-only approval in `tests/catalog.sha256`.

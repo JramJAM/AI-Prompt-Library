@@ -1,8 +1,11 @@
-"""Run the GTK window twice with synthetic data on the selected display."""
+"""Exercise GTK and its independent HTTP server with a synthetic library."""
+import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -24,17 +27,16 @@ function type(selector, text) {
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 await wait(() => get('.prompt-card') && get('#theme-grid input'), 'startup');
+const toggle = '#server-toggle';
+const ready = label => wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
 """
 EDIT = """
 if (location.protocol !== 'library:' || !window.isSecureContext) throw Error('offline origin');
 if ((await fetch('/data/library.json')).status !== 404) throw Error('private asset');
 if ((await fetch('/api/server/start', {method:'POST'})).status !== 403) throw Error('start header');
-const toggle = '#server-toggle';
-for (const label of ['Start Server', 'Stop Server', 'Start Server', 'Stop Server']) {
-  await wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
-  click(toggle);
-}
-await wait(() => get(toggle).textContent === 'Start Server', 'stop again');
+await ready('Start Server');
+click(toggle);
+await ready('Stop Server');
 if (!get('#workspace.sidebars-right')) throw Error('initial list position');
 click('.prompt-card[data-id="research-brief"]');
 if (get('.prompt-text mark')?.textContent !== '{{topic}}') throw Error('placeholder');
@@ -86,7 +88,16 @@ click('#close-themes');
 if (!document.documentElement.dataset.customTheme) throw Error('choose theme');
 return 'ok';
 """
+RECONNECT = """
+await ready('Stop Server');
+return 'ok';
+"""
 REOPEN = """
+for (const label of ['Stop Server', 'Start Server', 'Stop Server']) {
+  await ready(label);
+  click(toggle);
+}
+await ready('Start Server');
 await wait(() => get('#workspace:not(.sidebars-right)') && document.documentElement.dataset.customTheme, 'preferences');
 if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
 click('#themes-button');
@@ -156,9 +167,6 @@ def exercise(phase):
                 get('#theme-toggle').title === 'Use system default', 'high contrast');
               return 'ok';
             """, -1, None, None, None, None, check_appearance)
-        elif phase == 'edit':
-            passed = True
-            app.window.close()
         else:
             passed = True
             app.window.close()
@@ -166,7 +174,7 @@ def exercise(phase):
     def start():
         if not getattr(app, 'view', None) or app.view.is_loading():
             return True
-        app.view.call_async_javascript_function(COMMON + (EDIT if phase == 'edit' else REOPEN),
+        app.view.call_async_javascript_function(COMMON + PHASES[phase],
                                                 -1, None, None, None, None, finish)
         return False
 
@@ -191,15 +199,56 @@ def exercise(phase):
     print('GTK desktop passed', phase, flush=True)
 
 
+PHASES = {'edit': EDIT, 'reconnect': RECONNECT, 'reopen': REOPEN}
+
+
+def check_server(port, instance, cleanup=False):
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=4)
+    try:
+        connection.request('GET', '/api/status')
+        response = connection.getresponse()
+        if response.status != 200 or json.loads(response.read(1024)).get('instance') != instance:
+            raise RuntimeError('Unexpected server on the test port')
+        # Only use the same verified connection, even if another process takes the port.
+        connection.auto_open = False
+        if cleanup:
+            connection.request('POST', '/api/shutdown', json.dumps({'instance': instance}),
+                               {'Content-Type': 'application/json', 'X-Prompt-Library': '1'})
+            response = connection.getresponse()
+            assert response.status == 200 and json.loads(response.read())['stopping']
+        else:
+            connection.request('GET', '/api/library')
+            response = connection.getresponse()
+            assert response.status == 200 and len(json.loads(response.read())['prompts']) == 7
+    finally:
+        connection.close()
+
+
 if __name__ == '__main__':
     if len(sys.argv) == 1:
         with tempfile.TemporaryDirectory(prefix='JAM desktop café ') as tmp:
+            with socket.socket() as probe:
+                probe.bind(('127.0.0.1', 0))
+                port = probe.getsockname()[1]
             env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + '/share', XDG_CONFIG_HOME=tmp + '/config',
                        XDG_CACHE_HOME=tmp + '/cache', XDG_STATE_HOME=tmp + '/state', GSETTINGS_BACKEND='memory',
-                       PROMPT_LIBRARY_PORT='0', PROMPT_LIBRARY_DATA=tmp + '/data')
-            for phase in ('edit', 'reopen'):
-                subprocess.run([sys.executable, '-IB', __file__, phase], env=env, check=True, timeout=40)
-    elif (sys.argv[1] in ('edit', 'reopen') and os.getenv('GSETTINGS_BACKEND') == 'memory'
+                       PROMPT_LIBRARY_PORT=str(port), PROMPT_LIBRARY_DATA=tmp + '/data')
+            env.pop('PROMPT_LIBRARY_DEV_SOURCE', None)
+            instance = hashlib.sha256(f"{ROOT / 'src'}\n{tmp}/data".encode()).hexdigest()
+            try:
+                for phase in PHASES:
+                    subprocess.run([sys.executable, '-IB', __file__, phase], env=env, check=True, timeout=40)
+                    if phase != 'reopen':
+                        check_server(port, instance)
+            finally:
+                try:
+                    check_server(port, instance, cleanup=True)
+                except ConnectionRefusedError:
+                    stopped = True
+                else:
+                    stopped = False
+            assert stopped, 'The server was still running after Stop Server'
+    elif (sys.argv[1] in PHASES and os.getenv('GSETTINGS_BACKEND') == 'memory'
           and Path.home().name.startswith('JAM desktop café ')
           and Path(os.environ['PROMPT_LIBRARY_DATA']) == Path.home() / 'data'):
         exercise(sys.argv[1])

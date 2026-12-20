@@ -63,7 +63,7 @@ test('desktop leaves other services alone, recovers the port and keeps offline s
     assert.deepEqual(await serverControl('stop'), { running: false, port });
   } finally {
     if (other.listening) await new Promise(resolve => other.close(resolve));
-    await controller?.closeServer();
+    await controller?.serverControl('stop');
     await store?.closeLibrary();
     await cleanup();
   }

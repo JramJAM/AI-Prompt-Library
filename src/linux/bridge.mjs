@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { assets, checkAssets } from '../assets.mjs';
 import { closeLibrary, libraryRequest } from '../store.mjs';
-import { closeServer, serverControl } from '../server-control.mjs';
+import { serverControl } from '../server-control.mjs';
 
 const json = (status, value) => [status, 'application/json', Buffer.from(JSON.stringify(value))];
 
@@ -40,6 +40,5 @@ try {
     if (!process.stdout.write(data)) await once(process.stdout, 'drain');
   }
 } finally {
-  await closeServer();
   await closeLibrary();
 }

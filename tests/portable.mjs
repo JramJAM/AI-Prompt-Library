@@ -91,17 +91,21 @@ async function inspect(path, runtime, callback, port = 0) {
   const desktop = join(appPath(path), 'desktop');
   const client = await _electron.launch({ executablePath: runtime, args: [desktop],
     env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path), PROMPT_LIBRARY_PORT: String(port) }, timeout: 20000 });
+  const desktopProcess = client.process();
   try {
     const page = await client.firstWindow({ timeout: 15000 });
     page.setDefaultTimeout(10000);
     await page.waitForSelector('.prompt-card');
     await callback(page);
-    const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
+    // Check the process itself, independent of the automation transport.
+    const closed = once(desktopProcess, 'exit', { signal: AbortSignal.timeout(12000) });
     await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-    await closed;
+    assert.equal((await closed)[0], 0);
   } finally {
-    await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
-    await client.close().catch(() => {});
+    if (desktopProcess.exitCode === null) {
+      await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
+      await client.close().catch(() => {});
+    }
   }
 }
 
@@ -163,7 +167,13 @@ async function browserLaunch(path, previous, bundled = false) {
         await stop(page).waitFor();
         assert.ok(await ours());
       }, port);
-      assert.equal(await ours(), false, 'Closing the desktop must stop its own listener');
+      assert.ok(await ours(), 'The desktop-started server must survive window and app exit');
+      assert.deepEqual(await (await fetch(api + 'library')).json(), JSON.parse(previous));
+      await inspect(path, runtime, async page => {
+        await stop(page).click();
+        await start(page).waitFor();
+        assert.equal(await ours(), false);
+      }, port);
     }
   } finally {
     try {

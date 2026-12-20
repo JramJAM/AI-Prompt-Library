@@ -3,7 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { libraryRequest, closeLibrary, dataDirectory } from '../store.mjs';
-import { closeServer, serverControl } from '../server-control.mjs';
+import { serverControl } from '../server-control.mjs';
 import { assets, checkAssets } from '../assets.mjs';
 import { fitWindow, readWindowState, writeWindowState } from './window-state.mjs';
 
@@ -134,7 +134,7 @@ else {
     app.on('window-all-closed', () => { /* Wait for pending writes below. */ });
     window.on('closed', async () => {
       window = null;
-      const writes = [closeServer().then(closeLibrary)];
+      const writes = [closeLibrary()];
       if (bounds && canSaveState) writes.push(writeWindowState(statePath, bounds));
       const results = await Promise.allSettled(writes);
       if (results.some(r => r.status === 'rejected')) {

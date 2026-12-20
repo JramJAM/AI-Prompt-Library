@@ -544,10 +544,22 @@ async function run(mode) {
       assert.equal(await start(), url);
       await answer(page, false, true);
       await page.click('[data-action=cancel-editor]');
-      const closed = once(client, 'close', { signal: AbortSignal.timeout(10000) });
+      // A detached Windows server can outlive Playwright's transport.
+      // Wait for the actual desktop process to exit before probing HTTP.
+      const closed = once(client.process(), 'exit', { signal: AbortSignal.timeout(10000) });
       await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-      await closed;
+      assert.equal((await closed)[0], 0);
       client = null;
+      assert.equal((await (await fetch(url + 'api/library')).json()).prompts.length, 7);
+      await launch();
+      await toggle('Stop Server').waitFor();
+      assert.ok((await toggle('Stop Server').getAttribute('title')).includes(url));
+      await toggle('Stop Server').click();
+      await toggle('Start Server').waitFor();
+      await assert.rejects(fetch(url));
+      assert.equal(await start(), url);
+      await toggle('Stop Server').click();
+      await toggle('Start Server').waitFor();
       await assert.rejects(fetch(url));
     }
     const saved = JSON.parse(await readFile(join(dir, 'library.json')));
@@ -562,6 +574,14 @@ async function run(mode) {
     if (client) {
       if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
       await client.close().catch(() => {});
+    }
+    if (!browser) {
+      // A failed assertion must not orphan the isolated desktop server.
+      process.env.PROMPT_LIBRARY_DATA = dir;
+      process.env.PROMPT_LIBRARY_PORT = '0';
+      const { serverControl } = await import('../src/server-control.mjs');
+      const result = await serverControl('stop');
+      assert.equal(result.running, false, result.error);
     }
     if (server && server.exitCode === null) {
       server.kill();

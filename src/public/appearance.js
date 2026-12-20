@@ -134,6 +134,7 @@
     for (const theme of themes.values()) {
       const card = template.content.firstElementChild.cloneNode(true);
       card.querySelector('input').value = theme.id;
+      setPalette(card.querySelector('.theme-preview'), theme);
       card.querySelector('strong').textContent = theme.name;
       card.querySelector('small').textContent = theme.appearance === 'dark' ? 'Dark' : 'Light';
       card.querySelector('.theme-description').textContent = typeof theme.description === 'string' ? theme.description : '';
@@ -184,8 +185,11 @@
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const radios = Array.from(options.querySelectorAll('input'));
       const index = radios.indexOf(event.target);
-      const target = { Home: 0, End: radios.length - 1, ArrowUp: index - 1, ArrowLeft: index - 1,
-        ArrowDown: index + 1, ArrowRight: index + 1 }[event.key];
+      // System Default spans the full row. Follow the rendered grid at any zoom.
+      const grid = document.getElementById('theme-grid');
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const target = { Home: 0, End: radios.length - 1, ArrowUp: index - columns, ArrowLeft: index - 1,
+        ArrowDown: index === 0 ? 1 : index + columns, ArrowRight: index + 1 }[event.key];
       if (index < 0 || !Number.isInteger(target)) return;
       event.preventDefault();
       const next = radios[Math.min(radios.length - 1, Math.max(0, target))];

@@ -80,13 +80,14 @@
   <dialog id="themes-dialog" class="dialog themes-dialog" aria-labelledby="themes-title">
     <header>
       <h2 id="themes-title">Color themes</h2>
-      <p>Choose a theme to apply it immediately.</p>
+      <p>Select a theme to apply it immediately.</p>
     </header>
     <div id="theme-options" role="radiogroup" aria-labelledby="themes-title">
       <label class="theme-card system-card">
         <input type="radio" name="theme" value="system" aria-label="System Default" checked>
+        <span data-icon="monitor" aria-hidden="true"></span>
         <span class="theme-copy">
-          <span class="theme-caption"><strong>System Default</strong><small>Automatic</small></span>
+          <span class="theme-caption"><strong>System Default</strong></span>
           <span class="theme-description">Follow system colors and appearance.</span>
         </span>
         <span class="theme-check" aria-hidden="true"></span>
@@ -100,11 +101,42 @@
     <template id="theme-card">
       <label class="theme-card">
         <input type="radio" name="theme">
+        <svg class="theme-preview" viewBox="0 0 300 120" aria-hidden="true" focusable="false">
+          <!-- A fixed example keeps the library and any drafts out of the picker. -->
+          <rect width="300" height="26" fill="var(--scheme-navigationBackground)"/>
+          <g fill="var(--scheme-navigationText)">
+            <path d="M9 10l8-4 8 4-8 4z M9 12l8 4 8-4v2l-8 4-8-4z M9 16l8 4 8-4v2l-8 4-8-4z"/>
+            <text x="31" y="17" font-weight="650">JAM AI Prompt Library</text>
+            <text x="162" y="17">Prompts</text>
+            <text x="219" y="17">Stories</text>
+            <path d="M275 8h14v2h-14z M275 12h14v2h-14z M275 16h14v2h-14z"/>
+          </g>
+          <path d="M160 24h45" stroke="var(--scheme-graphicAccent)" stroke-width="3"/>
+          <rect y="26" width="108" height="94" fill="var(--scheme-surface)"/>
+          <path d="M108 26v94" stroke="var(--scheme-controlBorder)"/>
+          <rect x="7" y="34" width="94" height="17" rx="4" fill="var(--scheme-inputBackground)" stroke="var(--scheme-inputBorder)"/>
+          <g fill="none" stroke="var(--scheme-inputText)" stroke-width="1.4">
+            <circle cx="17" cy="42" r="3.5"/><path d="M20 45l3 3"/>
+          </g>
+          <text x="28" y="46" fill="var(--scheme-placeholder)" font-size="9">Search</text>
+          <rect x="6" y="58" width="96" height="26" rx="4" fill="var(--scheme-selectedBackground)"/>
+          <text x="14" y="75" fill="var(--scheme-selectedForeground)" font-weight="600">Travel journal</text>
+          <text x="14" y="103">Trip planner</text>
+          <text x="122" y="51" font-size="14" font-weight="700">Travel journal</text>
+          <g stroke="var(--scheme-secondaryText)" stroke-linecap="round" stroke-width="2">
+            <path d="M123 64h158m-158 8h143m-143 8h97"/>
+          </g>
+          <rect x="122" y="91" width="56" height="20" rx="5" fill="var(--scheme-primaryAction)"/>
+          <g fill="var(--scheme-onPrimaryAction)">
+            <path d="M131 96h7v1h-6v7h-1z M133 98h7v8h-7z M134 99v6h5v-6z" fill-rule="evenodd"/>
+            <text x="145" y="105" font-weight="600">Copy</text>
+          </g>
+        </svg>
+        <span class="theme-swatches" aria-hidden="true"></span>
         <span class="theme-copy">
           <span class="theme-caption"><strong></strong><small></small></span>
           <span class="theme-description"></span>
         </span>
-        <span class="theme-swatches" aria-hidden="true"></span>
         <span class="theme-check" aria-hidden="true"></span>
       </label>
     </template>

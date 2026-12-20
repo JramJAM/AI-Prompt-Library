@@ -43,7 +43,7 @@ async function exercise(page, browser) {
   };
   const checkWidth = async label => {
     const overflow = await page.evaluate(() =>
-      [...document.querySelectorAll('html, .topbar, #workspace, .collection, #detail, .prompt-text, dialog[open]')]
+      [...document.querySelectorAll('html, .topbar, #workspace, .collection, #detail, .prompt-text, dialog[open], #theme-grid')]
         .filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
         .map(el => el.id || el.className || el.tagName));
     assert.deepEqual(overflow, [], 'Horizontal overflow at ' + label + ': ' + overflow.join(', '));
@@ -224,21 +224,43 @@ async function exercise(page, browser) {
   const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
   const catalog = JSON.parse(await readFile(join(app, 'public', 'modern-color-schemes.json')));
   assert.deepEqual(ids, catalog.themes.map(t => t.id));
-  const cards = await get('#theme-grid .theme-card').evaluateAll(rows => rows.map(row => [
-    row.querySelector('strong').textContent, row.querySelector('small').textContent,
-    row.querySelector('.theme-description').textContent, row.querySelectorAll('.theme-swatches span').length,
-  ]));
-  assert.deepEqual(cards, catalog.themes.map(t => [t.name, t.appearance === 'dark' ? 'Dark' : 'Light',
-    t.description, Object.keys(t.swatches).length]));
+  const cards = get('#theme-grid .theme-card');
+  const previews = get('#theme-grid .theme-preview:visible');
+  assert.equal(await previews.count(), ids.length);
+  const details = await cards.evaluateAll(rows => rows.map(row => {
+    const preview = row.querySelector('.theme-preview[aria-hidden=true]');
+    return {
+      name: row.querySelector('strong').textContent, mode: row.querySelector('small').textContent,
+      description: row.querySelector('.theme-description').textContent,
+      swatches: [...row.querySelectorAll('.theme-swatches span')].map(s => getComputedStyle(s).backgroundColor),
+      palette: Object.fromEntries([...preview.style].filter(key => key.startsWith('--scheme-'))
+        .map(key => [key, preview.style.getPropertyValue(key)])),
+    };
+  }));
+  assert.deepEqual(details, catalog.themes.map(t => ({
+    name: t.name, mode: t.appearance === 'dark' ? 'Dark' : 'Light', description: t.description,
+    swatches: Object.values(t.swatches).map(hex =>
+      'rgb(' + hex.slice(1).match(/../g).map(pair => parseInt(pair, 16)).join(', ') + ')'),
+    palette: Object.fromEntries(Object.entries(t.roles).map(([role, key]) => ['--scheme-' + role, t.swatches[key]])),
+  })));
+  const selectedCards = () => cards.evaluateAll(rows => rows.filter(row =>
+    getComputedStyle(row.querySelector('.theme-check'), '::before').content !== 'none'
+  ).map(row => row.querySelector('input:checked')?.value));
+  const columns = await cards.evaluateAll(rows => rows.findIndex(row => row.offsetTop !== rows[0].offsetTop));
+  assert.ok(columns > 0);
   await get('.system-card input').focus();
-  for (const [key, id] of [['ArrowDown', ids[0]], ['End', ids.at(-1)], ['Home', null]]) {
+  for (const [key, id] of [['ArrowDown', ids[0]], ['ArrowRight', ids[1]], ['ArrowLeft', ids[0]],
+    ['ArrowDown', ids[columns]], ['ArrowUp', ids[0]], ['End', ids.at(-1)], ['Home', null]]) {
     await page.keyboard.press(key);
     assert.equal(await get('html').getAttribute('data-custom-theme'), id);
+    assert.equal(await get('#themes-dialog input:checked:focus').inputValue(), id ?? 'system');
+    assert.deepEqual(await selectedCards(), id ? [id] : []);
     assert.ok(await get('#themes-dialog').isVisible());
   }
   for (const theme of catalog.themes) {
     await click('#theme-grid input[value="' + theme.id + '"]');
     assert.equal(await get('html').getAttribute('data-custom-theme'), theme.id);
+    assert.deepEqual(await selectedCards(), [theme.id]);
     assert.equal(await get('html').getAttribute('data-theme'), theme.appearance);
     const icon = theme.appearance === 'dark' ? 'moon' : 'sun';
     assert.ok(await get('#theme-toggle [data-icon="' + icon + '"] svg').isVisible());
@@ -246,10 +268,13 @@ async function exercise(page, browser) {
   }
   await page.emulateMedia({ forcedColors: 'active' });
   await page.waitForFunction(() => !document.documentElement.dataset.customTheme);
+  assert.equal(await previews.count(), 0);
+  assert.deepEqual(await selectedCards(), [ids.at(-1)]);
   assert.ok(await get('#theme-toggle').isEnabled());
   assert.equal(await get('#theme-toggle').getAttribute('aria-label'), 'Use system default');
   await page.emulateMedia({ forcedColors: 'none' });
   await page.waitForFunction(() => !!document.documentElement.dataset.customTheme);
+  assert.equal(await previews.count(), ids.length);
   await click('#close-themes');
   await wait('#themes-button:focus');
   // Electron compares custom themes with the native desktop, so release the earlier media override.
@@ -359,6 +384,8 @@ async function exercise(page, browser) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(await get('#search').evaluate(input => input.clientWidth >= 60));
       await click('#themes-button');
+      await checkWidth('theme cards at ' + width);
+      assert.ok(await cards.first().evaluate(card => card.clientWidth <= card.parentElement.clientWidth));
       await click('#close-themes');
     }
     await get('html').evaluate(el => { el.style.removeProperty('font-size'); });

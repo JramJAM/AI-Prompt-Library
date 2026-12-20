@@ -1,9 +1,10 @@
-// Private, ordered requests from the GTK window. No listening socket or web server.
+// Private, ordered requests from the GTK window. HTTP is opt-in.
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { assets, checkAssets } from '../assets.mjs';
 import { closeLibrary, libraryRequest } from '../store.mjs';
+import { closeServer, serverControl } from '../server-control.mjs';
 
 const json = (status, value) => [status, 'application/json', Buffer.from(JSON.stringify(value))];
 
@@ -13,13 +14,16 @@ async function serve(line) {
   const url = new URL(target);
   if (url.protocol !== 'library:' || url.host !== 'offline') return json(403, {});
   if (method === 'GET') {
+    if (url.pathname === '/api/server') return json(200, await serverControl('status'));
     const asset = assets.get(url.pathname);
     if (asset) {
       if (url.pathname === '/') await checkAssets();
       return [200, asset[1], await readFile(new URL('../public/' + asset[0], import.meta.url))];
     }
   }
-  if (method === 'POST' && url.pathname === '/api/shutdown') return json(200, { stopping: true });
+  if (method === 'POST' && ['/api/server/start', '/api/server/stop'].includes(url.pathname)) {
+    return json(200, await serverControl(url.pathname.split('/').pop()));
+  }
   if (url.pathname !== '/api/library' || !['POST', 'GET'].includes(method)) return json(404, {});
   const result = method === 'GET' ? await libraryRequest(undefined, url.searchParams.get('revision'))
     : await libraryRequest(JSON.parse(line.slice(split + 1)));
@@ -36,5 +40,6 @@ try {
     if (!process.stdout.write(data)) await once(process.stdout, 'drain');
   }
 } finally {
+  await closeServer();
   await closeLibrary();
 }

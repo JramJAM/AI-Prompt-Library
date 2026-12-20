@@ -35,11 +35,10 @@ let sidebarOpener = null;
 let toastTimer;
 let refreshing = false;
 let refreshFailed = false;
-let ending = false;
+let browserStopped = false;
 let storyDirty = false;
 let busyForm = false;
 const offline = location.protocol === 'library:';
-if (offline) $('#close-library').title = 'Close the offline library';
 const collapsed = new Set();
 
 for (const element of document.querySelectorAll('[data-icon]')) {
@@ -501,7 +500,11 @@ function changeTab(field) {
 }
 
 async function change(action, id, values) {
-  if (!library || saving || ending) return null;
+  if (!library || saving) return null;
+  if (!offline && (browserStopped || serverButton.disabled)) {
+    notify('Reconnect to the server before saving.', true);
+    return null;
+  }
   saving = true;
   workspace.setAttribute('aria-busy', 'true');
   const progress = setTimeout(() => notify(action === 'import' ? 'Importing library…' : 'Saving…'), 600);
@@ -531,7 +534,7 @@ async function change(action, id, values) {
 }
 
 function paused() {
-  return saving || ending || draft || formDialog.open || historyDialog.open || dragged || draggingStep;
+  return saving || browserStopped || draft || formDialog.open || historyDialog.open || dragged || draggingStep;
 }
 
 async function refresh() {
@@ -550,7 +553,7 @@ async function refresh() {
       if (!checkedRecovery) { checkedRecovery = true; offerRecovery(); }
     }
   } catch (error) {
-    if (ending) return;
+    if (browserStopped) return;
     if (library) {
       if (!refreshFailed) notify(error.message + ' The displayed copy may be out of date.', true);
       refreshFailed = true;
@@ -793,7 +796,7 @@ function renderHistory(focus = '') {
 }
 
 async function exportLibrary() {
-  if (saving || ending) return notify('Wait for the current operation to finish.', true);
+  if (saving) return notify('Wait for the current operation to finish.', true);
   const snapshot = await requestLibrary();
   const contents = JSON.stringify(snapshot);
   const data = new Blob([contents], { type: 'application/json;charset=utf-8' });
@@ -1367,27 +1370,88 @@ $('#new-prompt').addEventListener('click', () => {
   if (storyMode) storyForm('createStory');
   else startEdit(true);
 });
-$('#close-library').addEventListener('click', async event => {
-  if (saving) return notify('A save is in progress. Try End again when it finishes.');
-  if (draftChanged() && !window.confirm(offline ? 'Discard your unsaved changes and close the library?' : 'Discard your unsaved changes and stop the library server?')) return;
-  const button = event.currentTarget;
-  button.disabled = true;
-  ending = true;
-  workspace.inert = true;
+const serverButton = $('#server-toggle');
+let checkingServer;
+let serverAction;
+
+function showServer(running, port) {
+  serverAction = running ? 'stop' : offline ? 'start' : 'reconnect';
+  serverButton.textContent = running ? 'Stop Server' : offline ? 'Start Server' : 'Reconnect';
+  const address = port ? ' at http://127.0.0.1:' + port + '/' : '';
+  serverButton.title = running ? 'Stop the library server' + address + ' for all devices'
+    : offline ? 'Start the local library server' + address
+      : 'Start the server in the desktop app, then reconnect this tab';
+}
+
+async function desktopServer(action) {
+  const options = { cache: 'no-store', signal: AbortSignal.timeout?.(8000) };
+  if (action) Object.assign(options, {
+    method: 'POST', headers: { 'X-Prompt-Library': '1', 'Content-Type': 'application/json' }, body: '{}',
+  });
+  const response = await fetch('/api/server' + (action ? '/' + action : ''), options);
+  const state = await response.json();
+  if (!response.ok || typeof state.running !== 'boolean') {
+    throw new Error(state?.error || 'Could not check the server.');
+  }
+  showServer(state.running, state.port);
+  if (action) notify(state.running ? 'Server running at http://127.0.0.1:' + state.port + '/' : 'Server stopped');
+}
+
+async function checkServer(action) {
+  if (checkingServer) return;
+  if (action) serverButton.disabled = true;
+  checkingServer = desktopServer(action);
   try {
-    await requestLibrary({ shutdown: true });
-    recovery.clear('prompt');
-    draft = null;
-    clearInterval(refreshTimer);
-    window.removeEventListener('focus', refresh);
-    document.body.innerHTML = '<main class="blank-state"><h1>JAM AI Prompt Library closed</h1><p>You can close this tab. To reopen the library, run its launcher on the host PC.</p></main>';
+    await checkingServer;
+  } catch (error) {
+    if (action || serverAction !== 'retry') notify(error.message, true);
+    serverAction = 'retry';
+    serverButton.textContent = 'Retry Server';
+    serverButton.title = 'Check the local server again';
+  } finally {
+    checkingServer = null;
+    serverButton.disabled = false;
+  }
+}
+
+serverButton.addEventListener('click', async () => {
+  if (!offline && saving) return notify('Wait for the save to finish before stopping the server.');
+  const action = serverAction;
+  serverButton.disabled = true;
+  if (offline) {
+    // Focus can trigger a status check just before the click.
+    if (checkingServer) await checkingServer.catch(() => {});
+    return checkServer(action === 'retry' ? undefined : action);
+  }
+  try {
+    if (action === 'stop') {
+      await requestLibrary({ shutdown: true });
+      browserStopped = true;
+      showServer(false);
+      notify('Server stopped. Start it in the desktop app, then reconnect this tab.');
+    } else {
+      await requestLibrary({ revision: library?.revision });
+      browserStopped = false;
+      showServer(true);
+      notify('Library reconnected');
+      refresh();
+    }
   } catch {
-    ending = false;
-    workspace.inert = false;
-    button.disabled = false;
-    notify('Could not confirm shutdown. Check the connection and try again.', true);
+    notify(browserStopped ? 'Start the server in the desktop app, then reconnect this tab.'
+      : 'Could not confirm shutdown. Check the connection and try again.', true);
+  } finally {
+    serverButton.disabled = false;
   }
 });
+
+if (offline) {
+  checkServer();
+  window.addEventListener('focus', () => checkServer());
+  setInterval(() => { if (!document.hidden) checkServer(); }, 5000);
+} else {
+  showServer(true);
+  serverButton.disabled = false;
+}
 $('#import').addEventListener('click', () => { if (library && discardDraft()) { render(); $('#import-file').click(); } });
 $('#export').addEventListener('click', async event => {
   const button = event.currentTarget;
@@ -1558,5 +1622,5 @@ window.addEventListener('beforeunload', event => {
   }
 });
 window.addEventListener('focus', refresh);
-const refreshTimer = setInterval(() => { if (!document.hidden) refresh(); }, 12_000);
+setInterval(() => { if (!document.hidden) refresh(); }, 12_000);
 refresh();

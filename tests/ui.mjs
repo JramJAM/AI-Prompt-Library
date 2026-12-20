@@ -505,11 +505,51 @@ async function run(mode) {
       }
       await page.click('#close-themes');
     }
-    const closed = browser ? once(server, 'exit', { signal: AbortSignal.timeout(10000) }) :
-      once(client, 'close', { signal: AbortSignal.timeout(10000) });
-    await page.click('#close-library');
-    await closed;
-    if (!browser) client = null;
+    const toggle = name => page.getByRole('button', { name, exact: true });
+    await page.click('#new-prompt');
+    const title = page.locator('#prompt-editor [name=title]');
+    await title.fill('Preserve this edit');
+    if (browser) {
+      const closed = once(server, 'exit', { signal: AbortSignal.timeout(10000) });
+      await toggle('Stop Server').click();
+      await closed;
+      await toggle('Reconnect').waitFor();
+      assert.equal(await title.inputValue(), 'Preserve this edit');
+      server = spawn(process.execPath, [join(app, 'server.mjs')], { windowsHide: true,
+        env: { ...env, PROMPT_LIBRARY_PORT: new URL(address).port }, stdio: 'ignore' });
+      for (let i = 0; i < 50; i++) {
+        if (await fetch(address + '/api/status').catch(() => false)) break;
+        await delay(100);
+      }
+      await toggle('Reconnect').click();
+      await toggle('Stop Server').waitFor();
+      assert.equal(await title.inputValue(), 'Preserve this edit');
+      const stopped = once(server, 'exit', { signal: AbortSignal.timeout(10000) });
+      await toggle('Stop Server').click();
+      await stopped;
+    } else {
+      const start = async () => {
+        await toggle('Start Server').click();
+        await toggle('Stop Server').waitFor();
+        const url = (await toggle('Stop Server').getAttribute('title')).match(/http:\/\/127\.0\.0\.1:\d+\//)[0];
+        const response = await fetch(url + 'api/library');
+        assert.equal((await response.json()).prompts.length, 7);
+        return url;
+      };
+      const url = await start();
+      await toggle('Stop Server').click();
+      await toggle('Start Server').waitFor();
+      await assert.rejects(fetch(url));
+      assert.equal(await title.inputValue(), 'Preserve this edit');
+      assert.equal(await start(), url);
+      await answer(page, false, true);
+      await page.click('[data-action=cancel-editor]');
+      const closed = once(client, 'close', { signal: AbortSignal.timeout(10000) });
+      await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+      await closed;
+      client = null;
+      await assert.rejects(fetch(url));
+    }
     const saved = JSON.parse(await readFile(join(dir, 'library.json')));
     assert.equal(saved.stories[0].steps.length, 3);
     assert.equal(saved.prompts.length, 7);

@@ -87,17 +87,17 @@ async function launch(path) {
   assert.ok(bounds.width > 0 && bounds.height > 0);
 }
 
-async function inspect(path, runtime, callback) {
+async function inspect(path, runtime, callback, port = 0) {
   const desktop = join(appPath(path), 'desktop');
   const client = await _electron.launch({ executablePath: runtime, args: [desktop],
-    env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path) }, timeout: 20000 });
+    env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path), PROMPT_LIBRARY_PORT: String(port) }, timeout: 20000 });
   try {
     const page = await client.firstWindow({ timeout: 15000 });
     page.setDefaultTimeout(10000);
     await page.waitForSelector('.prompt-card');
     await callback(page);
     const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
-    await page.click('#close-library');
+    await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
     await closed;
   } finally {
     await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
@@ -149,6 +149,22 @@ async function browserLaunch(path, previous, bundled = false) {
     assert.ok(await ours());
     const response = await fetch(api + 'library', { signal: AbortSignal.timeout(5000) });
     assert.deepEqual(await response.json(), JSON.parse(previous));
+    if (bundled) {
+      const runtime = join(folder, 'desktop', 'runtime', 'electron.exe');
+      const stop = page => page.getByRole('button', { name: 'Stop Server', exact: true });
+      const start = page => page.getByRole('button', { name: 'Start Server', exact: true });
+      await inspect(path, runtime, page => stop(page).waitFor(), port);
+      assert.ok(await ours(), 'Closing the desktop must leave a standalone server running');
+      await inspect(path, runtime, async page => {
+        await stop(page).click();
+        await start(page).waitFor();
+        assert.equal(await ours(), false);
+        await start(page).click();
+        await stop(page).waitFor();
+        assert.ok(await ours());
+      }, port);
+      assert.equal(await ours(), false, 'Closing the desktop must stop its own listener');
+    }
   } finally {
     try {
       if (await ours()) {

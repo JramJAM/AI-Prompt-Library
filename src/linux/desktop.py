@@ -209,8 +209,6 @@ class Library(Gtk.Application):
         if request.get_uri() == HOME and status != 200:
             mime, data = "text/plain", b"Could not start the library. Check Node.js and the application files."
         self.respond(request, status, mime, data)
-        if status == 200 and request.get_uri() == HOME + "api/shutdown" and request.get_http_method() == "POST":
-            GLib.timeout_add(150, self.view.try_close)
 
     @staticmethod
     def respond(request, status, mime, data):

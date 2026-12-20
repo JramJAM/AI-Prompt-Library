@@ -1,160 +1,25 @@
-import { createHash } from 'node:crypto';
-import { appendFileSync, lstatSync, mkdirSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { resolve } from 'node:path';
-import { assets, checkAssets } from './assets.mjs';
-import { closeLibrary, dataDirectory, libraryRequest, stateDirectory } from './store.mjs';
+import { listen, logFailure, stopServer } from './http-server.mjs';
+import { closeLibrary } from './store.mjs';
 
 const foreground = process.argv.includes('--foreground');
 const port = process.env.PROMPT_LIBRARY_PORT || '8765';
-const paths = [import.meta.dirname, dataDirectory].join('\n');
-const instance = createHash('sha256').update(process.platform === 'linux' ? paths : paths.toLowerCase()).digest('hex');
-let maintenance;
-
-function logFailure(message) {
-  if (foreground) console.error(message);
-  // Write only fixed diagnostics, never request bodies, system errors or paths.
-  try {
-    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 });
-    const path = resolve(stateDirectory, 'server-error.log');
-    const log = lstatSync(path, { throwIfNoEntry: false });
-    if (log && (!log.isFile() || log.nlink !== 1)) return;
-    appendFileSync(path, new Date().toISOString() + ' ' + message + '\n', {
-      flag: log?.size >= 64 * 1024 ? 'w' : 'a', mode: 0o600,
-    });
-  } catch { if (!foreground) console.error(message); }
-}
-
-function json(response, code, body) {
-  response.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(body));
-}
-
-// Allow local access and the documented Tailscale Serve forwarding mode.
-const local = /^(127\.0\.0\.1|localhost)(:\d{1,5})?$/i;
-const tailnet = /^(?:[a-z\d-]+\.)+ts\.net(:\d{1,5})?$/i;
-const shortName = /^[a-z\d-]+(:\d{1,5})?$/i;
-function trustedRequest({ headers }) {
-  const host = headers.host;
-  // HTTP Serve also supports the short MagicDNS name. Only accept it when
-  // the forwarding host agrees. Do not accept arbitrary external hostnames.
-  const forwarded = headers['x-forwarded-host']?.toLowerCase();
-  const forwardedHost = forwarded && (tailnet.test(forwarded) || shortName.test(forwarded));
-  if (!host || (!local.test(host) && !tailnet.test(host) &&
-      !(forwardedHost && host.toLowerCase() === forwarded))) return false;
-  if (headers['sec-fetch-site'] === 'cross-site' && headers['sec-fetch-mode'] !== 'navigate') return false;
-  if (!headers.origin) return true;
-  if (!URL.canParse(headers.origin)) return false;
-  const origin = new URL(headers.origin);
-  if (!['http:', 'https:'].includes(origin.protocol)) return false;
-  return origin.host === host.toLowerCase() ||
-    (local.test(host) && forwardedHost && origin.host === forwarded);
-}
-
-async function readBody(request) {
-  // Allow room around a 64 MiB import for the command and revision.
-  const limit = 64 * 1024 * 1024 + 1024;
-  const tooLarge = () => Object.assign(new Error('This request exceeds 64 MB.'), { status: 413 });
-  if (Number(request.headers['content-length']) > limit) throw tooLarge();
-  let size = 0;
-  const chunks = [];
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > limit) throw tooLarge();
-    chunks.push(chunk);
-  }
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
-  } catch {
-    throw Object.assign(new Error('The request is not valid JSON.'), { status: 400 });
-  }
-}
-
-const server = createServer({ requestTimeout: 60_000, headersTimeout: 10_000 }, async (request, response) => {
-  response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('X-Content-Type-Options', 'nosniff');
-  response.setHeader('Referrer-Policy', 'no-referrer');
-  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
-  try {
-    const { pathname, searchParams } = new URL(request.url, 'http://localhost');
-    if (!trustedRequest(request)) return json(response, 403, { error: 'Open the library from its launcher or Tailscale Serve address.' });
-    if (pathname === '/api/status' && request.method === 'GET' && local.test(request.headers.host)) {
-      return json(response, 200, { instance });
-    }
-    if (pathname === '/api/library' && request.method === 'GET') {
-      const result = await libraryRequest(undefined, searchParams.get('revision'));
-      return json(response, result.status, result.body);
-    }
-    if (['/api/library', '/api/shutdown'].includes(pathname) && request.method === 'POST') {
-      if (request.headers['x-prompt-library'] !== '1' || !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'])) {
-        return json(response, 403, { error: 'Open JAM AI Prompt Library in your browser to make changes.' });
-      }
-      const command = await readBody(request);
-      if (pathname === '/api/shutdown') {
-        response.setHeader('Connection', 'close');
-        shutdown();
-        return json(response, 200, { stopping: true });
-      }
-      const result = await libraryRequest(command);
-      if (result.status >= 500) logFailure('Storage unavailable. Check free disk space and data folder permissions.');
-      return json(response, result.status, result.body);
-    }
-    const asset = assets.get(pathname);
-    if (asset && ['GET', 'HEAD'].includes(request.method)) {
-      if (pathname === '/') {
-        try { await checkAssets(); }
-        catch {
-          logFailure('Application files are missing or inaccessible.');
-          response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-          return response.end('JAM AI Prompt Library could not load. Extract the entire application folder and check its permissions. Keep your original data folder safe.');
-        }
-      }
-      const [file, type] = asset;
-      const contents = await readFile(new URL(`./public/${file}`, import.meta.url));
-      response.writeHead(200, { 'Content-Type': type, 'Content-Length': contents.length });
-      return response.end(request.method === 'HEAD' ? undefined : contents);
-    }
-    json(response, 404, { error: 'Page not found.' });
-  } catch (error) {
-    const status = error.status || (error.code === 'ERR_INVALID_URL' ? 400 : 500);
-    if (status === 500) logFailure('Request failed. Check the application files and data folder permissions.');
-    const message = { 400: 'The request is invalid.', 413: 'This request exceeds 64 MB.' }[status];
-    json(response, status, { error: message ?? 'Cannot read application files. Check that the entire application was extracted.' });
-  }
-});
-
-function shutdown() {
-  if (!server.listening) return;
-  clearInterval(maintenance);
-  server.close(() => closeLibrary());
-  setTimeout(() => server.closeAllConnections(), 5000).unref();
-}
-
-server.on('error', () => {
-  logFailure('Cannot start the local server. Check whether another application is using this port.');
-  process.exitCode = 1;
-});
 if (!/^\d{1,5}$/.test(port) || Number(port) > 65535) {
   logFailure('PROMPT_LIBRARY_PORT must be a valid port number.');
   process.exitCode = 1;
 } else {
-  server.listen(Number(port), '127.0.0.1', () => {
+  try {
+    const server = await listen(Number(port));
+    server.once('close', closeLibrary);
     if (foreground || process.platform === 'linux') {
-      process.once('SIGINT', shutdown);
-      process.once('SIGTERM', shutdown);
+      process.once('SIGINT', () => stopServer(server));
+      process.once('SIGTERM', () => stopServer(server));
     }
     if (foreground) {
       console.log(`JAM AI Prompt Library is running at http://127.0.0.1:${server.address().port}/`);
       console.log('Press Ctrl+C to stop the server.');
     } else if (Number(port) === 0) console.log(server.address().port);
-    const clean = async () => {
-      const result = await libraryRequest(undefined, 'maintenance');
-      if (result.status >= 400) logFailure('Library unavailable. Open the library for recovery instructions.');
-    };
-    clean();
-    maintenance = setInterval(clean, 60_000);
-    maintenance.unref();
-  });
+  } catch {
+    logFailure('Cannot start the local server. Check whether another application is using this port.');
+    process.exitCode = 1;
+  }
 }

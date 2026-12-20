@@ -103,7 +103,7 @@ class Launcher(unittest.TestCase):
                               "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
         expected = {
             NAME, 'app/README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
-            'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/assets.mjs',
+            'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs',
             'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
             *('app/public/' + x for x in json.loads(assets)),
             *('app/' + image for image in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text())),

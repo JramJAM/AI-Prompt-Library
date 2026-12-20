@@ -116,7 +116,7 @@ def running(port, identity):
         pass
     finally:
         connection.close()
-    raise RuntimeError('Another app or library is using this port. Select End in the '
+    raise RuntimeError('Another app or library is using this port. Select Stop Server in the '
                        'original library or choose a different PROMPT_LIBRARY_PORT.')
 
 

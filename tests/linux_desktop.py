@@ -28,7 +28,13 @@ await wait(() => get('.prompt-card') && get('#theme-grid input'), 'startup');
 EDIT = """
 if (location.protocol !== 'library:' || !window.isSecureContext) throw Error('offline origin');
 if ((await fetch('/data/library.json')).status !== 404) throw Error('private asset');
-if ((await fetch('/api/shutdown', {method:'POST'})).status !== 403) throw Error('shutdown header');
+if ((await fetch('/api/server/start', {method:'POST'})).status !== 403) throw Error('start header');
+const toggle = '#server-toggle';
+for (const label of ['Start Server', 'Stop Server', 'Start Server', 'Stop Server']) {
+  await wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
+  click(toggle);
+}
+await wait(() => get(toggle).textContent === 'Start Server', 'stop again');
 if (!get('#workspace.sidebars-right')) throw Error('initial list position');
 click('.prompt-card[data-id="research-brief"]');
 if (get('.prompt-text mark')?.textContent !== '{{topic}}') throw Error('placeholder');
@@ -155,7 +161,7 @@ def exercise(phase):
             app.window.close()
         else:
             passed = True
-            view.evaluate_javascript("document.querySelector('#close-library').click()", -1)
+            app.window.close()
 
     def start():
         if not getattr(app, 'view', None) or app.view.is_loading():

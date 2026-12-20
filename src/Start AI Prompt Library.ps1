@@ -46,7 +46,7 @@ function Test-PromptLibrary {
     } finally {
         if ($response) { $response.Dispose() }
     }
-    throw 'Another app or library is using this port. Select End in the other library or close the other app, then try again.'
+    throw 'Another app or library is using this port. Select Stop Server in the other library or close the other app, then try again.'
 }
 
 if (-not (Test-PromptLibrary)) {

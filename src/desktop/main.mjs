@@ -3,6 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { libraryRequest, closeLibrary, dataDirectory } from '../store.mjs';
+import { closeServer, serverControl } from '../server-control.mjs';
 import { assets, checkAssets } from '../assets.mjs';
 import { fitWindow, readWindowState, writeWindowState } from './window-state.mjs';
 
@@ -34,14 +35,16 @@ else {
       const url = new URL(request.url);
       if (url.host !== 'offline') return new Response(null, { status: 403 });
       try {
+        if (url.pathname === '/api/server' && request.method === 'GET') {
+          return Response.json(await serverControl('status'));
+        }
         if (url.pathname === '/api/library' && request.method === 'GET') {
           const result = await libraryRequest(undefined, url.searchParams.get('revision'));
           return Response.json(result.body, { status: result.status });
         }
         if (request.method === 'POST' && request.headers.get('x-prompt-library') === '1') {
-          if (url.pathname === '/api/shutdown') {
-            setTimeout(() => window?.close(), 100);
-            return Response.json({ stopping: true });
+          if (url.pathname === '/api/server/start' || url.pathname === '/api/server/stop') {
+            return Response.json(await serverControl(url.pathname.split('/').pop()));
           }
           if (url.pathname === '/api/library') {
             const data = await request.arrayBuffer();
@@ -131,7 +134,7 @@ else {
     app.on('window-all-closed', () => { /* Wait for pending writes below. */ });
     window.on('closed', async () => {
       window = null;
-      const writes = [closeLibrary()];
+      const writes = [closeServer().then(closeLibrary)];
       if (bounds && canSaveState) writes.push(writeWindowState(statePath, bounds));
       const results = await Promise.allSettled(writes);
       if (results.some(r => r.status === 'rejected')) {

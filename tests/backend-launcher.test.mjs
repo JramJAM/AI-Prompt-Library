@@ -58,7 +58,7 @@ test('incomplete application files show recovery instructions instead of an empt
   const { dir, cleanup } = await isolate('JAM missing files ');
   let child;
   try {
-    for (const name of ['assets.mjs', 'server.mjs', 'store.mjs', 'storage-worker.mjs', 'library.mjs']) {
+    for (const name of ['assets.mjs', 'server.mjs', 'http-server.mjs', 'store.mjs', 'storage-worker.mjs', 'library.mjs']) {
       await copyFile(join(app, name), join(dir, name));
     }
     child = spawn(process.execPath, ['server.mjs'], {
@@ -115,6 +115,8 @@ test(linux ? 'Linux browser server uses isolated data and preserves local and fo
         assert.notEqual(other.code, 0);
         assert.match(other.output, /another app or library/i);
       }
+      assert.equal((await get('/api/server/start', post, '{}')).status, 404);
+      assert.equal((await get('/api/shutdown', post, '{"instance":"different"}')).status, 409);
       const library = await get('/api/library');
       assert.equal(library.status, 200);
       assert.equal(library.headers['cache-control'], 'no-store');

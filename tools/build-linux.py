@@ -17,7 +17,7 @@ LAUNCHER = 'jam-ai-prompt-library'
 FILES = [
     LAUNCHER, 'app/linux/desktop.py', 'app/linux/bridge.mjs',
     'app/linux/io.github.JramJAM.PromptLibrary.svg',
-    'app/server.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
+    'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/public/index.html', 'app/public/style.css', 'app/public/icon.svg', 'app/public/app.js',
     'app/public/appearance.js', 'app/public/context-menu.js', 'app/public/drafts.js',
     'app/public/icons.js', 'app/public/requests.js', 'app/public/text.js',

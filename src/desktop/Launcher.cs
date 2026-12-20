@@ -20,7 +20,7 @@ static class Launcher
             string desktop = Path.Combine(app, "desktop");
             string runtime = Path.Combine(desktop, @"runtime\electron.exe");
             string[] required = {
-                "assets.mjs", "store.mjs", "storage-worker.mjs", "library.mjs",
+                "assets.mjs", "server-control.mjs", "http-server.mjs", "store.mjs", "storage-worker.mjs", "library.mjs",
                 @"desktop\main.mjs", @"desktop\package.json", @"desktop\window-state.mjs",
                 @"desktop\appearance.cjs", @"desktop\runtime\electron.exe"
             };

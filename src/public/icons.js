@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 const paths = {
   palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4l-.4-.4a1.9 1.9 0 0 1 1.3-3.2H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><g fill="currentColor" stroke="none"><circle cx="7" cy="12" r="1.35"/><circle cx="9.4" cy="8" r="1.35"/><circle cx="14" cy="7.5" r="1.35"/><circle cx="17.4" cy="10.5" r="1.35"/></g>',
   monitor: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/>',

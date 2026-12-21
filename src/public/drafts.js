@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 const prefix = 'ai-prompt-edit:';
 const text = value => typeof value === 'string';
 const id = value => text(value) && /^[A-Za-z0-9_-]{1,80}$/.test(value);

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import { createHash } from 'node:crypto';
 import { appendFileSync, lstatSync, mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';

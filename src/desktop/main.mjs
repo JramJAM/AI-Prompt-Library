@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron';
 import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';

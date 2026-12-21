@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """Pack the native Linux launcher and shared source. No bundled runtimes."""
 import argparse
 import gzip
@@ -44,10 +46,14 @@ def sources(head):
         return path.read_bytes()
 
     files = {name: read(name) for name in FILES}
+    files['app/LICENSE'] = read('LICENSE')
     # Keep the published guide unchanged while adapting its Linux installation step.
     files['app/README.md'] = read('README.md').replace(
         b'the launcher, the `App` folder and this guide in `README.md`',
         b'the launcher and the `app` folder. Open `app/README.md` to read this guide offline')
+    if head:
+        link = f'https://github.com/JramJAM/AI-Prompt-Library/archive/{head}.zip'
+        files['app/README.md'] += f'\n[Download the corresponding source for this build]({link}).\n'.encode()
     images = re.findall(r'!\[[^\]]*\]\(([^)]+)\)', files['app/README.md'].decode('utf-8'))
     if not images or not all(re.fullmatch(r'docs/screenshots/[\w-]+\.png', name) for name in images):
         raise SystemExit('Expected reviewed screenshots under docs/screenshots.')

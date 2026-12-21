@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Explicit integration run. Build and open only disposable copies of reviewed code.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -224,6 +226,8 @@ try {
   assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Server.bat', 'AI Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
+  assert.deepEqual(await readFile(join(fresh, 'app', 'LICENSE')), await readFile(join(root, 'LICENSE')));
+  if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/AI-Prompt-Library/archive/' + reviewed + '.zip'));
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
     assert.equal((await readFile(join(fresh, 'app', image))).toString('ascii', 1, 4), 'PNG');
   }

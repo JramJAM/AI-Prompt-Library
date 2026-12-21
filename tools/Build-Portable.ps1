@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 # Assemble a local test ZIP or a specific reviewed Git revision. Never publish.
 [CmdletBinding(DefaultParameterSetName = 'Commit')]
 param(
@@ -23,7 +25,7 @@ if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronA
 
 # Read only known runtime files and the pictures actually linked in the manual.
 $files = @(
-    'app/AI Prompt Library Server.bat', 'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+    'app/AI Prompt Library Server.bat', 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
     'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/desktop/package.json', 'app/desktop/main.mjs', 'app/desktop/appearance.cjs',
     'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
@@ -85,6 +87,8 @@ try {
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
             [IO.File]::Move((Join-Path $source $inputs[$name]), $path)
         }
+        $link = "https://github.com/JramJAM/AI-Prompt-Library/archive/$ReviewedHead.zip"
+        [IO.File]::AppendAllText((Join-Path $source 'README.md'), "`n[Download the corresponding source for this build]($link).`n")
     }
     & (Join-Path $source 'app/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
     $files += 'app/desktop/icon.ico', $launcher

@@ -1,4 +1,6 @@
 #!/usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """Start the Linux library or register this folder in the applications menu."""
 import argparse
 import hashlib

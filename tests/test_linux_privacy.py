@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """Exercise the guard using disposable Git objects and synthetic library data."""
 import json
 import os

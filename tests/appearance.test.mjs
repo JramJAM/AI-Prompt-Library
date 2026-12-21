@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
 import { catalog } from './themes.mjs';
 import { readFile } from 'node:fs/promises';

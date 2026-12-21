@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 # Restores the Windows x64 distribution from the official Electron release.
 param([string]$ElectronArchive)
 

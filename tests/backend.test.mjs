@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chmod, readdir, readFile, rename, stat, symlink, writeFile } from 'node:fs/promises';

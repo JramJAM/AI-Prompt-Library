@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Private, ordered requests from the GTK window. HTTP is opt-in.
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Sandboxed preload. CSS handles the color scheme and Windows contrast themes.
 const { contextBridge, ipcRenderer } = require('electron');
 

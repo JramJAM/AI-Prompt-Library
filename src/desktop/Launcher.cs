@@ -1,9 +1,12 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
+[assembly: AssemblyCopyright("Copyright (C) 2026 JramJAM")]
 [assembly: AssemblyTitle("JAM AI Prompt Library")]
 [assembly: AssemblyProduct("JAM AI Prompt Library")]
 [assembly: AssemblyDescription("Open the offline prompt library")]

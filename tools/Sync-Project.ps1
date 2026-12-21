@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 # Run before development. Supply the full reviewed commit ID only to publish.
 param([ValidatePattern('^[a-f0-9]{40}$')][string]$ReviewedHead)
 

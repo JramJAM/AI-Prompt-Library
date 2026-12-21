@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """GTK desktop host for the shared offline library."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Only the private desktop protocol can start a listener. Never accept an
 // address, port, executable or library path from the renderer.
 import { spawn } from 'node:child_process';

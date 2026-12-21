@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """Exercise GTK and its independent HTTP server with a synthetic library."""
 import hashlib
 import http.client

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 # Build a separate FFmpeg source companion. No binary, working tree or publishing operations.
 param([Parameter(Mandatory)][string]$OutputDirectory)
 

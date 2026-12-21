@@ -2,5 +2,6 @@
   "name": "ai-prompt-library",
   "productName": "JAM AI Prompt Library",
   "version": "1.0.0",
+  "license": "LicenseRef-MIT-Commons-Clause-1.0",
   "main": "main.mjs"
 }

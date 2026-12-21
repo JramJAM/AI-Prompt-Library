@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 JramJAM
+# SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 """Exercise the Linux entry point without touching the user's menu or browser."""
 import hashlib
 import http.client
@@ -102,7 +104,7 @@ class Launcher(unittest.TestCase):
                               "import {assets} from " + json.dumps((ROOT / 'src/assets.mjs').as_uri()) + "; "
                               "console.log(JSON.stringify([...assets.values()].map(([x]) => x)))").stdout
         expected = {
-            NAME, 'app/README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
+            NAME, 'app/LICENSE', 'app/README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
             'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs',
             'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
             *('app/public/' + x for x in json.loads(assets)),
@@ -116,7 +118,7 @@ class Launcher(unittest.TestCase):
                 name = member.name.split('/', 1)[1]
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
                 if name != 'app/README.md':
-                    source = name[4:] if name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
+                    source = name[4:] if name == 'app/LICENSE' or name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
                     self.assertEqual(archive.extractfile(member).read(), (ROOT / source).read_bytes())
             archive.extractall(self.home, filter='data')
         package = self.home / 'JAM AI Prompt Library'

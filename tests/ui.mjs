@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Run with Playwright in a fresh profile against a private server.
 import assert from 'node:assert/strict';
 import { catalog, themeFile } from './themes.mjs';

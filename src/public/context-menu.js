@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Each command belongs to the item that opened the menu.
 export function installContextMenu(commandsFor, reportError) {
   const menu = document.createElement('div');

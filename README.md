@@ -208,3 +208,17 @@ This optional feature requires Tailscale on both devices. The host PC must be aw
 | Another library is using the port. | Return to the original browser library, save your edits and select **End** before changing folders. Leave unrelated programs running until you know which program is using the port. |
 | Import fails. | Choose an unmodified JSON file created by **Export**. Files up to 64 MB can be imported. Check that the data folder has enough space for a recovery copy. |
 | I have a large backup over 64 MB. | Close both modes. On Windows, use a fresh app folder and create `App\data`. On Linux, make a private backup and move the existing library folder somewhere safe before creating an empty folder at its original location. Place a copy of your trusted export in the empty library folder named `library.json`. Open it and check your entries. Keep your original library and the export. This restores the whole backup without merging. |
+
+## License
+
+Copyright © 2026 JramJAM. This version of JAM AI Prompt Library is source-available under [MIT + Commons Clause](LICENSE). The MIT License is subject to the Commons Clause License Condition v1.0. The software comes without warranty.
+
+You may use it personally or internally at a business, study and modify the source, and freely share original or modified copies, including forks and derivative works. Keep the copyright, MIT permission notice and Commons Clause together.
+
+You may not “Sell” the software as defined in the Commons Clause. This includes providing a product or service to others for a fee or other consideration when its value comes entirely or substantially from the software’s functionality. This can include paid hosting, consulting or support.
+
+Earlier versions remain available under the terms that accompanied them. This change does not revoke any rights previously granted.
+
+For the matching code and build scripts, open the [release you downloaded](https://github.com/JramJAM/AI-Prompt-Library/releases) and choose **Source code (zip)** under **Assets**. See `docs/Development.md` in the source archive for build instructions.
+
+Third-party components keep their own licenses. Windows packages include `app/ThirdParty.md` and the runtime notices. This license does not apply to your saved prompts or stories.

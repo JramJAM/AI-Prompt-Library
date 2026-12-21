@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 const colors = ['violet', 'blue', 'teal', 'amber', 'rose', 'slate'];
 const format = 'ai-prompt-library';
 

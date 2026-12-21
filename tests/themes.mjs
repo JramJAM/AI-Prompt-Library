@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Synthetic schema-2 themes for import, layout and persistence tests only.
 function sample(id, name, appearance, ink, paper, accent) {
   const roles = {};

@@ -1,0 +1,6 @@
+version = 1
+
+[[annotations]]
+path = ["tools/Check-LibraryPrivacy.ps1", "tools/linux_privacy.py", "src/desktop/package.json", "docs/screenshots/*.png"]
+SPDX-FileCopyrightText = "2026 JramJAM"
+SPDX-License-Identifier = "LicenseRef-MIT-Commons-Clause-1.0"

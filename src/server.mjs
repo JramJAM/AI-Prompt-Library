@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import { listen, logFailure, stopServer } from './http-server.mjs';
 import { closeLibrary } from './store.mjs';
 

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
@@ -20,7 +22,7 @@ function source(name) {
   return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
 
-const originals = ['app/' + server, 'README.md', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+const originals = ['app/' + server, 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
   'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
   'app/desktop/package.json', 'app/desktop/appearance.cjs', 'app/desktop/main.mjs', 'app/desktop/window-state.mjs',
   ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];

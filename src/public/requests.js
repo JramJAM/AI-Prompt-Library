@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 JramJAM
+// SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 function isLibrary(value) {
   return value?.format === 'ai-prompt-library' && value.schemaVersion === 1 &&
     Number.isSafeInteger(value.revision) && value.revision >= 0 &&

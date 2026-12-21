@@ -9,6 +9,7 @@ import { access, copyFile, cp, mkdir, readFile, readdir, realpath, rename } from
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { themeFile } from './themes.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 const { _electron } = createRequire(import.meta.url)('playwright');
@@ -233,11 +234,18 @@ try {
   await rename(fresh, moved);
   await launch(moved);
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
-  let theme, indexOnRight;
+  let theme, imported, indexOnRight;
   await inspect(old, runtime, async page => {
     await page.click('#sidebar-position');
     indexOnRight = await page.locator('#workspace').evaluate(el => el.classList.contains('sidebars-right'));
     await page.click('#themes-button');
+    imported = await page.locator('#manage-themes').count() > 0;
+    if (imported) {
+      await page.click('#manage-themes');
+      await page.setInputFiles('#theme-files', themeFile());
+      await page.waitForSelector('#installed-themes input');
+      await page.click('#close-theme-manager');
+    }
     theme = await page.locator('#theme-grid input').first().getAttribute('value');
     await page.locator('#theme-grid input').first().click();
     await page.click('#close-themes');
@@ -258,7 +266,12 @@ try {
   await launch(moved);
   await inspect(moved, runtime, async page => {
     await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
-    assert.equal(await page.getAttribute('html', 'data-custom-theme'), theme);
+    assert.equal(await page.getAttribute('html', 'data-custom-theme'), imported ? theme : null);
+    if (!imported) {
+      await page.click('#themes-button');
+      await page.waitForSelector('#theme-status:has-text("Saved theme unavailable")');
+      await page.click('#close-themes');
+    }
     assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');
     await page.click('[data-action=history]');
     assert.equal(await page.locator('.revision').count(), 2);

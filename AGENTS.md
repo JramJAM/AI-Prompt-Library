@@ -4,7 +4,7 @@ Apply the owner's current global AGENTS.md. For inspection alone, use read-only 
 
 ## Source and local runtime
 
-Use `src/` for application code and the two reviewed JSON inputs. The browser and Linux development launchers load source directly. Build the Windows desktop in `dist/windows/` with `tools/Build-Portable.ps1`. Keep `app/` inside portable outputs. Never delete older checkout data. See [Contributing](CONTRIBUTING.md).
+Use `src/` for application code and the desktop manifest. The browser and Linux development launchers load source directly. Build the Windows desktop in `dist/windows/` with `tools/Build-Portable.ps1`. Keep `app/` inside portable outputs. Never delete older checkout data. See [Contributing](CONTRIBUTING.md).
 
 ## Project and privacy
 
@@ -14,7 +14,7 @@ Use `src/` for application code and the two reviewed JSON inputs. The browser an
 
 ## Cross-platform development
 
-- Maintain Windows x64 and Linux together on this branch. Share the UI, catalog, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows staging uses `tools/Build-Portable.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
+- Maintain Windows x64 and Linux together on this branch. Share the UI, theme importer, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows staging uses `tools/Build-Portable.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
 - Linux uses system Python 3, GTK 4.10+, WebKitGTK 6.0 and Node.js 22+. Run `./jam-ai-prompt-library` or add `--browser`. Keep GTK and its private Node bridge in `src/linux`. Window placement belongs to the compositor. Preserve separate XDG data, cache and state, native contrast and live appearance. Never copy a Windows profile into Linux.
 - Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with Playwright on each affected platform. On Linux also run `python3 -IB tests/test_linux_launcher.py` and `python3 -IB tests/linux_desktop.py`. Build a separate Linux archive with `python3 -IB tools/build-linux.py OUTPUT_DIRECTORY`. Follow Development.md for revision checks, display testing and Windows-only validation. Keep both manifests, tests, screenshots and the manual aligned. Report which platforms actually ran.
 
@@ -22,7 +22,7 @@ Use `src/` for application code and the two reviewed JSON inputs. The browser an
 
 1. From the repository root inspect status, staged and unstaged changes, untracked files, history, branch and upstream. On Windows run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Sync-Project.ps1` before edits. On Linux use the shared sync helper. Re-read updated instructions. A clean HEAD is the baseline. Preserve unrelated edits and partial staging with separate local-only checkpoints per the global policy.
 2. Follow [Development.md](docs/Development.md) for the Windows build, Node tests, UI checks and release packaging. Keep [README.md](README.md) as the single public manual. Refresh affected screenshots from the running app with synthetic examples and inspect the images. Use the global release and same-day recovery rules only on explicit request.
-3. Keep Windows System Default on fresh profiles. Keep the standard Color themes picker and paired mode button. The sun means light and the moon means dark. The accessible name and tooltip describe the action. Switch directly from custom colors to the opposite standard mode, following the system when it matches and saving an app override otherwise. Use semantic tokens in `src/public/style.css`. Load the single schema-2 catalog `src/public/modern-color-schemes.json` in file order through `appearance.js`. No duplicated palettes, derived custom shades, component-specific IDs or external theme dependency. Test live system updates, contrast priority, reduced transparency, persistence and fallback in both modes. Check every theme for token or catalog changes.
+3. Keep Windows System Default on fresh profiles. Keep the standard Color themes picker and paired mode button. The sun means light and the moon means dark. The accessible name and tooltip describe the action. Switch directly from custom colors to the opposite standard mode, following the system when it matches and saving an app override otherwise. Use semantic tokens in `src/public/style.css`. Load user-imported schema-2 themes in file order through `appearance.js`. No duplicated palettes, derived custom shades, component-specific IDs or external theme dependency. Test live system updates, contrast priority, reduced transparency, persistence and fallback in both modes. Check every theme for token or catalog changes.
 4. Verify the Git identity. In a fresh owner clone use repository-local `JramJAM` and `49222146+JramJAM@users.noreply.github.com`. Review candidate files, stage explicit paths, inspect the full staged diff, run `git diff --cached --check` and `git ls-files -ci --exclude-standard`. Commit only validated task work.
 
 ## Portable privacy checks
@@ -62,6 +62,6 @@ For the owner's linked Linux checkout, run these steps automatically on authoriz
 2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
 3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.
 
-## Catalog updates
+## Theme imports
 
-Maintain the bundled theme catalog independently. Never synchronize it with another project. Only change it on explicit request and review the matching test-only approval in `tests/catalog.sha256`.
+Keep the picker usable without a bundled catalog. Test with synthetic themes only. Never copy user collections into the source, builds or tests.

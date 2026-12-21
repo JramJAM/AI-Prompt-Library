@@ -1,4 +1,4 @@
-// Start loading the local catalog before first paint. No library data is involved.
+// Apply the profile’s theme before first paint. No library data is involved.
 (() => {
   'use strict';
   const root = document.documentElement;
@@ -6,7 +6,11 @@
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const contrast = matchMedia('(forced-colors: active)');
   const modes = ['light', 'dark'];
-  const themes = new Map();
+  const themesKey = 'prompt-library.themes';
+  let themes = new Map();
+  let savedThemes;
+  let storageError;
+  let appliedTheme;
   const roles = [
     'appBackground', 'navigationBackground', 'surface', 'alternateSurface', 'elevatedSurface',
     'primaryText', 'secondaryText', 'navigationText', 'disabledText', 'decorativeBorder',
@@ -20,27 +24,32 @@
   ];
 
   function validTheme(theme) {
-    return theme?.schemaVersion === 2 && typeof theme.id === 'string' && theme.id.trim() &&
+    return theme?.schemaVersion === 2 && typeof theme.id === 'string' && theme.id.trim() === theme.id &&
+      theme.id.length > 0 && !/[\x00-\x1f]/.test(theme.id) &&
       !['system', ...modes].includes(theme.id) && typeof theme.name === 'string' && theme.name.trim() &&
       modes.includes(theme.appearance) && theme.swatches && typeof theme.swatches === 'object' && !Array.isArray(theme.swatches) &&
+      Object.keys(theme.swatches).length <= 128 &&
       Object.values(theme.swatches).every(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)) &&
       roles.every(role => typeof theme.roles?.[role] === 'string' && Object.hasOwn(theme.swatches, theme.roles[role])) &&
       Number.isFinite(theme.treatments?.scrimOpacity) && theme.treatments.scrimOpacity >= 0 &&
       theme.treatments.scrimOpacity <= 1;
   }
 
-  async function loadThemes() {
+  function parseThemes(value) {
+    const items = value?.schemaVersion === 2 && Array.isArray(value.themes) ? value.themes : [value];
+    if (!items.length || !items.every(validTheme)) throw new Error('Invalid theme');
+    return items;
+  }
+
+  function loadThemes() {
     try {
-      const response = await fetch('/modern-color-schemes.json', {
-        cache: 'no-store', signal: AbortSignal.timeout?.(10000),
-      });
-      if (!response.ok) return;
-      const catalog = await response.json();
-      if (catalog?.schemaVersion !== 2 || !Array.isArray(catalog.themes)) return;
-      for (const theme of catalog.themes) {
-        if (validTheme(theme) && !themes.has(theme.id)) themes.set(theme.id, theme);
-      }
-    } catch { /* The system and manual modes also work without the catalog. */ }
+      savedThemes = localStorage.getItem(themesKey);
+      const items = savedThemes === null ? [] : parseThemes(JSON.parse(savedThemes));
+      themes = new Map(items.map(theme => [theme.id, theme]));
+      storageError = '';
+    } catch {
+      storageError = 'Cannot read saved themes. Check local storage and reopen the app. Saved data was left untouched.';
+    }
   }
 
   function setPalette(element, theme) {
@@ -62,7 +71,7 @@
   let toggle;
   let options;
   let status;
-  let loaded = false;
+  let refreshManager;
   let sessionOnly = false;
 
   function choose(value) {
@@ -92,7 +101,8 @@
     const manual = modes.includes(preference) ? preference : null;
     const theme = highContrast ? undefined : selected;
     const mode = highContrast ? null : theme?.appearance ?? manual;
-    if (root.dataset.customTheme !== theme?.id) {
+    if (appliedTheme !== theme) {
+      appliedTheme = theme;
       setPalette(root, theme);
       if (theme) root.dataset.customTheme = theme.id;
       else delete root.dataset.customTheme;
@@ -119,14 +129,23 @@
     const state = highContrast ? 'System contrast colors are active.' :
       manual ? (isDark ? 'Dark' : 'Light') + ' mode override.' :
       selected ? selected.name + ' selected.' :
-      preference && loaded ? 'Saved theme unavailable. Using System Default.' : 'System Default selected.';
-    const availability = !loaded ? 'Loading themes…' : !themes.size ? 'Custom themes unavailable.' : '';
-    const message = [state, availability, sessionOnly ? 'Saved for this session only.' : ''].filter(Boolean).join(' ');
+      preference ? 'Saved theme unavailable. Using System Default.' : 'System Default selected.';
+    const message = [state, storageError, sessionOnly ? 'Saved for this session only.' : ''].filter(Boolean).join(' ');
     if (status.textContent !== message) status.textContent = message;
   }
 
-  function addCards() {
+  function addSwatches(container, theme) {
+    for (const color of Object.values(theme.swatches)) {
+      const swatch = document.createElement('span');
+      swatch.style.backgroundColor = color;
+      swatch.title = color;
+      container.append(swatch);
+    }
+  }
+
+  function renderCards() {
     const grid = document.getElementById('theme-grid');
+    grid.replaceChildren();
     const template = document.getElementById('theme-card');
     if (navigator.platform.startsWith('Win')) {
       document.querySelector('.system-card .theme-description').textContent = 'Follow Windows colors and appearance.';
@@ -138,30 +157,135 @@
       card.querySelector('strong').textContent = theme.name;
       card.querySelector('small').textContent = theme.appearance === 'dark' ? 'Dark' : 'Light';
       card.querySelector('.theme-description').textContent = typeof theme.description === 'string' ? theme.description : '';
-      const swatches = card.querySelector('.theme-swatches');
-      for (const color of Object.values(theme.swatches)) {
-        const swatch = document.createElement('span');
-        swatch.style.backgroundColor = color;
-        swatch.title = color;
-        swatches.append(swatch);
-      }
+      addSwatches(card.querySelector('.theme-swatches'), theme);
       grid.append(card);
     }
   }
 
-  loadThemes().then(() => {
-    loaded = true;
-    if (options) addCards();
-    apply();
-  });
+  function setupManager() {
+    const manager = document.getElementById('theme-manager');
+    const files = document.getElementById('theme-files');
+    const add = document.getElementById('add-themes');
+    const remove = document.getElementById('remove-themes');
+    const list = document.getElementById('installed-themes');
+    const feedback = document.getElementById('manager-status');
+    let importing = false;
+
+    function updateButtons() {
+      add.disabled = importing || !!storageError;
+      remove.disabled = add.disabled || !list.querySelector(':checked');
+    }
+
+    function refresh(message) {
+      list.replaceChildren();
+      for (const theme of themes.values()) {
+        const label = document.createElement('label');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.value = theme.id;
+        const name = document.createElement('span');
+        name.textContent = theme.name + ' · ' + theme.appearance + (theme.id === preference ? ' · Selected' : '');
+        const colors = document.createElement('span');
+        colors.className = 'theme-swatches';
+        colors.setAttribute('aria-hidden', 'true');
+        addSwatches(colors, theme);
+        label.append(check, name, colors);
+        list.append(label);
+      }
+      feedback.textContent = storageError || message || (themes.size ? 'Select themes to remove.' : 'No custom themes yet.');
+      updateButtons();
+    }
+
+    function save(next, message) {
+      try {
+        if (localStorage.getItem(themesKey) !== savedThemes) {
+          feedback.textContent = 'Themes changed in another window. Reopen the picker and try again.';
+          return;
+        }
+        const data = next.size ? JSON.stringify({ schemaVersion: 2, themes: [...next.values()] }) : null;
+        if (data) localStorage.setItem(themesKey, data);
+        else localStorage.removeItem(themesKey);
+        savedThemes = data;
+      } catch {
+        feedback.textContent = 'Could not save themes. Check available storage and try again. No changes were made.';
+        return;
+      }
+      const removedActive = themes.has(preference) && !next.has(preference);
+      themes = next;
+      renderCards();
+      if (removedActive) choose('system');
+      else apply();
+      refresh(message);
+    }
+
+    document.getElementById('manage-themes').addEventListener('click', () => {
+      refresh();
+      manager.showModal();
+    });
+    document.getElementById('close-theme-manager').addEventListener('click', () => manager.close());
+    add.addEventListener('click', () => files.click());
+    files.addEventListener('change', async () => {
+      const selected = Array.from(files.files);
+      files.value = '';
+      if (!selected.length || importing) return;
+      if (selected.reduce((size, file) => size + file.size, 0) > 4 * 1024 * 1024) {
+        feedback.textContent = 'Choose up to 4 MB of theme files at a time.';
+        return;
+      }
+      importing = true;
+      updateButtons();
+      feedback.textContent = 'Reading themes…';
+      const incoming = [];
+      try {
+        const decoder = new TextDecoder('utf-8', { fatal: true });
+        for (const file of selected) {
+          incoming.push(...parseThemes(JSON.parse(decoder.decode(await file.arrayBuffer()))));
+        }
+      } catch {
+        feedback.textContent = 'Choose valid schema 2 theme JSON files. No themes were added.';
+        return;
+      } finally {
+        importing = false;
+        updateButtons();
+      }
+      const next = new Map(themes);
+      for (const theme of incoming) {
+        if (!next.has(theme.id)) next.set(theme.id, theme);
+      }
+      const added = next.size - themes.size;
+      const skipped = incoming.length - added;
+      if (!added) feedback.textContent = 'These theme IDs are already in your collection.';
+      else save(next, 'Added ' + added + (added === 1 ? ' theme.' : ' themes.') +
+        (skipped ? ' Skipped duplicate IDs (' + skipped + ').' : ''));
+    });
+    list.addEventListener('change', updateButtons);
+    remove.addEventListener('click', () => {
+      const selected = Array.from(list.querySelectorAll(':checked'), input => input.value);
+      const count = selected.length;
+      const reset = selected.includes(preference) ? ' This will switch to System Default.' : '';
+      if (!count || !window.confirm('Remove ' + count + (count === 1 ? ' theme' : ' themes') + ' from this profile?' + reset)) return;
+      const next = new Map(themes);
+      for (const id of selected) next.delete(id);
+      save(next, 'Removed ' + count + (count === 1 ? ' theme.' : ' themes.'));
+      add.focus();
+    });
+    return () => { if (manager.open) refresh('Themes changed in another window.'); };
+  }
+
+  loadThemes();
   apply();
   for (const query of [dark, contrast]) query.addEventListener('change', apply);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
   window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) {
+    if (event.key === key || event.key === themesKey || event.key === null) {
       try { if (event.storageArea !== localStorage) return; } catch { return; }
       preference = readPreference();
       sessionOnly = false;
+      if (event.key !== key) {
+        loadThemes();
+        if (options) renderCards();
+      }
+      refreshManager?.();
       apply();
     }
   });
@@ -169,7 +293,8 @@
     toggle = document.getElementById('theme-toggle');
     options = document.getElementById('theme-options');
     status = document.getElementById('theme-status');
-    if (loaded) addCards();
+    renderCards();
+    refreshManager = setupManager();
     const dialog = document.getElementById('themes-dialog');
     const palette = document.getElementById('themes-button');
     dialog.addEventListener('close', () => {

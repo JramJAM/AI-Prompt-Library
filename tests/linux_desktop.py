@@ -26,7 +26,7 @@ function type(selector, text) {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
-await wait(() => get('.prompt-card') && get('#theme-grid input'), 'startup');
+await wait(() => get('.prompt-card') && get('#manage-themes'), 'startup');
 const toggle = '#server-toggle';
 const ready = label => wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
 """
@@ -78,6 +78,16 @@ await wait(() => get('#notification').innerText.includes('Library imported'), 'i
 click('#sidebar-position');
 if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
+if (get('#theme-grid input') || !get('.system-card input').checked) throw Error('initial themes');
+click('#manage-themes');
+const catalog = __TEST_CATALOG__;
+const themes = new DataTransfer();
+themes.items.add(new File([JSON.stringify(catalog)], 'themes.json', {type:'application/json'}));
+get('#theme-files').files = themes.files;
+get('#theme-files').dispatchEvent(new Event('change', {bubbles:true}));
+await wait(() => document.querySelectorAll('#theme-grid input').length === catalog.themes.length,
+           'theme import');
+click('#close-theme-manager');
 for (const input of document.querySelectorAll('#theme-grid input')) {
   input.click();
   if (document.documentElement.dataset.customTheme !== input.value) throw Error('theme');
@@ -127,6 +137,13 @@ def exercise(phase):
     Gtk.FileDialog = Picker
     app = Library(shutil.which('node'))
     passed = False
+    script = PHASES[phase]
+    if phase == 'edit':
+        catalog = subprocess.check_output([
+            'node', '--input-type=module', '-e',
+            "import { catalog } from './tests/themes.mjs'; console.log(JSON.stringify(catalog))"
+        ], cwd=ROOT, text=True)
+        script = script.replace('__TEST_CATALOG__', catalog.strip())
 
     def check_appearance(view, result):
         nonlocal passed
@@ -174,7 +191,7 @@ def exercise(phase):
     def start():
         if not getattr(app, 'view', None) or app.view.is_loading():
             return True
-        app.view.call_async_javascript_function(COMMON + PHASES[phase],
+        app.view.call_async_javascript_function(COMMON + script,
                                                 -1, None, None, None, None, finish)
         return False
 

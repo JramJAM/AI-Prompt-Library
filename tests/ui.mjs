@@ -1,5 +1,6 @@
 // Run with Playwright in a fresh profile against a private server.
 import assert from 'node:assert/strict';
+import { catalog, themeFile } from './themes.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, access, mkdir } from 'node:fs/promises';
@@ -214,6 +215,47 @@ async function exercise(page, browser) {
   await zoom.selectOption('100%');
   console.log('Story zoom, mode switching and draft cancellation checked.');
   await click('#themes-button');
+  await wait('#theme-empty');
+  assert.equal(await get('#theme-grid input').count(), 0);
+  assert.ok((await get('#themes-dialog').boundingBox()).height < 400);
+  const manage = await get('#manage-themes').boundingBox();
+  const done = await get('#close-themes').boundingBox();
+  assert.ok(manage.x + manage.width < done.x && Math.abs(manage.y - done.y) < 2);
+  await click('#manage-themes');
+  assert.ok(await get('#remove-themes').isDisabled());
+  const upload = files => get('#theme-files').setInputFiles(files);
+  const feedback = text => wait('#manager-status:has-text("' + text + '")');
+  const [first, second] = catalog.themes;
+  await upload([themeFile(first), themeFile({ ...second, roles: {} }, 'broken.json')]);
+  await feedback('No themes were added');
+  assert.equal(await get('#theme-grid input').count(), 0);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'prompt-library.themes') {
+        Storage.prototype.setItem = write;
+        throw new DOMException('Storage full', 'QuotaExceededError');
+      }
+      write.call(this, key, value);
+    };
+  });
+  await upload(themeFile(first));
+  await feedback('Could not save themes');
+  assert.equal(await get('#theme-grid input').count(), 0);
+  const chooser = page.waitForEvent('filechooser');
+  await click('#add-themes');
+  await (await chooser).setFiles(themeFile(first));
+  await feedback('Added 1 theme');
+  await click('#close-theme-manager');
+  await wait('#theme-grid input');
+  await checkWidth('single theme');
+  await click('#manage-themes');
+  await upload(themeFile({ ...first, name: 'Duplicate' }));
+  await feedback('already in your collection');
+  await upload(themeFile());
+  await feedback('Skipped duplicate');
+  assert.equal(await get('#installed-themes input').count(), catalog.themes.length);
+  await click('#close-theme-manager');
   await wait('#theme-grid input');
   assert.equal(await get('#themes-button').getAttribute('aria-label'), 'Color themes');
   const palette = await get('#themes-button').boundingBox();
@@ -222,7 +264,6 @@ async function exercise(page, browser) {
   assert.equal(toggleBox.height, palette.height);
   assert.equal(toggleBox.x - palette.x - palette.width, 6);
   const ids = await get('#theme-grid input').evaluateAll(r => r.map(i => i.value));
-  const catalog = JSON.parse(await readFile(join(app, 'public', 'modern-color-schemes.json')));
   assert.deepEqual(ids, catalog.themes.map(t => t.id));
   const cards = get('#theme-grid .theme-card');
   const previews = get('#theme-grid .theme-preview:visible');
@@ -491,8 +532,30 @@ async function run(mode) {
     await page.click('#mode-switch');
     assert.equal(await readSize('.story-step .version-text'), reopenedSize);
     await page.click('#prompt-mode');
+    await page.click('#themes-button');
+    await page.click('#manage-themes');
+    const checks = page.locator('#installed-themes input');
+    await checks.first().check();
+    await checks.nth(1).check();
+    await answer(page, browser, false);
+    await page.click('#remove-themes');
+    assert.equal(await checks.count(), catalog.themes.length);
+    await answer(page, browser, true);
+    await page.click('#remove-themes');
+    await page.waitForSelector('#manager-status:has-text("Removed 2 themes")');
+    assert.equal(await checks.count(), catalog.themes.length - 2);
+    assert.equal(await page.getAttribute('html', 'data-custom-theme'), null);
+    assert.ok(await page.isChecked('.system-card input'));
+    await page.click('#close-theme-manager');
+    await page.click('#close-themes');
+    await page.reload();
+    await page.waitForSelector('.prompt-card');
+    assert.equal(await page.locator('#theme-grid input').count(), catalog.themes.length - 2);
     if (browser) {
-      await page.route('**/modern-color-schemes.json', route => route.abort());
+      await page.evaluate(() => {
+        localStorage.setItem('prompt-library.appearance', 'retired-theme');
+        localStorage.setItem('prompt-library.themes', '{');
+      });
       await page.reload();
       await page.waitForSelector('.prompt-card');
       await page.click('#themes-button');

@@ -21,7 +21,6 @@ FILES = [
     'app/public/index.html', 'app/public/style.css', 'app/public/icon.svg', 'app/public/app.js',
     'app/public/appearance.js', 'app/public/context-menu.js', 'app/public/drafts.js',
     'app/public/icons.js', 'app/public/requests.js', 'app/public/text.js',
-    'app/public/modern-color-schemes.json',
 ]
 
 

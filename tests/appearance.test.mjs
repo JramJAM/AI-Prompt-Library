@@ -1,19 +1,11 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { catalog } from './themes.mjs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
 const source = name => readFile(new URL('../src/' + name, import.meta.url), 'utf8');
-const catalogBytes = await readFile(new URL('../src/public/modern-color-schemes.json', import.meta.url));
-const catalog = JSON.parse(catalogBytes);
-
-test('bundled catalog matches the reviewed export', async () => {
-  const approved = await readFile(new URL('catalog.sha256', import.meta.url), 'utf8');
-  assert.equal(approved, createHash('sha256').update(catalogBytes).digest('hex') + '\n');
-});
-
 const appearance = await source('public/appearance.js');
 
 function luminance(color) {
@@ -61,9 +53,7 @@ async function start(preference, response = catalog) {
   const contrast = { matches: false, addEventListener(_name, listener) { this.notify = listener; } };
   let nativeMode, updateDesktop;
   runInNewContext(appearance, {
-    AbortSignal,
-    fetch: async () => ({ ok: true, json: async () => response }),
-    localStorage: { getItem: () => preference },
+    localStorage: { getItem: key => key === 'prompt-library.appearance' ? preference : JSON.stringify(response) },
     matchMedia: query => query.includes('forced-colors') ? contrast : { addEventListener() {} },
     document: { documentElement: root, addEventListener() {} },
     window: {

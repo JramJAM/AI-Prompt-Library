@@ -29,7 +29,7 @@ $files = @(
     'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
     'app/public/icon.svg', 'app/public/app.js', 'app/public/appearance.js',
     'app/public/context-menu.js', 'app/public/drafts.js', 'app/public/icons.js',
-    'app/public/requests.js', 'app/public/text.js', 'app/public/modern-color-schemes.json'
+    'app/public/requests.js', 'app/public/text.js'
 )
 $build = @('app/desktop/Launcher.cs', 'app/tools/Restore-Desktop.ps1')
 if ($WorkingTree) {
@@ -54,7 +54,7 @@ $stage = Join-Path $output ('.package-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($stage)
 try {
     $source = Join-Path $stage 'src'
-    # Read the two approved JSON inputs and restore tool in place. All other
+    # Read the desktop manifest and restore tool in place. All other
     # application sources come from src, never from the local runnable copy.
     $inputs = @{}
     foreach ($name in $files + $build) {

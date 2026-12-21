@@ -13,9 +13,7 @@ exports/
 # Exports are easily renamed. Only these JSON files belong to the app.
 *.[jJ][sS][oO][nN]
 !/App/desktop/package.json
-!/App/public/modern-color-schemes.json
 !/src/desktop/package.json
-!/src/public/modern-color-schemes.json
 
 # Preserve exclusions for older local builds
 /AI Prompt Library Offline.exe

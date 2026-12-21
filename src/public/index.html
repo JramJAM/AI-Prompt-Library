@@ -93,9 +93,11 @@
         <span class="theme-check" aria-hidden="true"></span>
       </label>
       <div id="theme-grid"></div>
+      <p id="theme-empty">Use Add/remove themes to import a theme or collection from a JSON file.</p>
     </div>
     <footer>
       <span id="theme-status" role="status"></span>
+      <button type="button" class="button" id="manage-themes" aria-haspopup="dialog" aria-controls="theme-manager">Add/remove themes</button>
       <button type="button" class="button primary" id="close-themes">Done</button>
     </footer>
     <template id="theme-card">
@@ -140,6 +142,18 @@
         <span class="theme-check" aria-hidden="true"></span>
       </label>
     </template>
+  </dialog>
+  <dialog id="theme-manager" class="dialog" aria-labelledby="manager-title">
+    <header class="dialog-header"><h2 id="manager-title">Add/remove themes</h2></header>
+    <p>Choose JSON files containing individual themes or collections. Themes stay in this profile. Your original files are unchanged.</p>
+    <input id="theme-files" type="file" accept=".json,application/json" multiple hidden aria-label="Theme files">
+    <button type="button" class="button primary" id="add-themes" data-icon="upload">Add themes</button>
+    <p id="manager-status" role="status"></p>
+    <div id="installed-themes" role="group" aria-label="Select themes to remove"></div>
+    <footer class="dialog-actions">
+      <button type="button" class="button danger push" id="remove-themes" disabled>Remove selected</button>
+      <button type="button" class="button" id="close-theme-manager">Back to themes</button>
+    </footer>
   </dialog>
   <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
   <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>

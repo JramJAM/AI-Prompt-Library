@@ -539,7 +539,22 @@ select option { color: var(--field-text); background: var(--field-bg); }
 .themes-dialog header { display: flex; gap: 2px 16px; flex-wrap: wrap; align-items: baseline; }
 .themes-dialog h2 { margin: 0; font-size: 1.45rem; font-weight: 650; }
 .themes-dialog p { margin: 4px 0 0; font-size: .9rem; color: var(--muted); }
-.themes-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.themes-dialog footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+#theme-status { flex: 1 1 12rem; }
+.themes-dialog:not(:has(#theme-grid > :nth-child(2))) {
+  width: min(570px, calc(100vw - 24px));
+  height: fit-content;
+}
+.themes-dialog:not(:has(#theme-grid > :nth-child(2))) #theme-options { flex: 0 1 auto; }
+#theme-grid:not(:empty) + #theme-empty { display: none; }
+#add-themes { margin-block: 14px; }
+#installed-themes { max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
+#installed-themes:not(:empty) { margin-top: 12px; border-block: 1px solid var(--border-soft); }
+#installed-themes label { display: flex; align-items: center; gap: 10px; padding: 10px 6px; cursor: pointer; font-size: .9rem; }
+#installed-themes label:hover { background: var(--hover); }
+#installed-themes label + label { border-top: 1px solid var(--border-soft); }
+#installed-themes input { flex: none; width: 1rem; height: 1rem; }
+#installed-themes .theme-swatches { margin-left: auto; flex: 0 0 26%; min-width: 0; overflow: hidden; }
 #close-themes { min-width: 86px; }
 #theme-options { flex: 1; overflow: auto; min-height: 7rem; overscroll-behavior: contain; padding: 4px 10px 4px 4px; }
 #theme-grid {

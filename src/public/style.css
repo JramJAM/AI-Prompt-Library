@@ -186,9 +186,14 @@ kbd { font: .75rem "Segoe UI", sans-serif; white-space: nowrap; padding: 3px 6px
 #sort { font-size: .875rem; background: var(--surface); color: var(--body); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; }
 .index-tools [aria-expanded="true"] svg { transform: rotate(180deg); }
 #collection-count { font-size: .8rem; color: var(--muted); }
-.sidebar-footer { border-top: 1px solid var(--border-soft); padding: .65rem .8rem; gap: .25rem; }
+.sidebar-footer { margin-top: auto; border-top: 1px solid var(--border-soft); padding: .65rem .5rem; gap: .15rem; container-type: inline-size; }
 .sidebar-footer .button { font-weight: 500; padding-inline: .38rem; gap: .35rem; font-size: .83rem; }
-#sidebar-position { margin-right: auto; }
+.sidebar-tools { display: flex; align-items: stretch; margin-right: auto; min-width: 0; }
+@container (max-width: 24rem) {
+  .sidebar-footer .button { padding-inline: .15rem; gap: .2rem; }
+  .sidebar-footer svg.icon { width: 1rem; height: 1rem; }
+  #sidebar-popout.icon-button { width: 2rem; }
+}
 .sidebars-right #sidebar-position svg { transform: scaleX(-1); }
 
 /* Open beside the index so folders and draggable prompts are both reachable. */
@@ -441,7 +446,7 @@ kbd { font: .75rem "Segoe UI", sans-serif; white-space: nowrap; padding: 3px 6px
   .workspace, .workspace.sidebars-right { flex-direction: column; }
   .collection, .sidebars-right .collection { flex: 1; border-inline: 0; }
   .sidebar, .sidebars-right .sidebar { left: auto; right: 0; width: min(21rem, 92vw); }
-  .workspace:not(.show-detail, .story-mode) .detail { display: none; }
+  .workspace:not(.show-detail, .story-mode, .detached) .detail { display: none; }
   .workspace.show-detail .collection { flex: none; border-bottom: 1px solid var(--border-soft); }
   .show-detail :is(.filters, #collection-count, .prompt-list, .sidebar-footer, .collection-heading) { display: none; }
   .show-detail .index-tools { padding: .5rem 1rem; }
@@ -516,6 +521,15 @@ kbd { font: .75rem "Segoe UI", sans-serif; white-space: nowrap; padding: 3px 6px
   .story-mode #story-controls { flex: none; }
   .story-mode .story-outline { min-height: 0; }
 }
+
+/* In a separate window the index always fills the viewport, even in Story Mode. */
+body.sidebar-window { grid-template-rows: minmax(0, 1fr); }
+.sidebar-window .workspace .collection { flex: 1; border: 0; }
+.sidebar-window .workspace .sidebar { inset: 0 0 auto auto; width: min(21rem, 95vw); }
+.sidebar-window #story-controls { flex: 1; }
+.sidebar-window #sidebar-position, .detached .back-button { display: none; }
+.detached .detail-inner { width: 100%; }
+.detached .story-list { max-width: none; }
 
 /* Native inputs, scrollbar metrics and popups follow the viewing device. */
 .context-menu { position: fixed; z-index: 10; display: grid; min-width: min(180px, calc(100vw - 8px)); max-width: calc(100vw - 8px); max-height: calc(100dvh - 8px); overflow: auto; overflow-wrap: anywhere; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--popup); color: var(--text); box-shadow: var(--shadow); }

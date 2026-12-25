@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Each command belongs to the item that opened the menu.
-export function installContextMenu(commandsFor, reportError) {
+export function installContextMenu(document, commandsFor, reportError) {
+  const window = document.defaultView;
   const menu = document.createElement('div');
   menu.className = 'context-menu';
   menu.setAttribute('role', 'menu');
@@ -24,7 +25,7 @@ export function installContextMenu(commandsFor, reportError) {
   function dismissIfMoved(event) {
     // Focusing an offscreen row queues a scroll event. Keep a menu opened
     // immediately afterwards if the opener is still in the same place.
-    if (menu.hidden || menu.contains(event.target)) return;
+    if (menu.hidden || (event.type === 'scroll' && menu.contains(event.target))) return;
     const current = opener.getBoundingClientRect();
     const box = menu.getBoundingClientRect();
     if (current.x !== anchor.x || current.y !== anchor.y ||
@@ -38,8 +39,8 @@ export function installContextMenu(commandsFor, reportError) {
       return;
     }
     close();
-    if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable], dialog, a[href]')) return;
-    const selection = getSelection();
+    if (target.nodeType !== 1 || target.closest('input, textarea, select, [contenteditable], dialog, a[href]')) return;
+    const selection = window.getSelection();
     if (selection && !selection.isCollapsed && selection.containsNode(target, true)) return;
     const commands = commandsFor(target);
     if (!commands?.length) return;

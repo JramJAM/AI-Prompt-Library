@@ -121,7 +121,9 @@ class Library(Gtk.Application):
         super().__init__(application_id=identity)
         self.node = node
         self.bridge = None
+        self.shutting_down = False
         self.window = None
+        self.sidebar = None
         self.state = location("XDG_STATE_HOME", ".local/state") / "window.json"
         self.profile = self.data / "desktop-profile"
         self.cache = location("XDG_CACHE_HOME", ".cache") / "webkit"
@@ -166,6 +168,7 @@ class Library(Gtk.Application):
         session = WebKit.NetworkSession.new(str(self.profile), str(self.cache))
         self.view = WebKit.WebView(web_context=context, network_session=session)
         self.view.connect("decide-policy", self.policy)
+        self.view.connect("create", self.create_sidebar)
         self.view.connect("web-process-terminated", self.crashed)
         self.view.connect("close", self.closed)
         self.window.connect("close-request", self.closing)
@@ -182,17 +185,66 @@ class Library(Gtk.Application):
     def policy(self, view, decision, kind):
         if kind == WebKit.PolicyDecisionType.RESPONSE:
             return False
-        if (kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION or
+        if (view != self.view or kind == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION or
                 decision.get_navigation_action().get_request().get_uri() != HOME):
             decision.ignore()
             return True
         return False
 
+    def create_sidebar(self, view, action):
+        if (self.sidebar or view.get_uri() != HOME or not action.is_user_gesture()
+                or action.get_request().get_uri() != ""):
+            return None
+        # A related view keeps the live library controls in the opener's process.
+        popup = WebKit.WebView(related_view=view, settings=view.get_settings())
+        popup.connect("decide-policy", self.policy)
+        popup.connect("ready-to-show", self.show_sidebar)
+        popup.connect("close", self.destroy_sidebar)
+        self.sidebar = Gtk.ApplicationWindow(application=self, title=TITLE + " — Sidebar")
+        self.sidebar.set_icon_name(APP_ID)
+        self.sidebar.set_child(popup)
+        self.sidebar.connect("close-request", self.close_sidebar)
+        return popup
+
+    def show_sidebar(self, popup):
+        # WebKit can omit the target frame name in the create signal.
+        def checked(view, result):
+            if not self.sidebar or self.sidebar.get_child() != view:
+                return
+            try:
+                valid = view.evaluate_javascript_finish(result).to_boolean()
+            except GLib.Error:
+                valid = False
+            if not valid:
+                self.close_sidebar(self.sidebar)
+                return
+            bounds = view.get_window_properties().get_geometry()
+            self.sidebar.set_default_size(max(320, bounds.width), max(300, bounds.height))
+            self.sidebar.present()
+
+        popup.evaluate_javascript("window.name === 'jam-library-sidebar' && location.href === 'about:blank'",
+                                  -1, None, None, None, checked)
+
+    def close_sidebar(self, window):
+        # Close the script-created window so the opener sees window.closed immediately.
+        window.get_child().evaluate_javascript("window.close()", -1, None, None, None, None)
+        return True
+
+    def destroy_sidebar(self, view=None):
+        if self.sidebar and (view is None or self.sidebar.get_child() == view):
+            self.sidebar.destroy()
+            self.sidebar = None
+
     def crashed(self, view, reason):
+        self.destroy_sidebar()
         self.window.disconnect_by_func(self.closing)
         self.alert("The library window stopped responding. Close it and reopen the app. Check the last save and any recovered edits.")
 
     def request(self, request, *_):
+        # Returning focus from a closing sidebar can queue a final refresh.
+        if self.shutting_down:
+            self.respond(request, 503, "application/json", b'{}')
+            return
         method, uri = request.get_http_method(), request.get_uri()
         body = None
         if method == "POST":
@@ -311,9 +363,11 @@ class Library(Gtk.Application):
                 self.alert("Could not save the window size. Check state folder permissions.")
                 self.keep_state = True
                 return
+        self.destroy_sidebar()
         self.window.destroy()
 
     def do_shutdown(self):
+        self.shutting_down = True
         if self.bridge:
             self.bridge.close()
         Gtk.Application.do_shutdown(self)

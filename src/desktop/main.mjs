@@ -14,12 +14,54 @@ const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const profile = resolve(dataDirectory, 'desktop-profile');
 const statePath = resolve(profile, 'window-state.json');
 const title = 'JAM AI Prompt Library';
+const icon = fileURLToPath(new URL('./icon.ico', import.meta.url));
 app.setPath('userData', profile);
 app.setAppUserModelId('JramJAM.JAM-AI-Prompt-Library');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{ scheme: 'library', privileges: {
   standard: true, secure: true, supportFetchAPI: true, corsEnabled: true,
 } }]);
+
+function installEditMenu(window) {
+  window.removeMenu();
+  window.webContents.on('context-menu', (_event, { isEditable, editFlags, selectionText }) => {
+    const entry = role => ({ role, enabled: editFlags['can' + role[0].toUpperCase() + role.slice(1)] });
+    const items = isEditable
+      ? [entry('undo'), entry('redo'), { type: 'separator' }, entry('cut'), entry('copy'), entry('paste'), entry('delete'), { type: 'separator' }, entry('selectAll')]
+      : [...(selectionText ? [entry('copy'), { type: 'separator' }] : []), entry('selectAll')];
+    Menu.buildFromTemplate(items).popup({ window });
+  });
+}
+
+function allowSidebar(main) {
+  let sidebar;
+  main.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (sidebar || main.webContents.getURL() !== origin + '/' ||
+        url !== 'about:blank' || frameName !== 'jam-library-sidebar') return { action: 'deny' };
+
+    const bounds = main.getBounds();
+    const area = screen.getDisplayMatching(bounds).workArea;
+    const left = bounds.x - area.x;
+    const right = area.x + area.width - bounds.x - bounds.width;
+    // Keep the title bar on the same display even when the editor is maximized.
+    const position = fitWindow({ ...bounds, maximized: false }, screen);
+    position.width = Math.min(440, area.width);
+    const x = left > right ? bounds.x - position.width : bounds.x + bounds.width;
+    position.x = Math.max(area.x, Math.min(x, area.x + area.width - position.width));
+    return { action: 'allow', overrideBrowserWindowOptions: {
+      ...position, icon, title: title + ' — Sidebar', minWidth: 360, minHeight: 340,
+      frame: true, movable: true, resizable: true, autoHideMenuBar: true,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false },
+    } };
+  });
+  main.webContents.on('did-create-window', child => {
+    sidebar = child;
+    child.once('closed', () => { sidebar = null; });
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    child.webContents.on('will-frame-navigate', event => event.preventDefault());
+    installEditMenu(child);
+  });
+}
 
 let window;
 // The secondary process owns no window or pending work. Exit before Chromium
@@ -92,7 +134,7 @@ else {
       dialog.showErrorBox(title, 'Could not read the saved window position. Check the desktop profile permissions. The original file will be kept.');
     });
     window = new BrowserWindow({ ...fitWindow(state, screen), autoHideMenuBar: true, show: false,
-      icon: fileURLToPath(new URL('./icon.ico', import.meta.url)),
+      icon,
       title: title + ' — Offline', webPreferences: {
         sandbox: true, contextIsolation: true, nodeIntegration: false, preload,
       } });
@@ -117,15 +159,8 @@ else {
     systemPreferences.on('accent-color-changed', (_event, accent) => syncAppearance(accent));
     systemPreferences.on('color-changed', () => syncAppearance());
     nativeTheme.on('updated', () => syncAppearance());
-    window.removeMenu();
-    window.webContents.on('context-menu', (_event, { isEditable, editFlags, selectionText }) => {
-      const entry = role => ({ role, enabled: editFlags['can' + role[0].toUpperCase() + role.slice(1)] });
-      const items = isEditable
-        ? [entry('undo'), entry('redo'), { type: 'separator' }, entry('cut'), entry('copy'), entry('paste'), entry('delete'), { type: 'separator' }, entry('selectAll')]
-        : [...(selectionText ? [entry('copy'), { type: 'separator' }] : []), entry('selectAll')];
-      Menu.buildFromTemplate(items).popup({ window });
-    });
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    installEditMenu(window);
+    allowSidebar(window);
     window.webContents.on('will-navigate', (event, url) => { if (url !== origin + '/') event.preventDefault(); });
     window.on('page-title-updated', event => event.preventDefault());
     window.webContents.on('will-prevent-unload', event => {

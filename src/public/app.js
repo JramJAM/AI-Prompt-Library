@@ -5,8 +5,11 @@ import { installContextMenu } from './context-menu.js';
 import { icon } from './icons.js';
 import { createRecovery } from './drafts.js';
 import { requestLibrary } from './requests.js';
+import { installSidebarWindow } from './sidebar-window.js';
 
-const $ = (selector, parent = document) => parent.querySelector(selector);
+const collection = document.querySelector('.collection');
+const $ = (selector, parent) => parent ? parent.querySelector(selector)
+  : document.querySelector(selector) ?? collection.querySelector(selector);
 const html = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const option = (value, label, selected) => `<option value="${html(value ?? '')}" ${value === selected ? 'selected' : ''}>${html(label)}</option>`;
 const current = (prompt, field = 'prompt') => prompt[field].at(-1).text;
@@ -378,6 +381,7 @@ function startEdit(isNew, duplicate = false, location = view) {
   workspace.classList.add('show-detail');
   detail.scrollTop = 0;
   renderEditor();
+  if (collection.ownerDocument !== document) window.focus();
   $('[name="title"]', detail).focus();
 }
 
@@ -581,6 +585,7 @@ function closeDialog(dialog, cancel = false) {
 }
 
 function openForm({ title, content, submit, glyph, onSubmit, secondary = '', danger = false }) {
+  if (collection.ownerDocument !== document) window.focus();
   rescueToast();
   formDialog.setAttribute('aria-labelledby', 'form-title');
   formDialog.innerHTML = `<form><div class="dialog-header"><h2 id="form-title">${html(title)}</h2>${iconButton('Close', 'close-form', 'close', 'small')}</div>
@@ -701,9 +706,11 @@ function fillAndCopy(text) {
 }
 
 async function copy(text, message) {
-  if (navigator.clipboard?.writeText) {
+  const source = collection.ownerDocument.hasFocus() ? collection.ownerDocument : document;
+  const clipboard = source.defaultView.navigator.clipboard;
+  if (clipboard?.writeText) {
     try {
-      await navigator.clipboard.writeText(text);
+      await clipboard.writeText(text);
       notify(message);
       return true;
     } catch {
@@ -714,15 +721,15 @@ async function copy(text, message) {
     event.clipboardData.setData('text/plain', text);
     event.preventDefault();
   };
-  document.addEventListener('copy', send, { once: true });
+  source.addEventListener('copy', send, { once: true });
   try {
-    if (!document.execCommand('copy')) throw new Error('Copy failed');
+    if (!source.execCommand('copy')) throw new Error('Copy failed');
     notify(message);
     return true;
   } catch {
     notify('Clipboard unavailable. Select the text and copy it manually.', true);
   } finally {
-    document.removeEventListener('copy', send);
+    source.removeEventListener('copy', send);
   }
 }
 
@@ -732,6 +739,7 @@ function versionName(index, history) {
 }
 
 function openHistory() {
+  if (collection.ownerDocument !== document) window.focus();
   const prompt = library.prompts.find(item => item.id === selectedId);
   if (!prompt) return;
   historyView = { id: prompt.id, field: activeTab, selected: prompt[activeTab].length - 1, baseline: null, compare: false, whitespace: false };
@@ -1061,10 +1069,10 @@ async function activate(target) {
   }
 }
 
-document.addEventListener('click', event => {
+function handleAction(event) {
   const target = event.target.closest('[data-action]');
   if (target) activate(target).catch(error => notify(error.message, true));
-});
+}
 
 for (const dialog of [formDialog, historyDialog]) {
   dialog.addEventListener('cancel', event => {
@@ -1093,6 +1101,7 @@ $('#clear-search').addEventListener('click', () => { search.value = ''; updateSe
 $('#sort').addEventListener('change', () => { if (library) renderList(); });
 for (const trigger of document.querySelectorAll('[aria-controls="sidebar"]')) {
   trigger.addEventListener('click', () => {
+    if (trigger.ownerDocument !== sidebar.ownerDocument) sidebar.ownerDocument.defaultView.focus();
     const wasOpen = sidebarOpener === trigger;
     closeSidebar();
     if (wasOpen) return;
@@ -1111,15 +1120,10 @@ function dismissSidebar() {
   trigger?.focus();
 }
 $('#close-sidebar').addEventListener('click', dismissSidebar);
-document.addEventListener('pointerdown', event => {
+function dismissOutside(event) {
   // Leave drop targets available when starting a drag from the index.
   if (sidebarOpener && !event.target.closest('#sidebar, [aria-controls="sidebar"], .prompt-card, dialog, .context-menu')) closeSidebar();
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && sidebarOpener && !document.querySelector('dialog[open], .context-menu:not([hidden])')) {
-    dismissSidebar();
-  }
-});
+}
 // Open the drop targets without interrupting a drag from the index.
 $('#folders-toggle').addEventListener('dragenter', event => {
   if (dragged && !sidebarOpener) event.currentTarget.click();
@@ -1318,7 +1322,7 @@ surface.addEventListener('dragstart', event => {
   event.dataTransfer.setData('text/plain', draggingStep);
 });
 function clearStepDrop() {
-  workspace.querySelector('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after');
+  $('.drop-before,.drop-after')?.classList.remove('drop-before','drop-after');
 }
 surface.addEventListener('dragover', event => {
   const row = event.target.closest('[data-step]');
@@ -1468,22 +1472,28 @@ $('#import-file').addEventListener('change', event => {
   event.target.value = '';
 });
 
-document.addEventListener('keydown', event => {
+function handleKey(event) {
+  if (event.key === 'Escape' && sidebarOpener && !document.querySelector('dialog[open]') &&
+      !event.currentTarget.querySelector('.context-menu:not([hidden])')) {
+    dismissSidebar();
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
     event.preventDefault();
     closeSidebar();
+    if (search.ownerDocument !== event.currentTarget) search.ownerDocument.defaultView.focus();
     search.focus();
     search.select();
-  } else if (event.key === 'Escape' && document.activeElement === search && search.value) {
+  } else if (event.key === 'Escape' && event.target === search && search.value) {
     search.value = '';
     updateSearch();
   } else if (event.target.matches('[role="tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
     event.preventDefault();
     changeTab(event.key === 'Home' ? 'prompt' : event.key === 'End' ? 'template' : activeTab === 'prompt' ? 'template' : 'prompt');
   }
-});
+}
 
-workspace.addEventListener('dragstart', event => {
+collection.addEventListener('dragstart', event => {
   const target = event.target.closest('[data-drag]');
   if (!target || draft) { event.preventDefault(); return; }
   dragged = { kind: target.dataset.drag, id: target.dataset.id };
@@ -1533,7 +1543,7 @@ sidebar.addEventListener('drop', async event => {
   }
 });
 
-workspace.addEventListener('dragend', () => {
+collection.addEventListener('dragend', () => {
   dragged = null;
   $('.drop-target', sidebar)?.classList.remove('drop-target');
 });
@@ -1615,7 +1625,20 @@ function libraryCommands(target) {
   return [['New prompt', () => startEdit(true)], ['New folder', () => openFolder(null)], ['New category', () => openCategory(null)]];
 }
 
-const closeContextMenu = installContextMenu(libraryCommands, message => notify(message, true));
+function connectDocument(doc) {
+  doc.addEventListener('click', handleAction);
+  doc.addEventListener('pointerdown', dismissOutside);
+  doc.addEventListener('keydown', handleKey);
+  doc.defaultView.addEventListener('focus', refresh);
+  return installContextMenu(doc, libraryCommands, message => notify(message, true));
+}
+
+const closeMainMenu = connectDocument(document);
+const closeSidebarMenu = installSidebarWindow(workspace, collection, connectDocument, message => notify(message, true));
+function closeContextMenu() {
+  closeMainMenu();
+  closeSidebarMenu();
+}
 
 window.addEventListener('beforeunload', event => {
   if (draftChanged() || storyDirty || saving) {
@@ -1623,6 +1646,5 @@ window.addEventListener('beforeunload', event => {
     event.returnValue = true;
   }
 });
-window.addEventListener('focus', refresh);
-setInterval(() => { if (!document.hidden) refresh(); }, 12_000);
+setInterval(() => { if (!document.hidden || !collection.ownerDocument.hidden) refresh(); }, 12_000);
 refresh();

@@ -102,6 +102,33 @@ return 'ok';
 """
 RECONNECT = """
 await ready('Stop Server');
+if (window.open(location.href, 'jam-library-sidebar')) throw Error('unexpected popup URL');
+const stray = window.open('', 'unexpected');
+await wait(() => !stray || stray.closed, 'unexpected popup name');
+const index = get('.collection');
+const width = get('#detail').clientWidth;
+click('#sidebar-popout');
+await wait(() => index.ownerDocument !== document, 'detach sidebar');
+const popup = index.ownerDocument.defaultView;
+await wait(() => popup.document.visibilityState === 'visible' && popup.getComputedStyle(index).display === 'flex' &&
+           popup.document.documentElement.dataset.customTheme === document.documentElement.dataset.customTheme &&
+           get('#detail').clientWidth > width, 'styled sidebar and expanded detail');
+if (window.open('', 'extra') || popup.open('', 'extra')) throw Error('extra popup');
+popup.location.href = location.href;
+index.querySelector('[data-id="research-brief"].prompt-card').click();
+await wait(() => get('.prompt-text mark')?.textContent === '{{topic}}', 'detached selection');
+if (popup.location.href !== 'about:blank') throw Error('sidebar navigation');
+return 'ok';
+"""
+REDOCK = """
+if (!get('#workspace:not(.sidebars-right) .prompt-card[data-id="research-brief"][aria-current=true]'))
+  throw Error('restore selection on native close');
+const button = get('#sidebar-popout');
+button.click();
+await wait(() => button.ownerDocument !== document, 'reopen sidebar');
+const popup = button.ownerDocument.defaultView;
+button.click();
+await wait(() => popup.closed && button.ownerDocument === document, 'dock button');
 return 'ok';
 """
 REOPEN = """
@@ -166,10 +193,22 @@ def exercise(phase):
         else:
             app.window.close()
 
-    def finish(view, result):
+    def reopen_sidebar():
+        if app.sidebar is not None:
+            return True
+        app.view.call_async_javascript_function(COMMON + REDOCK,
+                                                -1, None, None, None, None, finish, True)
+        return False
+
+    def finish(view, result, redocked=False):
         nonlocal passed
         try:
             assert view.call_async_javascript_function_finish(result).to_string() == 'ok'
+            if phase == 'reconnect' and not redocked:
+                assert app.sidebar.get_visible() and app.sidebar.get_resizable()
+                app.sidebar.close()
+                GLib.timeout_add(50, reopen_sidebar)
+                return
         except Exception:
             passed = False
             app.quit()
@@ -205,7 +244,7 @@ def exercise(phase):
     GLib.timeout_add(150, start)
     GLib.timeout_add_seconds(25, timeout)
     app.run([])
-    assert passed and read_bounds(app.state)
+    assert passed and read_bounds(app.state) and app.sidebar is None
     damaged = folder / 'damaged-window'
     for raw in ('{', '[-1,10,true]', '[200,100,0]', '[]', 'null'):
         damaged.write_text(raw)

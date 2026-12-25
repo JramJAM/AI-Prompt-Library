@@ -7,7 +7,7 @@ export const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
   ['/icon.svg', ['icon.svg', 'image/svg+xml; charset=utf-8']],
-  ...['appearance', 'app', 'context-menu', 'drafts', 'icons', 'requests', 'text'].map(
+  ...['appearance', 'app', 'context-menu', 'drafts', 'icons', 'requests', 'sidebar-window', 'text'].map(
     name => [`/${name}.js`, [`${name}.js`, 'text/javascript; charset=utf-8']]),
 ]);
 

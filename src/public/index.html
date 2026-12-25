@@ -69,9 +69,13 @@
       <div id="prompt-list" class="prompt-list"></div>
       <aside id="story-controls" aria-label="Story controls" hidden></aside>
       <div class="sidebar-footer">
-        <button id="sidebar-position" class="button quiet" data-icon="move-sidebars"><span>Move sidebars left</span></button>
+        <div class="sidebar-tools">
+          <button type="button" id="sidebar-popout" class="icon-button" aria-label="Pop out sidebar" title="Pop out sidebar" data-icon="popout"></button>
+          <button id="sidebar-position" class="button quiet" data-icon="move-sidebars"><span>Move sidebars left</span></button>
+        </div>
         <button id="import" class="button quiet" data-icon="upload">Import</button>
         <button id="export" class="button quiet" data-icon="download">Export</button>
+        <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
       </div>
     </section>
     <section id="detail" class="detail" aria-label="Selected prompt"></section>
@@ -158,6 +162,5 @@
     </footer>
   </dialog>
   <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
-  <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
 </body>
 </html>

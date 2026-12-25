@@ -29,7 +29,7 @@ async function answer(page, browser, accept) {
   }
 }
 
-async function exercise(page, browser) {
+async function exercise(page, browser, client) {
   const get = selector => page.locator(selector);
   const click = selector => get(selector).first().click();
   const action = name => click('[data-action="' + name + '"]');
@@ -43,6 +43,22 @@ async function exercise(page, browser) {
     await openLibrary();
     await click('#sidebar [data-kind=' + kind + ']');
     assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
+  };
+  const popOut = async () => {
+    const button = get('.sidebar-footer #sidebar-popout');
+    assert.equal(await button.getAttribute('aria-label'), 'Pop out sidebar');
+    const pop = await button.boundingBox();
+    const move = await get('#sidebar-popout + #sidebar-position').boundingBox();
+    assert.ok(pop.x + pop.width <= move.x && Math.abs(pop.y - move.y) < 2);
+    const width = (await get('.collection').boundingBox()).width;
+    const before = (await get('#detail').boundingBox()).width;
+    const [child] = await Promise.all([page.context().waitForEvent('page', { timeout: 9000 }), button.press('Enter')]);
+    child.setDefaultTimeout(9000);
+    child.on('pageerror', error => errors.push(error.message));
+    await child.locator('.collection #sidebar-popout[aria-label="Dock sidebar"]').waitFor();
+    assert.equal(await get('.collection').count(), 0);
+    assert.ok((await get('#detail').boundingBox()).width >= before + width - 1);
+    return child;
   };
   const checkWidth = async label => {
     const overflow = await page.evaluate(() =>
@@ -114,6 +130,51 @@ async function exercise(page, browser) {
     }
   }
   await shot('library');
+  if (browser) {
+    await get('#notification').waitFor({ state: 'hidden' });
+    await page.evaluate(() => {
+      const open = window.open;
+      window.open = () => null;
+      try { document.querySelector('#sidebar-popout').click(); }
+      finally { window.open = open; }
+    });
+    await wait('#notification');
+  }
+  await get('#search').fill('Thoughtful editor');
+  const child = await popOut();
+  assert.equal(await child.inputValue('#search'), 'Thoughtful editor');
+  if (browser) await child.setViewportSize({ width: 380, height: 620 });
+  else {
+    const movable = await client.evaluate(({ BrowserWindow }) => {
+      const sidebar = BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === 'about:blank');
+      sidebar.setSize(400, 620);
+      return sidebar.isMovable() && sidebar.isResizable() && sidebar.getSize()[0] === 400;
+    });
+    assert.ok(movable);
+    assert.equal(await child.evaluate(() => window.open('', 'extra') === null), true);
+  }
+  await child.locator('.prompt-card').press('Shift+F10');
+  await child.evaluate(() => window.dispatchEvent(new Event('resize')));
+  await child.getByRole('menuitem', { name: 'Move to folder…' }).click();
+  await wait('#form-dialog[open]');
+  await child.waitForSelector('.collection[inert]');
+  await page.keyboard.press('Escape');
+  await child.waitForSelector('.collection:not([inert])');
+  await child.click('.prompt-card[data-id="thoughtful-editor"]');
+  await wait('#detail .detail-title:has-text("Thoughtful editor")');
+  await child.click('#folders-toggle');
+  await child.waitForSelector('#sidebar [data-kind=folder]');
+  await child.keyboard.press('Escape');
+  await child.waitForSelector('#folders-toggle:focus');
+  await page.keyboard.press('Control+k');
+  await child.waitForSelector('#search:focus');
+  await child.fill('#search', 'Research brief');
+  await child.click('.prompt-card[data-id="research-brief"]');
+  await wait('#detail .detail-title:has-text("Research brief")');
+  await Promise.all([child.waitForEvent('close'), child.click('#sidebar-popout')]);
+  await wait('#workspace.sidebars-right .prompt-card[data-id="research-brief"][aria-current=true]');
+  assert.equal(await get('#search').inputValue(), 'Research brief');
+  await click('#clear-search');
   await action('fill-copy');
   await get('.fill-value').fill('urban gardens');
   await shot('fill');
@@ -365,14 +426,30 @@ async function exercise(page, browser) {
   assert.equal(await get('html').getAttribute('data-theme'), null);
   await click('#sidebar-position');
   await wait('#workspace:not(.sidebars-right)');
-  if (browser) {
-    const list = await get('.collection').boundingBox();
-    assert.ok(list.x + list.width <= (await get('#detail').boundingBox()).x + 1);
-  }
+  const sidebar = await popOut();
+  await click('#mode-switch');
+  await sidebar.waitForSelector('#story-controls [data-action=add-step]');
+  assert.equal(await sidebar.locator('.outline-row').count(), 3);
+  await click('#prompt-mode');
+  await sidebar.waitForSelector('.prompt-card');
   await click('#themes-button');
   await click('#theme-grid input');
   await page.keyboard.press('Escape');
   await get('#themes-dialog').waitFor({ state: 'hidden' });
+  await sidebar.waitForSelector('html[data-custom-theme="' + ids[0] + '"]');
+  await sidebar.close();
+  await wait('#workspace:not(.sidebars-right) #sidebar-popout');
+  const list = await get('.collection').boundingBox();
+  assert.ok(list.x + list.width <= (await get('#detail').boundingBox()).x + 1);
+  const reopened = await popOut();
+  await reopened.click('#new-prompt');
+  await wait('#prompt-editor');
+  const draftTitle = get('#prompt-editor [name=title]');
+  await draftTitle.fill('Unsaved while detached');
+  await Promise.all([reopened.waitForEvent('close'), reopened.click('#sidebar-popout')]);
+  assert.equal(await draftTitle.inputValue(), 'Unsaved while detached');
+  await draftTitle.fill('');
+  await action('cancel-editor');
   if (browser) {
     await get('#import-file').setInputFiles({ name: 'damaged.json', mimeType: 'application/json',
       buffer: Buffer.from([123, 34, 255, 34, 58, 49, 125]) });
@@ -432,6 +509,15 @@ async function exercise(page, browser) {
       await click('#close-themes');
     }
     await get('html').evaluate(el => { el.style.removeProperty('font-size'); });
+    for (const width of [800, 960]) {
+      await page.setViewportSize({ width, height: 720 });
+      for (let side = 0; side < 2; side++) {
+        const rows = await page.locator('.sidebar-footer button').evaluateAll(buttons =>
+          buttons.map(button => button.getBoundingClientRect().top));
+        assert.equal(new Set(rows).size, 1, 'Footer wraps at ' + width);
+        await click('#sidebar-position');
+      }
+    }
     await page.setViewportSize({ width: 375, height: 660 });
     await get('#search').fill('nonexistent title');
     await click('#new-prompt');
@@ -515,7 +601,7 @@ async function run(mode) {
         assert.equal(await page.inputValue('#prompt-zoom'), expected);
       }
     }
-    const theme = await exercise(page, browser);
+    const theme = await exercise(page, browser, client);
     if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(880, 640));
     // Simulate interruption without accepting a native discard prompt.
     console.log('Reopening isolated profile.');

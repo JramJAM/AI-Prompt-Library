@@ -28,6 +28,8 @@ const paths = {
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  popout: '<path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M14 3h7v7m0-7L10 14"/>',
+  dock: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 4v16m10-8h-7m3-3-3 3 3 3"/>',
   'move-sidebars': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16m3-8h8m-3-3 3 3-3 3"/>',
   back: '<path d="M19 12H5m7-7-7 7 7 7"/>',
   align: '<path d="M4 6h16M4 10h12m-12 4h16M4 18h12"/>',

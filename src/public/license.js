@@ -1,20 +1,9 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 
-// The home link can wrap below the mark, and the mode controls can move to
-// a second row. Use only the bare header between them, without an overlay.
-function insideGap(bar, event) {
-  const mark = bar.querySelector('.brand-mark').getBoundingClientRect();
-  const x = mark.left + mark.width / 2;
-  const start = bar.querySelector('.brand').getBoundingClientRect().bottom;
-  const modes = bar.querySelector('.modes').getBoundingClientRect();
-  const end = modes.left < x + 4 && modes.right > x - 4
-    ? modes.top : bar.getBoundingClientRect().bottom - parseFloat(getComputedStyle(bar).borderBottomWidth);
-  const height = Math.min(8, end - start);
-  const top = Math.max(start, Math.min(mark.bottom + 4, (start + end - height) / 2));
-  return event.clientX >= x - 4 && event.clientX < x + 4 &&
-    event.clientY >= top && event.clientY < top + height &&
-    document.elementFromPoint(event.clientX, event.clientY) === bar;
+// Client coordinates stay relative to the viewport even when the header wraps or scrolls.
+function insideCorner({ clientX, clientY }) {
+  return clientX >= 0 && clientX < 8 && clientY >= 0 && clientY < 8;
 }
 
 const shiftOnly = event => event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
@@ -24,9 +13,9 @@ export function installLicenseDialog(bar, dialog) {
     button.addEventListener('click', () => dialog.close());
   }
 
-  bar.addEventListener('pointerdown', down => {
-    if (down.target !== bar || down.pointerType !== 'mouse' || !down.isPrimary ||
-        down.button !== 0 || down.buttons !== 1 || !shiftOnly(down) || !insideGap(bar, down)) return;
+  window.addEventListener('pointerdown', down => {
+    if (document.querySelector('dialog[open]') || down.pointerType !== 'mouse' || !down.isPrimary ||
+        down.button !== 0 || down.buttons !== 1 || !shiftOnly(down) || !insideCorner(down)) return;
 
     down.preventDefault();
     const { pointerId, clientX, clientY } = down;
@@ -39,7 +28,7 @@ export function installLicenseDialog(bar, dialog) {
     }
     function valid(event) {
       return event.pointerId === pointerId && shiftOnly(event) &&
-        Math.hypot(event.clientX - clientX, event.clientY - clientY) < 3 && insideGap(bar, event);
+        insideCorner(event) && Math.max(Math.abs(event.clientX - clientX), Math.abs(event.clientY - clientY)) < 4;
     }
     for (const type of ['blur', 'pagehide', 'dragstart', 'pointercancel', 'lostpointercapture', 'pointerdown']) {
       window.addEventListener(type, cancel, options);
@@ -49,8 +38,10 @@ export function installLicenseDialog(bar, dialog) {
         if (!shiftOnly(event) || (event.key === 'Shift' && type === 'keyup')) cancel();
       }, options);
     }
+    // A final move may already report the primary button up. Reject other buttons.
+    const invalidMove = event => (event.buttons & ~1) !== 0 || !valid(event);
     window.addEventListener('pointermove', event => {
-      if (event.buttons !== 1 || !valid(event) || event.getCoalescedEvents?.().some(point => !valid(point))) cancel();
+      if (invalidMove(event) || event.getCoalescedEvents?.().some(invalidMove)) cancel();
     }, options);
     window.addEventListener('pointerup', event => {
       cancel();
@@ -58,5 +49,5 @@ export function installLicenseDialog(bar, dialog) {
       dialog.showModal();
       dialog.querySelector('.license-body').scrollTop = 0;
     }, options);
-  });
+  }, { capture: true });
 }

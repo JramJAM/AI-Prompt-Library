@@ -33,7 +33,7 @@
     <div class="top-actions">
       <button type="button" id="themes-button" class="icon-button" aria-label="Color themes" title="Color themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
       <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode" data-current="light" data-target="dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
-      <button id="sidebar-toggle" class="icon-button" aria-label="Library navigation" title="Library navigation" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
+      <button id="sidebar-toggle" class="icon-button" aria-label="Library navigation" title="Library navigation" aria-expanded="false" aria-controls="prompt-list" data-icon="menu"></button>
       <button type="button" id="server-toggle" class="button quiet" disabled>Checking…</button>
     </div>
   </header>
@@ -41,42 +41,48 @@
   <main class="workspace" id="workspace">
     <section class="collection" aria-label="Library index">
       <div class="index-tools">
+        <div class="collection-heading">
+          <h1>Library</h1>
+          <button id="collection-toggle" class="button" aria-expanded="false" aria-controls="sidebar" hidden>
+            Stories<span data-icon="chevron-down"></span>
+          </button>
+          <button id="new-prompt" class="button primary" data-icon="plus" aria-label="New prompt" title="New prompt"><span>New</span></button>
+          <button id="library-more" class="icon-button" aria-label="Library actions" title="Library actions" aria-expanded="false" aria-controls="library-actions" data-icon="more"></button>
+        </div>
+        <div id="library-actions" class="library-panel" role="group" aria-label="Library actions" hidden>
+          <div id="tree-actions">
+            <button class="button quiet" data-action="show-selected" data-icon="locate">Show selected prompt</button>
+            <button class="button quiet" data-action="expand-all" data-icon="expand">Expand all folders</button>
+            <button class="button quiet" data-action="collapse-all" data-icon="collapse">Collapse all folders</button>
+            <button class="button quiet" data-action="navigate" data-kind="trash" data-icon="trash">Trash<span class="nav-count" id="trash-count"></span></button>
+          </div>
+          <button id="import" class="button quiet" data-icon="upload">Import</button>
+          <button id="export" class="button quiet" data-icon="download">Export</button>
+          <button id="sidebar-position" class="button quiet" data-icon="move-sidebars"><span>Move sidebars left</span></button>
+          <button id="sidebar-popout" class="button quiet" aria-label="Pop out sidebar" data-icon="popout">Pop out sidebar</button>
+        </div>
         <div class="search-box" role="search">
           <span data-icon="search"></span>
-          <input id="search" type="search" placeholder="Search prompts…" aria-label="Search prompts" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
+          <input id="search" type="search" placeholder="Search prompts" aria-label="Search prompts" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
           <button id="clear-search" class="icon-button small" aria-label="Clear search" data-icon="close" hidden></button>
-          <kbd id="search-shortcut">Ctrl K</kbd>
+          <button id="filters-toggle" class="icon-button" aria-label="Filter and sort prompts" title="Filter and sort prompts" aria-expanded="false" aria-controls="filters" data-icon="filters"></button>
         </div>
-        <div class="collection-heading">
-          <button id="collection-toggle" class="button" aria-expanded="false" aria-controls="sidebar" data-group="library">
-            <span id="collection-title">All prompts</span><span data-icon="chevron-down"></span>
-          </button>
-          <button id="new-prompt" class="button primary new-prompt" data-icon="plus"><span>New prompt</span></button>
-        </div>
-        <div class="filters">
-          <button id="folders-toggle" class="button" aria-expanded="false" aria-controls="sidebar" data-group="folders">Folders<span data-icon="chevron-down"></span></button>
-          <button id="categories-toggle" class="button" aria-expanded="false" aria-controls="sidebar" data-group="categories">Categories<span data-icon="chevron-down"></span></button>
-          <select id="sort" aria-label="Sort prompts">
+        <div id="filters" class="library-panel" role="group" aria-label="Filter and sort prompts" hidden>
+          <label class="sort-label">Sort prompts<select id="sort">
             <option value="recent">Recent</option><option value="title">Title</option><option value="oldest">Oldest</option>
-          </select>
+          </select></label>
+          <div id="filter-options"></div>
         </div>
-        <p id="collection-count" aria-live="polite" aria-busy="true">Loading library…</p>
+        <p id="collection-count" class="visually-hidden" aria-live="polite" aria-busy="true">Loading library…</p>
       </div>
-      <aside class="sidebar" id="sidebar" aria-label="Library navigation">
+      <aside class="sidebar" id="sidebar" aria-label="Stories">
         <button id="close-sidebar" class="icon-button small" aria-label="Close navigation" data-icon="close"></button>
         <nav id="navigation" class="navigation" aria-label="Collections"></nav>
       </aside>
-      <div id="prompt-list" class="prompt-list"></div>
+      <nav id="prompt-list" class="prompt-list" aria-label="Prompts and folders"></nav>
+      <div id="drop-folders" hidden></div>
       <aside id="story-controls" aria-label="Story controls" hidden></aside>
-      <div class="sidebar-footer">
-        <div class="sidebar-tools">
-          <button type="button" id="sidebar-popout" class="icon-button" aria-label="Pop out sidebar" title="Pop out sidebar" data-icon="popout"></button>
-          <button id="sidebar-position" class="button quiet" data-icon="move-sidebars"><span>Move sidebars left</span></button>
-        </div>
-        <button id="import" class="button quiet" data-icon="upload">Import</button>
-        <button id="export" class="button quiet" data-icon="download">Export</button>
-        <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
-      </div>
+      <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
     </section>
     <section id="detail" class="detail" aria-label="Selected prompt"></section>
   </main>

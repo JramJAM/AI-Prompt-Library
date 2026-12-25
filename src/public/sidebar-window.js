@@ -17,11 +17,10 @@ export function installSidebarWindow(workspace, collection, connect, reportError
       .map(element => [element, element.scrollTop]);
     host.prepend(collection);
     workspace.classList.toggle('detached', detached);
-    button.className = detached ? 'button quiet' : 'icon-button';
     button.title = detached ? 'Dock sidebar' : 'Pop out sidebar';
     button.setAttribute('aria-label', button.title);
-    button.innerHTML = detached ? icon('dock') + 'Dock sidebar' : icon('popout');
-    button.focus({ preventScroll: true });
+    button.innerHTML = icon(detached ? 'dock' : 'popout') + button.title;
+    collection.querySelector('#library-more').focus({ preventScroll: true });
     for (const [element, top] of scroll) element.scrollTop = top;
   }
 

@@ -35,27 +35,33 @@ async function exercise(page, browser, client) {
   const action = name => click('[data-action="' + name + '"]');
   const submit = () => click('#form-dialog [type=submit]');
   const wait = selector => get(selector).first().waitFor();
-  const openLibrary = async () => {
-    await click('#sidebar-toggle');
-    await wait('#sidebar [data-kind=all]');
+  const showTree = async () => {
+    if (await get('[data-action=show-tree]').isVisible()) await action('show-tree');
+    await wait('#prompt-list [data-kind=all]');
   };
   const navigate = async kind => {
-    await openLibrary();
-    await click('#sidebar [data-kind=' + kind + ']');
-    assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
+    if (kind === 'trash') await click('#library-more');
+    else if (kind === 'pinned') await click('#filters-toggle');
+    else await showTree();
+    await click('[data-kind=' + kind + ']');
+    await wait('[data-action=show-tree]');
+  };
+  const dock = async child => {
+    await child.click('#library-more');
+    await Promise.all([child.waitForEvent('close'), child.click('#sidebar-popout')]);
   };
   const popOut = async () => {
-    const button = get('.sidebar-footer #sidebar-popout');
+    await click('#library-more');
+    const button = get('#library-actions #sidebar-popout');
     assert.equal(await button.getAttribute('aria-label'), 'Pop out sidebar');
-    const pop = await button.boundingBox();
-    const move = await get('#sidebar-popout + #sidebar-position').boundingBox();
-    assert.ok(pop.x + pop.width <= move.x && Math.abs(pop.y - move.y) < 2);
+    await wait('#library-actions #sidebar-position');
     const width = (await get('.collection').boundingBox()).width;
     const before = (await get('#detail').boundingBox()).width;
     const [child] = await Promise.all([page.context().waitForEvent('page', { timeout: 9000 }), button.press('Enter')]);
     child.setDefaultTimeout(9000);
     child.on('pageerror', error => errors.push(error.message));
-    await child.locator('.collection #sidebar-popout[aria-label="Dock sidebar"]').waitFor();
+    await child.waitForSelector('.collection #library-more');
+    assert.equal(await child.getAttribute('#sidebar-popout', 'aria-label'), 'Dock sidebar');
     assert.equal(await get('.collection').count(), 0);
     assert.ok((await get('#detail').boundingBox()).width >= before + width - 1);
     return child;
@@ -77,7 +83,59 @@ async function exercise(page, browser, client) {
   page.setDefaultTimeout(9000);
   page.on('pageerror', error => errors.push(error.message));
   await wait('.prompt-card');
+  const folderButton = id => get('.folder-row[data-drop="' + id + '"] [data-kind=folder]');
+  const work = folderButton('work');
+  const daily = folderButton('daily-tools');
+  const personal = folderButton('personal');
+  assert.equal(await get('#sidebar-toggle').isVisible(), false);
+  assert.equal(await get('#prompt-list [data-kind=all] .nav-count').innerText(), '6');
+  assert.equal(await get('#prompt-list [data-kind=favorite] .nav-count').innerText(), '2');
+  assert.equal(await work.locator('.nav-count').innerText(), '4');
+  assert.equal(await daily.locator('.nav-count').innerText(), '2');
+  assert.equal(await personal.getAttribute('aria-expanded'), 'false');
+  assert.equal(await get('.prompt-card').count(), 4);
+  const selected = get('.prompt-card[aria-current=true]');
+  assert.equal(await selected.getAttribute('title'), 'Thoughtful editor');
+  assert.equal((await selected.innerText()).trim(), 'Thoughtful editor');
+  await personal.click();
   assert.equal(await get('.prompt-card').count(), 6);
+  await daily.press('ArrowLeft');
+  assert.equal(await daily.getAttribute('aria-expanded'), 'false');
+  assert.equal(await personal.getAttribute('aria-expanded'), 'true');
+  assert.equal(await get('.prompt-card[data-id=thoughtful-editor]').count(), 0);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await daily.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('ArrowDown');
+  await wait('.prompt-card:focus');
+  await page.keyboard.press('ArrowUp');
+  assert.ok(await daily.evaluate(button => button === document.activeElement));
+  await personal.click();
+  await navigate('favorite');
+  assert.deepEqual((await get('.card-title').allTextContents()).sort(), ['Code review partner', 'Thoughtful editor']);
+  await showTree();
+  assert.equal(await personal.getAttribute('aria-expanded'), 'false');
+  await get('#search').fill('Brainstorm from constraints');
+  await wait('.prompt-card[data-id=brainstorm]');
+  await click('#clear-search');
+  assert.equal(await personal.getAttribute('aria-expanded'), 'false');
+  assert.equal(await selected.getAttribute('data-id'), 'thoughtful-editor');
+  await click('#library-more');
+  await action('collapse-all');
+  assert.equal(await get('.prompt-card').count(), 0);
+  await click('#library-more');
+  await action('show-selected');
+  assert.equal(await daily.getAttribute('aria-expanded'), 'true');
+  assert.equal(await personal.getAttribute('aria-expanded'), 'false');
+  await click('#library-more');
+  await action('expand-all');
+  assert.equal(await get('.prompt-card').count(), 6);
+  await personal.click();
+  await click('.folder-row[data-drop=work] .row-action');
+  await page.getByRole('menuitem', { name: 'View folder prompts' }).click();
+  assert.equal(await get('.prompt-card').count(), 2);
+  await click('#include-subfolders');
+  assert.equal(await get('.prompt-card').count(), 4);
+  await showTree();
   await wait('#workspace.sidebars-right');
   assert.equal(await get('html').getAttribute('data-theme'), null);
   // Keep the actual system clipboard unchanged.
@@ -117,13 +175,17 @@ async function exercise(page, browser, client) {
   if (browser) {
     const detail = await get('#detail').boundingBox();
     assert.ok(detail.x + detail.width <= (await get('.collection').boundingBox()).x + 1);
-    for (const [toggle, group] of [['collection', 'all'], ['folders', 'folder'], ['categories', 'category']]) {
-      const button = get('#' + toggle + '-toggle');
+    await work.press('Shift+F10');
+    await page.getByRole('menuitem', { name: 'New subfolder' }).click();
+    assert.equal(await get('#form-dialog [name=parentId]').inputValue(), 'work');
+    await page.keyboard.press('Escape');
+    await get('#form-dialog').waitFor({ state: 'hidden' });
+    for (const [toggle, group] of [['#library-more', '#library-actions [data-kind=trash]'],
+      ['#filters-toggle', '#filters [data-kind=category]']]) {
+      const button = get(toggle);
       await button.press('Enter');
-      await wait('#sidebar [data-kind=' + group + ']');
-      const kinds = await get('#sidebar [data-kind]:visible').evaluateAll(rows =>
-        [...new Set(rows.map(row => row.dataset.kind))].sort());
-      assert.deepEqual(kinds, group === 'all' ? ['all', 'favorite', 'pinned', 'trash'] : [group]);
+      await wait(group);
+      assert.equal(await button.getAttribute('aria-expanded'), 'true');
       await page.keyboard.press('Escape');
       assert.equal(await button.getAttribute('aria-expanded'), 'false');
       assert.ok(await button.evaluate(el => document.activeElement === el));
@@ -132,6 +194,7 @@ async function exercise(page, browser, client) {
   await shot('library');
   if (browser) {
     await get('#notification').waitFor({ state: 'hidden' });
+    await click('#library-more');
     await page.evaluate(() => {
       const open = window.open;
       window.open = () => null;
@@ -162,16 +225,16 @@ async function exercise(page, browser, client) {
   await child.waitForSelector('.collection:not([inert])');
   await child.click('.prompt-card[data-id="thoughtful-editor"]');
   await wait('#detail .detail-title:has-text("Thoughtful editor")');
-  await child.click('#folders-toggle');
-  await child.waitForSelector('#sidebar [data-kind=folder]');
+  await child.click('#filters-toggle');
+  await child.waitForSelector('#filters [data-kind=category]');
   await child.keyboard.press('Escape');
-  await child.waitForSelector('#folders-toggle:focus');
+  await child.waitForSelector('#filters-toggle:focus');
   await page.keyboard.press('Control+k');
   await child.waitForSelector('#search:focus');
   await child.fill('#search', 'Research brief');
   await child.click('.prompt-card[data-id="research-brief"]');
   await wait('#detail .detail-title:has-text("Research brief")');
-  await Promise.all([child.waitForEvent('close'), child.click('#sidebar-popout')]);
+  await dock(child);
   await wait('#workspace.sidebars-right .prompt-card[data-id="research-brief"][aria-current=true]');
   assert.equal(await get('#search').inputValue(), 'Research brief');
   await click('#clear-search');
@@ -192,9 +255,16 @@ async function exercise(page, browser, client) {
   await page.keyboard.press('Escape');
   await click('#new-prompt');
   await get('#prompt-editor [name=title]').fill('Garden notes');
+  await get('#prompt-editor [name=folderId]').selectOption('');
   await get('.text-editor').fill('List three plants for a sunny balcony.');
+  await get('#search').fill('Research brief');
   await click('#tab-template');
   await get('.text-editor').fill('Draft a short gardening question.');
+  await click('#clear-search');
+  await click('#tab-prompt');
+  assert.equal(await get('.text-editor').inputValue(), 'List three plants for a sunny balcony.');
+  await click('#tab-template');
+  assert.equal(await get('.text-editor').inputValue(), 'Draft a short gardening question.');
   await click('#prompt-editor [type=submit]');
   await wait('[data-action=edit-prompt]');
   await click('#tab-prompt');
@@ -215,6 +285,11 @@ async function exercise(page, browser, client) {
   await action('close-history');
   await action('favorite');
   await wait('[data-action=favorite][aria-pressed=true]');
+  await showTree();
+  const unfiled = folderButton('');
+  assert.equal(await unfiled.locator('.nav-count').innerText(), '1');
+  if (await unfiled.getAttribute('aria-expanded') === 'false') await unfiled.click();
+  await wait('.prompt-card:has-text("Garden notes")');
   await click('#prompt-more');
   await page.getByRole('menuitem', { name: 'Move to Trash…' }).click();
   await submit();
@@ -226,6 +301,12 @@ async function exercise(page, browser, client) {
   await zoom.selectOption('80%');
   await click('#mode-switch');
   await wait('#mode-switch[aria-pressed=true]');
+  await click('#collection-toggle');
+  await wait('#sidebar.open');
+  await click('#library-more');
+  await wait('#library-actions #export');
+  assert.equal(await get('#sidebar').isVisible(), false);
+  await page.keyboard.press('Escape');
   assert.equal(await get('#prompt-mode').getAttribute('aria-pressed'), 'false');
   await click('#new-prompt');
   await get('#form-dialog [name=title]').fill('The rooftop garden');
@@ -424,6 +505,7 @@ async function exercise(page, browser, client) {
   if (browser) assert.equal(await get('html').getAttribute('data-theme'), null);
   await get('#theme-toggle').click({ modifiers: ['Shift'] });
   assert.equal(await get('html').getAttribute('data-theme'), null);
+  await click('#library-more');
   await click('#sidebar-position');
   await wait('#workspace:not(.sidebars-right)');
   const sidebar = await popOut();
@@ -438,7 +520,7 @@ async function exercise(page, browser, client) {
   await get('#themes-dialog').waitFor({ state: 'hidden' });
   await sidebar.waitForSelector('html[data-custom-theme="' + ids[0] + '"]');
   await sidebar.close();
-  await wait('#workspace:not(.sidebars-right) #sidebar-popout');
+  await wait('#workspace:not(.sidebars-right) #library-more');
   const list = await get('.collection').boundingBox();
   assert.ok(list.x + list.width <= (await get('#detail').boundingBox()).x + 1);
   const reopened = await popOut();
@@ -446,7 +528,7 @@ async function exercise(page, browser, client) {
   await wait('#prompt-editor');
   const draftTitle = get('#prompt-editor [name=title]');
   await draftTitle.fill('Unsaved while detached');
-  await Promise.all([reopened.waitForEvent('close'), reopened.click('#sidebar-popout')]);
+  await dock(reopened);
   assert.equal(await draftTitle.inputValue(), 'Unsaved while detached');
   await draftTitle.fill('');
   await action('cancel-editor');
@@ -455,54 +537,101 @@ async function exercise(page, browser, client) {
       buffer: Buffer.from([123, 34, 255, 34, 58, 49, 125]) });
     await wait('#notification:has-text("valid UTF-8 JSON")');
     await page.route('**/api/library', route => route.abort());
+    await click('#library-more');
     await click('#export');
     await wait('#notification:has-text("Could not reach")');
     await page.unroute('**/api/library');
     const pending = page.waitForEvent('download');
+    await click('#library-more');
     await click('#export');
     const file = await (await pending).path();
     const backup = JSON.parse(await readFile(file));
     assert.equal(backup.prompts.length, 7);
     assert.equal(backup.stories.length, 1);
-    await get('#import-file').setInputFiles(file);
+    await click('#library-more');
+    const chooser = page.waitForEvent('filechooser');
+    await click('#import');
+    await (await chooser).setFiles(file);
     await click('[value=replace]');
     await submit();
     await wait('.dialog-error:has-text("Confirm replacement")');
     await click('[name=confirm]');
     await submit();
     await wait('#notification:has-text("Library imported")');
-    await openLibrary();
+    await showTree();
+    await click('#filters-toggle');
     await action('new-category');
     await get('#form-dialog [name=name]').fill('Études');
     await get('[name=color][value=teal]').check();
     await submit();
+    await get('#form-dialog').waitFor({ state: 'hidden' });
+    await click('#filters-toggle');
     await wait('[data-kind=category]:has-text("Études")');
+    await click('[data-kind=category][data-id=research]');
+    assert.deepEqual((await get('.card-title').allTextContents()).sort(), ['Explain a tricky concept', 'Research brief']);
+    await showTree();
     await action('new-folder');
     await get('#form-dialog [name=name]').fill('Café notes');
     await submit();
     const folder = get('.folder-row:has-text("Café notes")');
     const brief = get('.prompt-card[data-id="research-brief"]');
+    await folder.waitFor();
+    if (await work.getAttribute('aria-expanded') === 'false') await work.click();
     await brief.dragTo(folder);
     await wait('#notification:has-text("Prompt moved to Café notes")');
-    await folder.locator('[data-kind=folder]').click();
-    await wait('#collection-count:has-text("1 prompt")');
+    assert.equal(await folder.locator('.nav-count').innerText(), '1');
+    assert.equal(await work.locator('.nav-count').innerText(), '3');
+    const destination = folder.locator('[data-kind=folder]');
+    await destination.press('ArrowLeft');
+    assert.equal(await brief.count(), 0);
+    await destination.press('ArrowRight');
     await brief.click();
+    await get('#search').fill('Research brief');
+    // The drop targets in search results appear only after the drag starts.
+    const start = await brief.boundingBox();
+    await page.mouse.move(start.x + 20, start.y + 15);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(start.x + 20, start.y + 35, { steps: 4 });
+      const root = get('#drop-folders [data-drop=""]');
+      await root.waitFor();
+      const end = await root.boundingBox();
+      await page.mouse.move(end.x + 20, end.y + 15, { steps: 6 });
+    } finally {
+      await page.mouse.up();
+    }
+    await wait('#notification:has-text("Prompt moved to library root")');
+    await click('#clear-search');
+    assert.equal(await unfiled.locator('.nav-count').innerText(), '2');
+    await brief.press('Shift+F10');
+    await page.getByRole('menuitem', { name: 'Move to folder…' }).click();
+    await get('#form-dialog [name=folderId]').selectOption({ label: 'Café notes' });
+    await submit();
+    await get('#form-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await folder.locator('.nav-count').innerText(), '1');
+    assert.equal(await unfiled.locator('.nav-count').innerText(), '1');
     await action('pin');
     await wait('[data-action=pin][aria-pressed=true]');
     await navigate('pinned');
     await brief.waitFor();
+    assert.equal(await get('.prompt-card').count(), 2);
     await navigate('all');
+    await click('#filters-toggle');
     await get('#sort').selectOption('title');
+    if (await get('#filters').isVisible()) await page.keyboard.press('Escape');
     const titles = await get('.prompt-card .card-title').allTextContents();
+    assert.equal(titles.length, 7);
     assert.deepEqual(titles.slice(0, 2), ['Research brief', 'Thoughtful editor']);
     assert.deepEqual(titles.slice(2), await page.evaluate(list => list.sort((a, b) => a.localeCompare(b)), titles.slice(2)));
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
     await get('html').evaluate(el => { el.style.fontSize = '125%'; });
     for (const width of [1280, 900, 480]) {
       await page.setViewportSize({ width, height: 720 });
+      if (!await get('#search').isVisible()) await click('#sidebar-toggle');
       await checkWidth(width);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(await get('#search').evaluate(input => input.clientWidth >= 60));
+      if (await get('#sidebar-toggle[aria-expanded=true]').isVisible()) await page.keyboard.press('Escape');
       await click('#themes-button');
       await checkWidth('theme cards at ' + width);
       assert.ok(await cards.first().evaluate(card => card.clientWidth <= card.parentElement.clientWidth));
@@ -512,16 +641,18 @@ async function exercise(page, browser, client) {
     for (const width of [800, 960]) {
       await page.setViewportSize({ width, height: 720 });
       for (let side = 0; side < 2; side++) {
-        const rows = await page.locator('.sidebar-footer button').evaluateAll(buttons =>
-          buttons.map(button => button.getBoundingClientRect().top));
-        assert.equal(new Set(rows).size, 1, 'Footer wraps at ' + width);
+        await click('#library-more');
+        const bounds = await get('#library-actions').boundingBox();
+        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'Clipped menu at ' + width);
         await click('#sidebar-position');
       }
     }
     await page.setViewportSize({ width: 375, height: 660 });
+    if (!await get('#search').isVisible()) await click('#sidebar-toggle');
     await get('#search').fill('nonexistent title');
     await click('#new-prompt');
     await action('cancel-editor');
+    if (!await get('#search').isVisible()) await click('#sidebar-toggle');
     await wait('#prompt-list h2:has-text("No matches")');
     await click('#clear-search');
     await brief.click();
@@ -531,6 +662,8 @@ async function exercise(page, browser, client) {
     await wait('.fill-value');
     await page.keyboard.press('Escape');
     await click('#sidebar-toggle');
+    await wait('#search');
+    assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'true');
     await page.keyboard.press('Escape');
     assert.equal(await get('#sidebar-toggle').getAttribute('aria-expanded'), 'false');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);

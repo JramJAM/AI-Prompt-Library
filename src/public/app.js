@@ -15,7 +15,6 @@ const option = (value, label, selected) => `<option value="${html(value ?? '')}"
 const current = (prompt, field = 'prompt') => prompt[field].at(-1).text;
 const fieldLabel = field => field === 'template' ? 'Template' : 'Prompt';
 const colors = ['violet', 'blue', 'teal', 'amber', 'rose', 'slate'];
-const categoryIcons = { violet: 'file', blue: 'code', teal: 'list', amber: 'search', rose: 'file', slate: 'file' };
 const labelDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const versionDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const workspace = $('#workspace');
@@ -29,7 +28,8 @@ let library;
 let byFolder = new Map();
 let byCategory = new Map();
 let searchIndex = new Map();
-let view = { kind: 'all', id: null };
+let view = { kind: 'tree', id: null };
+let currentFolder = null;
 let selectedId = null;
 let activeTab = 'prompt';
 let draft = null;
@@ -37,6 +37,8 @@ let historyView = null;
 let saving = false;
 let dragged = null;
 let sidebarOpener = null;
+let panelOpener = null;
+let searchSelection = null;
 let toastTimer;
 let refreshing = false;
 let refreshFailed = false;
@@ -44,14 +46,13 @@ let browserStopped = false;
 let storyDirty = false;
 let busyForm = false;
 const offline = location.protocol === 'library:';
-const collapsed = new Set();
+const expanded = new Set();
 
 for (const element of document.querySelectorAll('[data-icon]')) {
   element.insertAdjacentHTML('afterbegin', icon(element.dataset.icon));
 }
 
-if (/Mac/i.test(navigator.platform)) $('#search-shortcut').textContent = '⌘ K';
-
+search.title = /Mac/i.test(navigator.platform) ? 'Search (⌘ K)' : 'Search (Ctrl+K)';
 const sidebarPositionKey = 'prompt-library.sidebar-position';
 const sidebarPositionButton = $('#sidebar-position');
 
@@ -145,17 +146,25 @@ function folderTree() {
     const branch = children.get(node.folder.id) ?? [];
     tree.push({ ...node, hasChildren: branch.length > 0 });
     for (let i = branch.length - 1; i >= 0; i -= 1) {
-      pending.push({ folder: branch[i], depth: node.depth + 1, visible: node.visible && !collapsed.has(node.folder.id) });
+      pending.push({ folder: branch[i], depth: node.depth + 1, visible: node.visible && expanded.has(node.folder.id) });
     }
   }
   return tree;
 }
 
 function adopt(next) {
+  const previous = library?.prompts.find(prompt => prompt.id === selectedId);
   library = next;
   byFolder = new Map(next.folders.map(folder => [folder.id, folder]));
   byCategory = new Map(next.categories.map(category => [category.id, category]));
-  if ((view.kind === 'folder' && !byFolder.has(view.id)) || (view.kind === 'category' && !byCategory.has(view.id))) view = { kind: 'all', id: null };
+  if ((view.kind === 'folder' && !byFolder.has(view.id)) || (view.kind === 'category' && !byCategory.has(view.id))) view = { kind: 'tree', id: null };
+  if (!byFolder.has(currentFolder)) currentFolder = null;
+  for (const id of expanded) if (id && !byFolder.has(id)) expanded.delete(id);
+  const selected = next.prompts.find(prompt => prompt.id === selectedId);
+  if (selected && selected.folderId !== previous?.folderId) {
+    currentFolder = selected.folderId;
+    revealFolder(currentFolder);
+  }
   searchIndex = new Map(next.prompts.map(prompt => {
     const content = [prompt.title, byCategory.get(prompt.categoryId)?.name, ...folderPath(prompt.folderId).map(folder => folder.name)];
     for (const field of ['prompt', 'template']) for (const version of prompt[field]) content.push(version.text);
@@ -176,55 +185,89 @@ function navRow(label, kind, id, symbol, count, extras = '') {
 
 function renderNavigation() {
   const counts = new Map();
-  let favorites = 0;
-  let pinned = 0;
   const active = library.prompts.filter(prompt => !prompt.trashedAt);
-  for (const prompt of active) {
-    favorites += Number(prompt.favorite);
-    pinned += Number(prompt.pinned);
-    counts.set(prompt.categoryId, 1 + (counts.get(prompt.categoryId) ?? 0));
-  }
+  for (const prompt of active) counts.set(prompt.categoryId, 1 + (counts.get(prompt.categoryId) ?? 0));
   const categories = library.categories.map(category => navRow(category.name, 'category', category.id,
     `<span class="category-dot tone-${category.color}"></span>`, counts.get(category.id) ?? 0)).join('');
-  const folders = folderTree().filter(node => node.visible).map(({ folder, depth, hasChildren }) => {
-    const active = !search.value.trim() && view.kind === 'folder' && view.id === folder.id;
-    const open = !collapsed.has(folder.id);
-    const toggle = hasChildren ? iconButton(`${open ? 'Collapse' : 'Expand'} ${folder.name}`, 'toggle-folder', open ? 'chevron-down' : 'chevron-right', 'small folder-toggle', `aria-expanded="${open}" data-id="${folder.id}"`) : '';
-    return `<div class="nav-row folder-row depth-${Math.min(depth, 5)}${active ? ' active' : ''}" data-drop="${folder.id}">
-      ${toggle}${choice(folder.name, 'folder', folder.id, icon('folder'), undefined, `draggable="true" data-drag="folder" title="${html(folderPath(folder.id).map(item => item.name).join(' / '))}"`)}
-      ${iconButton(`Edit folder ${folder.name}`, 'edit-folder', 'edit', 'small row-action', `data-id="${folder.id}"`)}
-    </div>`;
-  }).join('');
+  $('#filter-options').innerHTML = `
+    ${navRow('Pinned', 'pinned', null, icon('pin'), active.filter(prompt => prompt.pinned).length)}
+    <div class="nav-heading"><h2>Categories</h2>${iconButton('New category', 'new-category', 'plus', 'small')}</div>
+    ${categories || '<p class="nav-empty">No categories yet</p>'}`;
+  $('#trash-count').textContent = library.prompts.length - active.length;
+  $('[data-action="show-selected"]').disabled = !active.some(prompt => prompt.id === selectedId);
+}
 
-  $('#navigation').innerHTML = `<section class="nav-group" data-section="library"><div class="nav-heading"><h2>Library</h2></div>
-    ${navRow('All prompts', 'all', null, icon('library'), active.length, 'data-drop=""')}
-    ${navRow('Favorites', 'favorite', null, icon('star'), favorites)}
-    ${navRow('Pinned', 'pinned', null, icon('pin'), pinned)}
-    ${navRow('Trash', 'trash', null, icon('trash'), library.prompts.length - active.length)}
-    </section><section class="nav-group" data-section="categories"><div class="nav-heading"><h2>Categories</h2>${iconButton('New category', 'new-category', 'plus', 'small')}</div>
-    ${categories || '<p class="nav-empty">No categories yet</p>'}
-    </section><section class="nav-group" data-section="folders"><div class="nav-heading"><h2>Folders</h2>${iconButton('New folder', 'new-folder', 'plus', 'small')}</div>
-    ${folders || '<p class="nav-empty">No folders yet</p>'}</section>`;
+function revealFolder(id) {
+  if (id === null) expanded.add(null);
+  for (const folder of folderPath(id)) expanded.add(folder.id);
+}
+
+function isTree() {
+  return view.kind === 'tree' && !search.value.trim();
+}
+
+function promptRow(prompt) {
+  const title = html(prompt.title);
+  const pin = prompt.pinned ? `<span class="pin" role="img" aria-label="Pinned">${icon('pin')}</span>` : '';
+  const row = `<button type="button" class="prompt-card" data-action="open-prompt" data-id="${prompt.id}" title="${title}"
+    ${prompt.trashedAt ? '' : 'data-drag="prompt" draggable="true"'} aria-current="${selectedId === prompt.id}">
+    <span class="card-title">${title}</span>${pin}</button>`;
+  if (!search.value.trim()) return row;
+  return `<div class="search-result">${row}${iconButton(`Copy main prompt: ${prompt.title}`, 'copy-result', 'copy', '', `data-id="${prompt.id}"`)}</div>`;
+}
+
+function folderRow(folder, count) {
+  const { id, name } = folder;
+  const open = expanded.has(id);
+  const path = id ? folderPath(id).map(item => item.name).join(' / ') : name;
+  const symbol = icon(open ? 'chevron-down' : 'chevron-right') + icon(open ? 'folder-open' : 'folder');
+  const drag = id ? 'draggable="true" data-drag="folder"' : '';
+  const menu = id ? iconButton(`Actions for ${name}`, 'folder-menu', 'more', 'small row-action', 'aria-haspopup="menu" aria-expanded="false"') : '';
+  return `<div class="nav-row folder-row" data-drop="${id ?? ''}">
+    ${choice(name, 'folder', id, symbol, count, `${drag} aria-expanded="${open}" title="${html(path)}"`)}
+    ${menu}</div>`;
+}
+
+function treeContents(prompts) {
+  const folders = folderTree();
+  const direct = new Map();
+  for (const prompt of prompts) {
+    if (!direct.has(prompt.folderId)) direct.set(prompt.folderId, []);
+    direct.get(prompt.folderId).push(prompt);
+  }
+  // Roll up each branch once, including prompts hidden in collapsed subfolders.
+  const counts = new Map([...direct].map(([id, items]) => [id, items.length]));
+  for (let i = folders.length - 1; i >= 0; i--) {
+    const { id, parentId } = folders[i].folder;
+    if (parentId) counts.set(parentId, (counts.get(parentId) ?? 0) + (counts.get(id) ?? 0));
+  }
+  if (direct.has(null)) folders.push({ folder: { id: null, name: 'Unfiled' }, depth: 0, visible: true });
+
+  const rows = [
+    navRow('All prompts', 'all', null, icon('library'), prompts.length, 'data-drop=""'),
+    navRow('Favorites', 'favorite', null, icon('star'), prompts.filter(prompt => prompt.favorite).length),
+    `<div class="nav-heading"><h2>Folders</h2>${iconButton('New folder', 'new-folder', 'folder-plus')}</div>`,
+  ];
+  let level = 0;
+  for (const { folder, depth, visible, hasChildren } of folders) {
+    if (!visible) continue;
+    while (level > depth) { rows.push('</div>'); level--; }
+    const count = counts.get(folder.id) ?? 0;
+    rows.push(folderRow(folder, count));
+    if (!expanded.has(folder.id)) continue;
+    rows.push(`<div class="tree-group" role="group" aria-label="${html(folder.name)}">`);
+    level++;
+    for (const prompt of direct.get(folder.id) ?? []) rows.push(promptRow(prompt));
+    if (!count && !hasChildren) {
+      rows.push(button('Add a prompt', 'add-here', 'plus', 'button quiet', `data-id="${folder.id}"`));
+    }
+  }
+  rows.push('</div>'.repeat(level));
+  if (!folders.length) rows.push('<p class="nav-empty">Use New to add your first prompt, or create a folder.</p>');
+  return rows.join('');
 }
 
 let includeSubfolders = false;
-
-function folderOverview() {
-  if (view.kind !== 'folder' || search.value.trim()) return '';
-  const counts = new Map();
-  for (const prompt of library.prompts) {
-    if (prompt.trashedAt) continue;
-    const path = folderPath(prompt.folderId);
-    const index = path.findIndex(folder => folder.id === view.id);
-    const child = index >= 0 && path[index + 1];
-    if (child) counts.set(child.id, (counts.get(child.id) ?? 0) + 1);
-  }
-  const children = library.folders.filter(folder => folder.parentId === view.id).sort((a,b) => a.name.localeCompare(b.name));
-  if (!children.length) return '';
-  return `<section class="folder-overview"><h2 class="list-heading">Subfolders</h2>${children.map(folder =>
-    `<button class="nav-link" data-action="navigate" data-kind="folder" data-id="${folder.id}">${icon('folder')}<span class="nav-name">${html(folder.name)}</span><span class="nav-count" title="Prompts including descendants">${counts.get(folder.id) ?? 0}</span></button>`
-  ).join('')}<label class="whitespace-toggle"><input type="checkbox" id="include-subfolders" ${includeSubfolders ? 'checked' : ''}> Include subfolders</label></section>`;
-}
 
 function visiblePrompts() {
   const terms = search.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -248,34 +291,29 @@ function renderList(prompts = visiblePrompts()) {
   const query = search.value.trim();
   const name = { all: 'All prompts', trash: 'Trash', favorite: 'Favorites', pinned: 'Pinned' }[view.kind] ??
     (view.kind === 'folder' ? byFolder : byCategory).get(view.id)?.name;
-  $('#collection-title').textContent = query ? 'Search results' : name;
-  $('#collection-count').textContent = `${prompts.length} ${query ? (prompts.length === 1 ? 'match' : 'matches') : (prompts.length === 1 ? 'prompt' : 'prompts')}`;
+  const count = `${prompts.length} ${query ? (prompts.length === 1 ? 'match' : 'matches') : (prompts.length === 1 ? 'prompt' : 'prompts')}`;
+  $('#collection-count').textContent = count;
   $('#collection-count').setAttribute('aria-busy', 'false');
-  const card = prompt => {
-    const category = byCategory.get(prompt.categoryId);
-    const tone = category?.color ?? 'slate';
-    const excerpt = current(prompt).trimStart().slice(0, 400).replace(/\s+/g, ' ') || 'Empty prompt';
-    const cardButton = `<button type="button" class="prompt-card" data-action="open-prompt" data-id="${prompt.id}" ${prompt.trashedAt ? '' : 'data-drag="prompt" draggable="true"'} aria-current="${selectedId === prompt.id}">
-      <span class="card-content"><span class="card-title">${html(prompt.title)}</span>
-        <span class="card-preview">${html(excerpt.slice(0, 200))}</span></span>
-      <span class="card-icons">
-        ${prompt.pinned ? '<span role="img" aria-label="Pinned">' + icon('pin') + '</span>' : ''}
-        ${prompt.favorite ? '<span role="img" aria-label="Favorite">' + icon('star') + '</span>' : ''}
-        <span role="img" title="${html(category?.name ?? 'Uncategorized')}" aria-label="${html(category?.name ?? 'Uncategorized')}">${icon(categoryIcons[tone])}</span>
-      </span></button>`;
-    if (!query) return cardButton;
-    return `<div class="search-result">${cardButton}${iconButton(`Copy main prompt: ${prompt.title}`, 'copy-result', 'copy', '', `data-id="${prompt.id}"`)}</div>`;
-  };
-  $('#prompt-list').innerHTML = prompts.length ? prompts.map(card).join('') : `<div class="blank-state">
-    <span class="blank-icon">${icon(query ? 'search' : 'file')}</span><h2>${query ? 'No matches' : view.kind === 'trash' ? 'Trash is empty' : 'No prompts here'}</h2><p>${query ? 'Try a different search.' : view.kind === 'trash' ? 'Deleted prompts can be restored here for 30 days.' : 'Create a prompt or choose another collection.'}</p></div>`;
-  $('#prompt-list').insertAdjacentHTML('afterbegin', folderOverview());
-  $('#include-subfolders')?.addEventListener('change', event => {
-    includeSubfolders = event.target.checked;
-    render();
-    $('#include-subfolders')?.focus();
-  });
+  const list = $('#prompt-list');
+  if (isTree()) {
+    list.innerHTML = treeContents(prompts);
+  } else {
+    const heading = query ? (view.kind === 'trash' ? 'Search in Trash' : 'Search results') : name;
+    const subfolders = !query && view.kind === 'folder' && library.folders.some(folder => folder.parentId === view.id);
+    const empty = `<div class="blank-state"><span class="blank-icon">${icon(query ? 'search' : 'file')}</span>
+      <h2>${query ? 'No matches' : view.kind === 'trash' ? 'Trash is empty' : 'No prompts here'}</h2>
+      <p>${query ? 'Try a different search.' : view.kind === 'trash' ? 'Deleted prompts can be restored here for 30 days.' : 'Create a prompt or choose another collection.'}</p></div>`;
+    list.innerHTML = `<div class="list-heading"><h2 title="${html(heading)}">${html(heading)}</h2>
+      <span class="nav-count">${prompts.length}</span>${button('Folders', 'show-tree', 'back', 'button quiet')}</div>
+      ${subfolders ? `<label class="whitespace-toggle"><input type="checkbox" id="include-subfolders" ${includeSubfolders ? 'checked' : ''}> Include subfolders</label>` : ''}
+      ${prompts.length ? prompts.map(promptRow).join('') : empty}`;
+    $('#include-subfolders')?.addEventListener('change', event => {
+      includeSubfolders = event.target.checked;
+      render();
+      $('#include-subfolders').focus();
+    });
+  }
   $('#clear-search').hidden = !search.value;
-  $('#search-shortcut').hidden = Boolean(search.value);
 }
 
 function tabs(mode) {
@@ -344,18 +382,21 @@ function renderDetail() {
   text.append(content.slice(offset));
 }
 
-function render({ reselect = true } = {}) {
+function render({ reveal = true } = {}) {
   closeContextMenu();
   if (!library) return;
   if (storyMode) return renderStories();
   const prompts = visiblePrompts();
-  if (reselect && !draft && !prompts.some(prompt => prompt.id === selectedId)) {
+  const reselect = !draft && !prompts.some(prompt => prompt.id === selectedId);
+  if (reselect) {
     selectedId = prompts[0]?.id ?? null;
+    if (reveal && isTree() && prompts.length) revealFolder(prompts[0].folderId);
     activeTab = 'prompt';
   }
   renderNavigation();
   renderList(prompts);
   renderDetail();
+  if (reselect && isTree()) $('.prompt-card[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
 function selectField(name, options, focus = '') {
@@ -369,12 +410,14 @@ function folderOptions(selected, exclude = null) {
 
 function startEdit(isNew, duplicate = false, location = view) {
   if (!discardDraft()) return;
+  searchSelection = null;
   const prompt = isNew ? null : library.prompts.find(item => item.id === selectedId);
   if (!isNew && !prompt) return;
   if (isNew) activeTab = 'prompt';
   const fields = prompt
     ? { title: prompt.title, folderId: prompt.folderId, categoryId: prompt.categoryId, prompt: current(prompt), template: current(prompt, 'template') }
-    : { title: '', folderId: location.kind === 'folder' ? location.id : null, categoryId: location.kind === 'category' ? location.id : null, prompt: '', template: '' };
+    : { title: '', folderId: location.kind === 'folder' ? location.id : location.kind === 'tree' ? currentFolder : null,
+        categoryId: location.kind === 'category' ? location.id : null, prompt: '', template: '' };
   if (duplicate) fields.title = prompt.title.slice(0, 113) + ' (copy)';
   draft = { id: duplicate ? null : prompt?.id ?? null, fields, initial: { ...fields } };
   closeSidebar();
@@ -431,11 +474,11 @@ function renderEditor() {
       selectedId = result.id;
       recovery.clear('prompt');
       draft = null;
-      if (!visiblePrompts().some(prompt => prompt.id === selectedId)) {
-        view = { kind: 'all', id: null };
-        search.value = '';
-      }
+      if (!visiblePrompts().some(prompt => prompt.id === selectedId)) resetTree();
+      currentFolder = fields.folderId;
+      revealFolder(currentFolder);
       render();
+      $('.prompt-card[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
       $('[data-action="edit-prompt"]', detail)?.focus();
       notify(created ? 'Prompt created' : 'Prompt saved');
     } catch (error) {
@@ -640,7 +683,7 @@ function openCategory(id) {
   });
 }
 
-function openFolder(id, parentId = view.kind === 'folder' ? view.id : null) {
+function openFolder(id, parentId = null) {
   const folder = byFolder.get(id);
   const parent = folder ? folder.parentId : parentId;
   openForm({
@@ -652,9 +695,12 @@ function openFolder(id, parentId = view.kind === 'folder' ? view.id : null) {
     onSubmit: async data => {
       const result = await change('saveFolder', id, { name: data.get('name'), parentId: data.get('parentId') || null });
       if (!result) return;
-      for (const ancestor of folderPath(result.id)) collapsed.delete(ancestor.id);
+      resetTree();
+      currentFolder = result.id;
+      revealFolder(currentFolder);
       closeDialog(formDialog);
       render();
+      $(`.folder-row[data-drop="${result.id}"] .nav-link`)?.focus();
       notify(folder ? 'Folder saved' : 'Folder created');
     },
   });
@@ -865,8 +911,11 @@ async function importLibrary(file) {
       const result = await change('import', null, { library: incoming, mode: data.get('mode'), confirm: data.has('confirm') });
       if (!result) return;
       closeDialog(formDialog);
-      view = { kind: 'all', id: null };
-      search.value = '';
+      resetTree();
+      if (data.get('mode') === 'replace') {
+        expanded.clear();
+        currentFolder = selectedId = null;
+      }
       render();
       notify('Library imported');
     },
@@ -878,28 +927,78 @@ async function importLibrary(file) {
   });
 }
 
+function closePanel(restore = false) {
+  if (!panelOpener) return;
+  const trigger = panelOpener;
+  panelOpener = null;
+  $('#' + trigger.getAttribute('aria-controls')).hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restore) trigger.focus({ preventScroll: true });
+}
+
 function closeSidebar() {
+  closePanel();
   sidebar.classList.remove('open');
-  delete sidebar.dataset.group;
+  workspace.classList.remove('library-open');
   sidebarOpener?.setAttribute('aria-expanded', 'false');
   sidebarOpener = null;
 }
 
+function resetTree() {
+  view = { kind: 'tree', id: null };
+  search.value = '';
+  searchSelection = null;
+}
+
+function showTree(action) {
+  resetTree();
+  const selected = library.prompts.find(item => item.id === selectedId && !item.trashedAt);
+  if (action === 'expand-all') {
+    expanded.add(null);
+    for (const folder of library.folders) expanded.add(folder.id);
+  } else if (action === 'collapse-all') {
+    expanded.clear();
+    currentFolder = null;
+  } else if (selected) {
+    revealFolder(selected.folderId);
+    currentFolder = selected.folderId;
+  }
+  render({ reveal: action !== 'collapse-all' });
+  const row = action === 'show-selected' && $('.prompt-card[aria-current="true"]');
+  (row || $('#prompt-list .nav-link')).focus();
+}
+
+function toggleFolder(id) {
+  if (expanded.has(id)) {
+    expanded.delete(id);
+    if (currentFolder === id || folderPath(currentFolder).some(folder => folder.id === id)) currentFolder = null;
+  } else {
+    expanded.add(id);
+    currentFolder = id;
+  }
+  renderList();
+  $(`.folder-row[data-drop="${id ?? ''}"] .nav-link`).focus();
+}
+
 function activateView(kind, id) {
-  if (!discardDraft()) return;
+  if (!library || !discardDraft()) return;
   view = { kind, id };
   search.value = '';
+  searchSelection = null;
   workspace.classList.remove('show-detail');
-  for (const folder of folderPath(id)) collapsed.delete(folder.id);
   closeSidebar();
   render();
-  ($('.prompt-card') ?? $('#collection-toggle')).focus();
+  $('#prompt-list').scrollTop = 0;
+  ($('[data-action="show-tree"]') ?? $('.prompt-card') ?? search).focus();
 }
 
 function openPrompt(id) {
   if (!discardDraft()) return false;
   if (selectedId !== id) activeTab = 'prompt';
   selectedId = id;
+  searchSelection = null;
+  currentFolder = library.prompts.find(prompt => prompt.id === id).folderId;
+  revealFolder(currentFolder);
   workspace.classList.add('show-detail');
   detail.scrollTop = 0;
   closeSidebar();
@@ -950,7 +1049,17 @@ async function activate(target) {
       await refresh();
       break;
     case 'navigate':
-      activateView(kind, id);
+      if (kind === 'folder' && target.closest('.folder-row')) toggleFolder(id);
+      else activateView(kind, id);
+      break;
+    case 'show-tree':
+    case 'show-selected':
+    case 'expand-all':
+    case 'collapse-all':
+      if (library) showTree(action);
+      break;
+    case 'add-here':
+      startEdit(true, false, { kind: 'folder', id });
       break;
     case 'open-prompt':
       openPrompt(id);
@@ -966,12 +1075,6 @@ async function activate(target) {
     case 'new-folder':
     case 'edit-folder':
       openFolder(id);
-      break;
-    case 'toggle-folder':
-      if (collapsed.has(id)) collapsed.delete(id);
-      else collapsed.add(id);
-      renderNavigation();
-      $(`[data-action="toggle-folder"][data-id="${id}"]`)?.focus();
       break;
     case 'edit-prompt':
       startEdit(false);
@@ -1093,25 +1196,60 @@ historyDialog.addEventListener('change', event => {
 
 function updateSearch() {
   if (!draft && library) workspace.classList.remove('show-detail');
+  if (!storyMode && !draft && search.value.trim()) {
+    searchSelection ??= { selectedId, activeTab };
+  } else if (searchSelection) {
+    ({ selectedId, activeTab } = searchSelection);
+    searchSelection = null;
+  }
   render();
+  if (search.value.trim()) $('#prompt-list').scrollTop = 0;
+  else $('.prompt-card[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
 search.addEventListener('input', updateSearch);
 $('#clear-search').addEventListener('click', () => { search.value = ''; updateSearch(); search.focus(); });
-$('#sort').addEventListener('change', () => { if (library) renderList(); });
-for (const trigger of document.querySelectorAll('[aria-controls="sidebar"]')) {
+$('#sort').addEventListener('change', () => {
+  if (library) renderList();
+  closePanel(true);
+});
+
+for (const trigger of [$('#library-more'), $('#filters-toggle')]) {
+  const panel = $('#' + trigger.getAttribute('aria-controls'));
   trigger.addEventListener('click', () => {
-    if (trigger.ownerDocument !== sidebar.ownerDocument) sidebar.ownerDocument.defaultView.focus();
-    const wasOpen = sidebarOpener === trigger;
-    closeSidebar();
+    const wasOpen = panelOpener === trigger;
+    if (storyMode) closeSidebar();
+    else closePanel();
     if (wasOpen) return;
-    sidebarOpener = trigger;
+    panelOpener = trigger;
     trigger.setAttribute('aria-expanded', 'true');
-    sidebar.dataset.group = trigger.dataset.group ?? 'all';
+    panel.hidden = false;
+    panel.scrollTop = 0;
+    const first = [...panel.querySelectorAll('button:enabled, select')].find(item => item.getClientRects().length);
+    first?.focus({ preventScroll: true });
+  });
+  panel.addEventListener('click', event => {
+    if (event.target.closest('button')) closePanel(true);
+  }, true);
+}
+
+function openSidebar(trigger) {
+  closeSidebar();
+  sidebarOpener = trigger;
+  trigger.setAttribute('aria-expanded', 'true');
+  if (storyMode) {
     sidebar.classList.add('open');
-    const group = $('[data-section="' + sidebar.dataset.group + '"]', sidebar) ?? $('#navigation');
-    $('#navigation').scrollTop = 0;
-    ($('[aria-current="page"]', group) ?? $('button', group) ?? $('#close-sidebar')).focus();
+    ($('#navigation [aria-current="page"]') ?? $('#navigation button') ?? $('#close-sidebar')).focus();
+  } else {
+    workspace.classList.add('library-open');
+    search.focus();
+  }
+}
+
+for (const trigger of [$('#sidebar-toggle'), $('#collection-toggle')]) {
+  trigger.addEventListener('click', () => {
+    if (sidebarOpener === trigger) dismissSidebar();
+    else openSidebar(trigger);
   });
 }
 function dismissSidebar() {
@@ -1121,13 +1259,13 @@ function dismissSidebar() {
 }
 $('#close-sidebar').addEventListener('click', dismissSidebar);
 function dismissOutside(event) {
-  // Leave drop targets available when starting a drag from the index.
-  if (sidebarOpener && !event.target.closest('#sidebar, [aria-controls="sidebar"], .prompt-card, dialog, .context-menu')) closeSidebar();
+  const target = event.target;
+  if (target.closest('dialog, .context-menu')) return;
+  if (panelOpener && !target.closest('.library-panel, #filters-toggle, #library-more')) closePanel();
+  const inside = storyMode ? '#sidebar, #collection-toggle' : '.collection, #sidebar-toggle';
+  if (sidebarOpener && !target.closest(inside)) closeSidebar();
 }
-// Open the drop targets without interrupting a drag from the index.
-$('#folders-toggle').addEventListener('dragenter', event => {
-  if (dragged && !sidebarOpener) event.currentTarget.click();
-});
+
 let storyMode = false;
 let storyId = null;
 let draggingStep = null;
@@ -1165,7 +1303,6 @@ function renderStories() {
   controls.hidden = !story && !undo;
   controls.replaceChildren();
   $('#clear-search').hidden = !search.value;
-  $('#search-shortcut').hidden = Boolean(search.value);
   $('#navigation').innerHTML = `<div class="nav-heading"><h2>Stories</h2></div>${stories.map(item =>
     `<div class="nav-row ${item === story ? 'active' : ''}"><button class="nav-link" data-story-select="${item.id}" ${item === story ? 'aria-current="page"' : ''}>${icon('file')}<span class="nav-name">${html(item.title)}</span><span class="nav-count">${item.steps.length}</span></button></div>`).join('')}`;
   if (!story) {
@@ -1364,9 +1501,13 @@ function switchMode(stories) {
   closeSidebar();
   $('#mode-switch').setAttribute('aria-pressed', String(storyMode));
   $('#prompt-mode').setAttribute('aria-pressed', String(!storyMode));
-  if (storyMode) $('#collection-title').textContent = 'Stories';
-  $('#new-prompt span').textContent = storyMode ? 'New story' : 'New prompt';
-  search.placeholder = storyMode ? 'Search stories…' : 'Search prompts…';
+  searchSelection = null;
+  $('#collection-toggle').hidden = !storyMode;
+  $('#sidebar-toggle').setAttribute('aria-controls', storyMode ? 'sidebar' : 'prompt-list');
+  $('#new-prompt span').textContent = storyMode ? 'New story' : 'New';
+  $('#new-prompt').title = storyMode ? 'New story' : 'New prompt';
+  $('#new-prompt').setAttribute('aria-label', $('#new-prompt').title);
+  search.placeholder = storyMode ? 'Search stories' : 'Search prompts';
   search.setAttribute('aria-label', storyMode ? 'Search stories' : 'Search prompts');
   detail.setAttribute('aria-label', storyMode ? 'Selected story' : 'Selected prompt');
   render();
@@ -1472,24 +1613,57 @@ $('#import-file').addEventListener('change', event => {
   event.target.value = '';
 });
 
-function handleKey(event) {
-  if (event.key === 'Escape' && sidebarOpener && !document.querySelector('dialog[open]') &&
-      !event.currentTarget.querySelector('.context-menu:not([hidden])')) {
-    dismissSidebar();
-    return;
+function moveInList(event) {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+  const row = event.target;
+  const selector = '.nav-link, .prompt-card, [data-action="add-here"]';
+  if (!row.matches(selector) || !row.closest('#prompt-list')) return;
+  const rows = [...$('#prompt-list').querySelectorAll(selector)];
+  const index = rows.indexOf(row);
+  const open = row.getAttribute('aria-expanded');
+  let destination;
+  switch (event.key) {
+    case 'ArrowUp': destination = rows[index - 1]; break;
+    case 'ArrowDown': destination = rows[index + 1]; break;
+    case 'Home': destination = rows[0]; break;
+    case 'End': destination = rows.at(-1); break;
+    case 'ArrowRight':
+      if (open === 'false') row.click();
+      else if (open === 'true') destination = rows[index + 1];
+      break;
+    case 'ArrowLeft':
+      if (open === 'true') row.click();
+      else destination = row.closest('.tree-group')?.previousElementSibling.querySelector('.nav-link');
+      break;
   }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('dialog[open]')) {
+  event.preventDefault();
+  destination?.focus();
+}
+
+function handleKey(event) {
+  const menu = event.currentTarget.querySelector('.context-menu:not([hidden])');
+  if (document.querySelector('dialog[open]') || menu) return;
+  if (event.key === 'Escape' && panelOpener) {
+    event.preventDefault();
+    closePanel(true);
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     closeSidebar();
     if (search.ownerDocument !== event.currentTarget) search.ownerDocument.defaultView.focus();
+    if (!search.getClientRects().length) openSidebar($('#sidebar-toggle'));
     search.focus();
     search.select();
   } else if (event.key === 'Escape' && event.target === search && search.value) {
+    event.preventDefault();
     search.value = '';
     updateSearch();
+  } else if (event.key === 'Escape' && sidebarOpener) {
+    dismissSidebar();
   } else if (event.target.matches('[role="tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
     event.preventDefault();
     changeTab(event.key === 'Home' ? 'prompt' : event.key === 'End' ? 'template' : activeTab === 'prompt' ? 'template' : 'prompt');
+  } else if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+    moveInList(event);
   }
 }
 
@@ -1499,7 +1673,24 @@ collection.addEventListener('dragstart', event => {
   dragged = { kind: target.dataset.drag, id: target.dataset.id };
   event.dataTransfer.effectAllowed = 'move';
   event.dataTransfer.setData('text/plain', target.dataset.id);
+  if (!isTree()) {
+    // Keep the drag source in the document while offering destinations in flat results.
+    const destinations = $('#drop-folders');
+    destinations.innerHTML = [null, ...folderTree().map(node => node.folder.id)].map(id => {
+      const name = id ? folderPath(id).map(item => item.name).join(' / ') : 'Library root';
+      return `<div class="nav-row" data-drop="${id ?? ''}">${icon('folder')}${html(name)}</div>`;
+    }).join('');
+    destinations.hidden = false;
+  }
 });
+
+function endDrag() {
+  dragged = null;
+  $('.drop-target', collection)?.classList.remove('drop-target');
+  const destinations = $('#drop-folders');
+  destinations.hidden = true;
+  destinations.replaceChildren();
+}
 
 function dropTarget(event) {
   const target = event.target.closest('[data-drop]');
@@ -1510,32 +1701,31 @@ function dropTarget(event) {
   return target;
 }
 
-sidebar.addEventListener('dragover', event => {
+collection.addEventListener('dragover', event => {
   const target = dropTarget(event);
-  $('.drop-target', sidebar)?.classList.remove('drop-target');
+  $('.drop-target', collection)?.classList.remove('drop-target');
   if (!target) return;
   event.preventDefault();
   target.classList.add('drop-target');
   event.dataTransfer.dropEffect = 'move';
 });
 
-sidebar.addEventListener('dragleave', event => {
+collection.addEventListener('dragleave', event => {
   const target = event.target.closest('[data-drop]');
   if (target && !target.contains(event.relatedTarget)) target.classList.remove('drop-target');
 });
 
-sidebar.addEventListener('drop', async event => {
+collection.addEventListener('drop', async event => {
   const target = dropTarget(event);
   if (!target) return;
   event.preventDefault();
   const destination = target.dataset.drop || null;
   const { kind, id } = dragged;
-  dragged = null;
-  target.classList.remove('drop-target');
+  endDrag();
   try {
     const result = kind === 'prompt' ? await change('movePrompt', id, { folderId: destination }) : await change('moveFolder', id, { parentId: destination });
     if (!result) return;
-    for (const folder of folderPath(destination)) collapsed.delete(folder.id);
+    revealFolder(destination);
     render();
     notify(`${kind === 'prompt' ? 'Prompt' : 'Folder'} moved to ${byFolder.get(destination)?.name ?? 'library root'}`);
   } catch (error) {
@@ -1543,10 +1733,7 @@ sidebar.addEventListener('drop', async event => {
   }
 });
 
-collection.addEventListener('dragend', () => {
-  dragged = null;
-  $('.drop-target', sidebar)?.classList.remove('drop-target');
-});
+collection.addEventListener('dragend', endDrag);
 
 function promptCommands(prompt, fromList) {
   const id = prompt.id;
@@ -1570,7 +1757,9 @@ function promptCommands(prompt, fromList) {
         content: `<label class="field">Folder${selectField('folderId', folderOptions(prompt.folderId))}</label>`,
         submit: 'Move prompt',
         onSubmit: async data => {
-          if (!await change('movePrompt', id, { folderId: data.get('folderId') || null })) return;
+          const folderId = data.get('folderId') || null;
+          if (!await change('movePrompt', id, { folderId })) return;
+          revealFolder(folderId);
           closeDialog(formDialog);
           render();
           notify('Prompt moved');
@@ -1607,15 +1796,20 @@ function libraryCommands(target) {
   const nav = target.closest('[data-action="navigate"]') ?? target.closest('.nav-row')?.querySelector('.nav-link');
   if (nav) {
     const { kind, id } = nav.dataset;
+    if (kind === 'folder') {
+      const row = nav.closest('.folder-row');
+      const commands = [];
+      if (row) commands.push([expanded.has(id || null) ? 'Collapse folder' : 'Expand folder', () => toggleFolder(id || null)]);
+      if (id) commands.push(['View folder prompts', () => activateView('folder', id)]);
+      commands.push(['New prompt here', () => startEdit(true, false, { kind, id: id || null })]);
+      if (id) commands.push(['New subfolder', () => openFolder(null, id)],
+        ['Edit folder…', () => openFolder(id)], ['Delete folder…', () => confirmDelete('folder', id)]);
+      return commands;
+    }
     const commands = [['Open ' + (nav.querySelector('.nav-name') ?? nav).textContent, () => activateView(kind, id || null)]];
-    if (kind === 'folder' || kind === 'category') {
-      commands.push(['New prompt here', () => startEdit(true, false, { kind, id })]);
-      if (kind === 'folder') {
-        const toggle = $(`.folder-toggle[data-id="${id}"]`, sidebar);
-        if (toggle) commands.push([collapsed.has(id) ? 'Expand folder' : 'Collapse folder', () => activate(toggle)]);
-        commands.push(['New subfolder', () => openFolder(null, id)]);
-      }
-      commands.push([`Edit ${kind}…`, () => kind === 'folder' ? openFolder(id) : openCategory(id)], [`Delete ${kind}…`, () => confirmDelete(kind, id)]);
+    if (kind === 'category') {
+      commands.push(['New prompt here', () => startEdit(true, false, { kind, id })],
+        ['Edit category…', () => openCategory(id)], ['Delete category…', () => confirmDelete(kind, id)]);
     }
     return commands;
   }
@@ -1628,6 +1822,7 @@ function libraryCommands(target) {
 function connectDocument(doc) {
   doc.addEventListener('click', handleAction);
   doc.addEventListener('pointerdown', dismissOutside);
+  doc.addEventListener('focusin', dismissOutside);
   doc.addEventListener('keydown', handleKey);
   doc.defaultView.addEventListener('focus', refresh);
   return installContextMenu(doc, libraryCommands, message => notify(message, true));

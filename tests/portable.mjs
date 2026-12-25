@@ -58,6 +58,17 @@ async function launch(path) {
     function Get-TestProcesses {
       Get-Process -Name electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime }
     }
+    # On an isolated desktop MainWindowHandle may point to an untitled Electron helper.
+    # Count the actual application windows belonging to this extraction.
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    function Get-TestWindows {
+      $element = [System.Windows.Automation.AutomationElement]
+      foreach ($process in Get-TestProcesses) {
+        $match = [System.Windows.Automation.PropertyCondition]::new($element::ProcessIdProperty, $process.Id)
+        $element::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $match) |
+          Where-Object { $_.Current.Name -like 'JAM AI Prompt Library*' }
+      }
+    }
     function Open-TestLibrary {
       $start = [Diagnostics.ProcessStartInfo]::new($launcher)
       $start.WorkingDirectory = $env:JAM_TEST_COPY
@@ -71,15 +82,18 @@ async function launch(path) {
       Open-TestLibrary
       for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 150
-        $window = Get-TestProcesses | Where-Object { $_.MainWindowTitle -like 'JAM AI Prompt Library*' }
+        $window = Get-TestWindows
         if ($window -and (Test-Path (Join-Path $env:PROMPT_LIBRARY_DATA 'library.json'))) { break }
       }
-      if (!$window -or !$window.Responding) { throw 'Launcher did not open the application.' }
+      $main = Get-TestProcesses | Where-Object { $_.Id -eq $window.Current.ProcessId }
+      if (!$window -or !$main.Responding) { throw 'Launcher did not open the application.' }
       Open-TestLibrary
       Start-Sleep -Milliseconds 1600
-      $windows = @(Get-TestProcesses | Where-Object { $_.MainWindowHandle -ne 0 })
-      if ($windows.Count -ne 1 -or $windows[0].Id -ne $window.Id) { throw 'Single instance check failed.' }
-      if (!$window.CloseMainWindow() -or !$window.WaitForExit(12000)) { throw 'Window did not close normally.' }
+      $windows = @(Get-TestWindows)
+      if ($windows.Count -ne 1 -or $windows[0].Current.ProcessId -ne $main.Id) { throw 'Single instance check failed.' }
+      [void]$main.Handle
+      $windows[0].GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+      if (!$main.WaitForExit(12000) -or $main.ExitCode -ne 0) { throw 'Window did not close normally.' }
       Write-Output 'launched and closed'
     } finally {
       for ($i = 0; $i -lt 20 -and (Get-TestProcesses); $i++) { Start-Sleep -Milliseconds 200 }
@@ -240,6 +254,8 @@ try {
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
   let theme, imported, indexOnRight;
   await inspect(old, runtime, async page => {
+    // Older upgrade fixtures expose the position button directly.
+    if (await page.locator('#library-more').count()) await page.click('#library-more');
     await page.click('#sidebar-position');
     indexOnRight = await page.locator('#workspace').evaluate(el => el.classList.contains('sidebars-right'));
     await page.click('#themes-button');
@@ -270,6 +286,7 @@ try {
   await launch(moved);
   await inspect(moved, runtime, async page => {
     await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
+    await page.waitForSelector('#prompt-list [data-kind=folder][data-id=work][aria-expanded=true]');
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), imported ? theme : null);
     if (!imported) {
       await page.click('#themes-button');

@@ -16,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMON = """
 const get = selector => document.querySelector(selector);
 const click = selector => get(selector).click();
+const libraryAction = selector => {
+  click('#library-more');
+  if (!get(selector).getClientRects().length) throw Error('hidden library action ' + selector);
+  click(selector);
+};
 async function wait(check, label) {
   for (let i=0; i<100; i++) {
     if (check()) return;
@@ -42,10 +47,14 @@ await ready('Stop Server');
 if (!get('#workspace.sidebars-right')) throw Error('initial list position');
 click('.prompt-card[data-id="research-brief"]');
 if (get('.prompt-text mark')?.textContent !== '{{topic}}') throw Error('placeholder');
-click('#sidebar-toggle');
-if (!get('#sidebar [data-kind=all]').getClientRects().length) throw Error('library drawer');
-click('#sidebar [data-kind=all]');
-if (get('#sidebar-toggle').getAttribute('aria-expanded') !== 'false') throw Error('dismiss drawer');
+const work = '#prompt-list [data-kind=folder][data-id=work]';
+if (get(work + ' .nav-count').innerText !== '4') throw Error('nested folder count');
+click(work);
+if (get('.prompt-card[data-id="research-brief"]')) throw Error('collapse folder');
+click(work);
+click('#prompt-list [data-kind=all]');
+if (document.querySelectorAll('.prompt-card').length !== 6) throw Error('all prompts');
+click('[data-action=show-tree]');
 click('#new-prompt');
 type('[name=title]', 'Café notes');
 type('.text-editor', 'Which herbs like shade?');
@@ -65,9 +74,9 @@ type('[name=text]', 'The first seeds sprout.');
 get('[name=text]').dispatchEvent(new KeyboardEvent('keydown', {ctrlKey:true, key:'Enter'}));
 await wait(() => get('.story-step'), 'save step');
 click('#prompt-mode');
-click('#export');
+libraryAction('#export');
 await wait(() => get('#notification').innerText.includes('Export saved'), 'export');
-click('#export');
+libraryAction('#export');
 await wait(() => get('#notification').innerText.includes('Could not save'), 'reject overwrite');
 const data = new DataTransfer();
 const snapshot = await (await fetch('/api/library')).text();
@@ -77,7 +86,7 @@ get('#import-file').dispatchEvent(new Event('change'));
 await wait(() => get('#form-dialog [value=merge]'), 'import');
 click('#form-dialog [type=submit]');
 await wait(() => get('#notification').innerText.includes('Library imported'), 'import confirmation');
-click('#sidebar-position');
+libraryAction('#sidebar-position');
 if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
 if (get('#theme-grid input') || !get('.system-card input').checked) throw Error('initial themes');
@@ -107,7 +116,8 @@ const stray = window.open('', 'unexpected');
 await wait(() => !stray || stray.closed, 'unexpected popup name');
 const index = get('.collection');
 const width = get('#detail').clientWidth;
-click('#sidebar-popout');
+click('#prompt-list [data-kind=all]');
+libraryAction('#sidebar-popout');
 await wait(() => index.ownerDocument !== document, 'detach sidebar');
 const popup = index.ownerDocument.defaultView;
 await wait(() => popup.document.visibilityState === 'visible' && popup.getComputedStyle(index).display === 'flex' &&
@@ -124,9 +134,10 @@ REDOCK = """
 if (!get('#workspace:not(.sidebars-right) .prompt-card[data-id="research-brief"][aria-current=true]'))
   throw Error('restore selection on native close');
 const button = get('#sidebar-popout');
-button.click();
+libraryAction('#sidebar-popout');
 await wait(() => button.ownerDocument !== document, 'reopen sidebar');
 const popup = button.ownerDocument.defaultView;
+popup.document.querySelector('#library-more').click();
 button.click();
 await wait(() => popup.closed && button.ownerDocument === document, 'dock button');
 return 'ok';
@@ -138,6 +149,7 @@ for (const label of ['Stop Server', 'Start Server', 'Stop Server']) {
 }
 await ready('Start Server');
 await wait(() => get('#workspace:not(.sidebars-right)') && document.documentElement.dataset.customTheme, 'preferences');
+click('#prompt-list [data-kind=all]');
 if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
 click('#themes-button');
 click('.system-card input');

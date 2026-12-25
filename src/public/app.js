@@ -3,6 +3,7 @@
 import { compareLines, editExactText, lineCount, normalizeNewlines } from './text.js';
 import { installContextMenu } from './context-menu.js';
 import { icon } from './icons.js';
+import { installLicenseDialog } from './license.js';
 import { createRecovery } from './drafts.js';
 import { requestLibrary } from './requests.js';
 import { installSidebarWindow } from './sidebar-window.js';
@@ -1829,6 +1830,7 @@ function connectDocument(doc) {
 }
 
 const closeMainMenu = connectDocument(document);
+installLicenseDialog($('.topbar'), $('#license-dialog'));
 const closeSidebarMenu = installSidebarWindow(workspace, collection, connectDocument, message => notify(message, true));
 function closeContextMenu() {
   closeMainMenu();

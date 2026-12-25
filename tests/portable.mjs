@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { themeFile } from './themes.mjs';
+import { checkLicense } from './license.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 const { _electron } = createRequire(import.meta.url)('playwright');
@@ -285,6 +286,7 @@ try {
   await cp(dataPath(old), dataPath(moved), { recursive: true, force: false, errorOnExist: true });
   await launch(moved);
   await inspect(moved, runtime, async page => {
+    await checkLicense(page);
     await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
     await page.waitForSelector('#prompt-list [data-kind=folder][data-id=work][aria-expanded=true]');
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), imported ? theme : null);

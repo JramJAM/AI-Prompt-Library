@@ -3,6 +3,7 @@
 // Run with Playwright in a fresh profile against a private server.
 import assert from 'node:assert/strict';
 import { catalog, themeFile } from './themes.mjs';
+import { checkLicense, checkMainWindow } from './license.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, access, mkdir } from 'node:fs/promises';
@@ -83,6 +84,7 @@ async function exercise(page, browser, client) {
   page.setDefaultTimeout(9000);
   page.on('pageerror', error => errors.push(error.message));
   await wait('.prompt-card');
+  await checkMainWindow(page, browser);
   const folderButton = id => get('.folder-row[data-drop="' + id + '"] [data-kind=folder]');
   const work = folderButton('work');
   const daily = folderButton('daily-tools');
@@ -798,6 +800,7 @@ async function run(mode) {
       await toggle('Stop Server').click();
       await closed;
       await toggle('Reconnect').waitFor();
+      await checkLicense(page);
       assert.equal(await title.inputValue(), 'Preserve this edit');
       server = spawn(process.execPath, [join(app, 'server.mjs')], { windowsHide: true,
         env: { ...env, PROMPT_LIBRARY_PORT: new URL(address).port }, stdio: 'ignore' });

@@ -376,6 +376,29 @@ h1, h2, h3, p { margin: 0; }
 .dialog p { font-size: .9rem; line-height: 1.5; color: var(--muted); }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 .dialog-actions .push { margin-right: auto; }
+#license-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  resize: both;
+  width: 646px;
+  height: 520px;
+  min-width: min(380px, calc(100vw - 32px));
+  min-height: min(300px, calc(100dvh - 32px));
+  max-width: calc(100vw - 32px);
+  overflow: auto;
+}
+.license-body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  line-height: 1.5;
+  user-select: text;
+}
+#license-text { white-space: pre-wrap; }
+.license-body p { margin-top: 1rem; }
 .button.danger { color: var(--danger); }
 .color-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .color-option { cursor: pointer; display: inline-grid; place-items: center; position: relative; min-width: 30px; min-height: 30px; gap: 4px; border-radius: 4px; }

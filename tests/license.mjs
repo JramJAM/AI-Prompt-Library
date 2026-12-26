@@ -3,21 +3,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-async function gap(page) {
-  const mark = await page.locator('.brand-mark').boundingBox();
-  const link = await page.locator('.brand').boundingBox();
-  const bar = await page.locator('.topbar').boundingBox();
-  const modes = await page.locator('.modes').boundingBox();
-  const x = mark.x + mark.width / 2;
-  const start = link.y + link.height;
-  const end = modes.x < x + 4 ? modes.y : bar.y + bar.height - 1;
-  const y = Math.min(mark.y + mark.height + 8, (start + end) / 2);
-  assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).className, [x, y]), 'topbar');
-  return [x, y];
-}
+// The gesture belongs to the first 8 × 8 client pixels, independent of header layout.
+const x = 3, y = 3;
 
 export async function checkLicense(page, close = 'Escape') {
-  const [x, y] = await gap(page);
   await page.keyboard.down('Shift');
   await page.mouse.click(x, y);
   await page.keyboard.up('Shift');
@@ -39,13 +28,13 @@ export async function checkLicense(page, close = 'Escape') {
 }
 
 export async function checkMainWindow(page, browser) {
-  const [x, y] = await gap(page);
   const { mouse, keyboard } = page;
   const closed = async () => assert.equal(await page.locator('dialog[open]').count(), 0);
   await mouse.click(x, y);
   await closed();
   await keyboard.down('Shift');
   await mouse.click(x + 5, y);
+  await mouse.click(x, y + 5);
   await mouse.click(x, y, { button: 'middle' });
   await closed();
   for (const key of ['Control', 'Alt', 'Meta']) {
@@ -56,7 +45,7 @@ export async function checkMainWindow(page, browser) {
   }
   for (const interrupt of [
     async () => { await mouse.move(x + 12, y); await mouse.move(x, y); },
-    async () => mouse.move(x + 3.5, y),
+    async () => mouse.move(x + 4, y),
     async () => { await keyboard.up('Shift'); await keyboard.down('Shift'); },
     async () => { await keyboard.down('Control'); await keyboard.up('Control'); },
     async () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),

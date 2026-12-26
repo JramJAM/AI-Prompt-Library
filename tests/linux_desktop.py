@@ -114,6 +114,9 @@ await ready('Stop Server');
 if (window.open(location.href, 'jam-library-sidebar')) throw Error('unexpected popup URL');
 const stray = window.open('', 'unexpected');
 await wait(() => !stray || stray.closed, 'unexpected popup name');
+return 'ok';
+"""
+DETACH = """
 const index = get('.collection');
 const width = get('#detail').clientWidth;
 click('#prompt-list [data-kind=all]');
@@ -209,14 +212,20 @@ def exercise(phase):
         if app.sidebar is not None:
             return True
         app.view.call_async_javascript_function(COMMON + REDOCK,
-                                                -1, None, None, None, None, finish, True)
+                                                -1, None, None, None, None, finish, 'redock')
         return False
 
-    def finish(view, result, redocked=False):
+    def finish(view, result, step=None):
         nonlocal passed
         try:
             assert view.call_async_javascript_function_finish(result).to_string() == 'ok'
-            if phase == 'reconnect' and not redocked:
+            if phase == 'reconnect' and step is None:
+                # Give the actual sidebar click its own WebKit user activation.
+                # The rejected popup can consume the previous one.
+                view.call_async_javascript_function(COMMON + DETACH,
+                                                    -1, None, None, None, None, finish, 'detach')
+                return
+            if step == 'detach':
                 assert app.sidebar.get_visible() and app.sidebar.get_resizable()
                 app.sidebar.close()
                 GLib.timeout_add(50, reopen_sidebar)
@@ -244,6 +253,7 @@ def exercise(phase):
     def start():
         if not getattr(app, 'view', None) or app.view.is_loading():
             return True
+        print('GTK display:', app.window.get_display().__gtype__.name, flush=True)
         app.view.call_async_javascript_function(COMMON + script,
                                                 -1, None, None, None, None, finish)
         return False

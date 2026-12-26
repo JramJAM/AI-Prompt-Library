@@ -46,10 +46,11 @@ node --test tests/*.test.mjs
 node tests/ui.mjs
 python3 -IB tests/test_linux_launcher.py -v
 python3 -IB tests/linux_desktop.py
+env -u DISPLAY GDK_BACKEND=wayland python3 -IB tests/linux_desktop.py
 GDK_BACKEND=x11 python3 -IB tests/linux_desktop.py
 ```
 
-The GTK test needs a graphical session. It uses a temporary library, simulated file selections, real WebKit edits, native export writes and a fresh process to check preferences. The X11 backend under Wayland exercises XWayland. Record standalone Xorg and multi-monitor results separately. Chromium simulates clipboard writes and appearance changes. Check a real clipboard on an isolated display. Run Windows-only tests on Windows.
+The GTK test needs a graphical session. It uses a temporary library, simulated file selections, real WebKit edits, native export writes and a fresh process to check preferences. On Wayland or WSLg, run both explicit backend checks above. Confirm that the Wayland run prints `GdkWaylandDisplay` during editing, sidebar reconnection and reopening. The X11 run prints `GdkX11Display` and exercises XWayland in these sessions. Record standalone Xorg and multi-monitor results separately. Chromium simulates clipboard writes and appearance changes. Check a real clipboard on an isolated display. Run Windows-only tests on Windows.
 
 ## Linux package
 

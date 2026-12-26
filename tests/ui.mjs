@@ -22,6 +22,12 @@ const capture = process.argv.includes('--screenshots');
 const windows = process.platform === 'win32';
 const errors = [];
 
+// On a busy Windows desktop the debugger can take over 15 seconds to detach.
+// A detached server may also keep Playwright's transport open after Electron exits.
+function desktopExit(client) {
+  return once(client.process(), 'exit', { signal: AbortSignal.timeout(45000) });
+}
+
 async function answer(page, browser, accept) {
   if (browser) page.once('dialog', dialog => accept ? dialog.accept() : dialog.dismiss());
   else {
@@ -705,9 +711,11 @@ async function run(mode) {
   async function restart() {
     if (browser) await client.close();
     else {
-      const closed = once(client, 'close', { signal: AbortSignal.timeout(12000) });
+      // Wait for Electron to release the profile before launching it again.
+      const closed = desktopExit(client);
       await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].destroy());
-      await closed;
+      assert.equal((await closed)[0], 0);
+      client = null;
     }
     await launch();
   }
@@ -831,9 +839,7 @@ async function run(mode) {
       assert.equal(await start(), url);
       await answer(page, false, true);
       await page.click('[data-action=cancel-editor]');
-      // A detached Windows server can outlive Playwright's transport.
-      // Wait for the actual desktop process to exit before probing HTTP.
-      const closed = once(client.process(), 'exit', { signal: AbortSignal.timeout(10000) });
+      const closed = desktopExit(client);
       await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
       assert.equal((await closed)[0], 0);
       client = null;
@@ -858,18 +864,16 @@ async function run(mode) {
     console.error(mode, errors, await page?.locator('body').innerText({ timeout: 1000 }).catch(() => 'Unavailable'));
     throw error;
   } finally {
-    if (client) {
-      if (!browser) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
-      await client.close().catch(() => {});
-    }
     if (!browser) {
-      // A failed assertion must not orphan the isolated desktop server.
+      // Stop the isolated server before waiting on Playwright's transport.
+      if (client) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
       process.env.PROMPT_LIBRARY_DATA = dir;
       process.env.PROMPT_LIBRARY_PORT = '0';
       const { serverControl } = await import('../src/server-control.mjs');
       const result = await serverControl('stop');
       assert.equal(result.running, false, result.error);
     }
+    if (client) await client.close().catch(() => {});
     if (server && server.exitCode === null) {
       server.kill();
       await Promise.race([once(server, 'exit'), delay(2000)]);

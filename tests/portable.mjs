@@ -116,7 +116,7 @@ async function inspect(path, runtime, callback, port = 0) {
     await page.waitForSelector('.prompt-card');
     await callback(page);
     // Check the process itself, independent of the automation transport.
-    const closed = once(desktopProcess, 'exit', { signal: AbortSignal.timeout(12000) });
+    const closed = once(desktopProcess, 'exit', { signal: AbortSignal.timeout(45000) });
     await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
     assert.equal((await closed)[0], 0);
   } finally {
@@ -250,7 +250,16 @@ try {
   assert.equal(JSON.parse(await bytes(fresh)).prompts.length, 6);
   console.log('Clean launch, default library, single instance and shutdown passed.');
   await mkdir(join(dir, 'moved é'));
-  await rename(fresh, moved);
+  // Windows may briefly retain handles after the last Electron process exits.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(fresh, moved);
+      break;
+    } catch (error) {
+      if (error.code !== 'EPERM' || attempt >= 20) throw error;
+      await delay(250);
+    }
+  }
   await launch(moved);
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
   let theme, imported, indexOnRight;

@@ -47,10 +47,7 @@ def sources(head):
 
     files = {name: read(name) for name in FILES}
     files['app/LICENSE'] = read('LICENSE')
-    # Keep the published guide unchanged while adapting its Linux installation step.
-    files['app/README.md'] = read('README.md').replace(
-        b'the launcher, the `App` folder and this guide in `README.md`',
-        b'the launcher and the `app` folder. Open `app/README.md` to read this guide offline')
+    files['app/README.md'] = read('README.md')
     if head:
         link = f'https://github.com/JramJAM/AI-Prompt-Library/archive/{head}.zip'
         files['app/README.md'] += f'\n[Download the corresponding source for this build]({link}).\n'.encode()

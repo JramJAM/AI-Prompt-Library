@@ -10,9 +10,9 @@ New here? [Check the requirements](#system-requirements) and [install the app](#
 
 ## Getting Started
 
-Open **AI Prompt Library Offline.exe** on Windows or run `./jam-ai-prompt-library` in the extracted folder on Linux. A new library comes with six examples. Try **Research brief** to see how a blank works.
+Open **AI Prompt Library.exe** on Windows or run `./jam-ai-prompt-library` in the extracted folder on Linux. A new library comes with six examples. Try **Research brief** to see how a blank works.
 
-1. In **Prompt Mode**, select **Research brief** in the list on the right. You can also press **Ctrl+K** and search for its title.
+1. In **Prompt Mode**, look under **Work** on the right and choose **Research brief**. Click the folder name to expand it if needed. You can also press **Ctrl+K** and search for the title.
 2. Open the **Prompt** tab. The highlighted `{{topic}}` marks the part you can change each time.
 
    ![Research brief with the topic highlighted and Fill & Copy below the prompt](docs/screenshots/library.png)
@@ -24,13 +24,13 @@ Open **AI Prompt Library Offline.exe** on Windows or run `./jam-ai-prompt-librar
 
 The saved prompt still says `{{topic}}`. Try it again with a different subject. To copy the original wording, including the braces, choose **Copy prompt**.
 
-Save your edits before you leave. Close the desktop window or select **End**. In browser mode, **End** stops the library for everyone connected. Closing the tab leaves it running.
+Save your edits before you leave. You can close the desktop window at any time. If you've [started browser access](#use-the-same-library-in-a-browser), choose **Stop Server** when you want to end it. Closing a window or browser tab leaves the server running.
 
 ## How to Use
 
 ### Write a prompt you can reuse
 
-1. Select **New prompt** and give it a title, such as `Garden notes`. You can leave **Category** and **Folder** blank.
+1. Choose **New** beside **Library** and give the prompt a title, such as `Garden notes`. You can leave **Category** and **Folder** blank.
 2. On **Prompt**, write `List three herbs for a {{location}}. Explain how often to water each one.`
 3. If you used another instruction to create this prompt, save that instruction on the **Template** tab. You can leave this tab empty.
 4. Select **Save prompt**. Return to **Prompt**, choose **Fill & Copy** and enter `sunny balcony` for **location**.
@@ -43,10 +43,21 @@ Choose **Edit** to improve the original. To try a variation, choose **Save as a 
 
 Press **Ctrl+K** and type a few words. Search includes titles, categories, folder names, prompts, templates and earlier versions. If you find a match but can’t see the words in the current prompt, check **Template** and **Version history**. The copy icon beside a search result copies the current main prompt.
 
-- Select the **star** to add a prompt to **Favorites**. Use the **pin** to keep it at the top. Open **All prompts** to see **Favorites**, **Pinned** or **Trash**.
-- Open **Folders** or **Categories** and choose **+** to create one. For example, keep one folder per project and use a category such as **Research** across projects.
-- Drag a prompt into a folder or right-click it and choose **Move to folder**. Drag it onto **All prompts** to take it out of its folder. Select **Include subfolders** to see everything inside a folder and its nested folders.
-- Clear the search before browsing a folder. Choose **Recent**, **Title** or **Oldest** to sort the list. For more actions, select **…** above a prompt or focus a list item and press **Shift+F10**.
+Select **Folders** to return from a list of results to the folder tree. Click a folder to open or close it. The number beside it includes prompts in its subfolders.
+
+- Choose the folder icon with a **+** beside **Folders** to create a folder. For a folder inside another one, open **…** beside the parent and choose **New subfolder**.
+- Drag a prompt onto a folder to move it. Drag it onto **All prompts** to take it out of a folder. You can also right-click a prompt and choose **Move to folder**.
+- To see one folder as a list, open **…** beside it and choose **View folder prompts**. Tick **Include subfolders** to include the folders inside it.
+- Select the **star** above a prompt to add it to **Favorites**. The **pin** keeps it near the top of a list. Use **Filter and sort prompts** beside the search box to see pinned prompts, create categories or change the sort order.
+- Open **Library actions** (**…** beside **New**) to expand or collapse all folders. **Show selected prompt** opens the folders leading to the prompt you're reading.
+
+Right-click a prompt or folder for more options. With the keyboard, focus the item and press **Shift+F10**.
+
+### Give the editor more room
+
+Open **Library actions** and choose **Move sidebars left** to switch sides. Choose **Pop out sidebar** to put the list in its own window. Select a prompt there to open it in the main window. Close the separate window or choose **Dock sidebar** from its menu to bring the list back.
+
+If your browser blocks the new window, allow pop-ups for the library address. On a narrow screen, choose **Prompts** to return to the list.
 
 ### Compare drafts and recover earlier wording
 
@@ -60,7 +71,7 @@ In this example, the first draft asks for three plants. The revision narrows the
 - **Copy version** lets you try the old wording without changing the current prompt.
 - **Restore version** makes the selected wording current and keeps the intervening versions.
 
-To remove a regular prompt, choose **… → Move to Trash**. You have **30 days** to open **All prompts → Trash**, select the entry and choose **Restore prompt**. After that, the app permanently removes the prompt, its template and both histories from the library. Older backups may still contain them.
+To remove a regular prompt, choose **… → Move to Trash** above the prompt. You have **30 days** to open **Library actions → Trash**, select the entry and choose **Restore prompt**. After that, the app permanently removes the prompt, its template and both histories from the library. Older backups may still contain them.
 
 ### Put several prompts in order
 
@@ -81,19 +92,19 @@ Use **Story Mode** when the sequence matters. For example, a rooftop garden stor
 
 Use **Zoom** beside **Prompt Mode** to resize the title, prompt, template and story text together. Choose **125%** for larger text, **80%** to fit more or **100%** to reset. The range is **50% to 200%**. Buttons and list entries stay the same size.
 
-Choose **Move sidebars left** below the list to swap sides. On a narrow screen, select **Prompts** to return to the list.
+The **sun** shows light mode and the **moon** shows dark mode. Click the icon to switch to the opposite standard mode. To follow your device again, open the palette and choose **System Default**. High contrast takes priority.
 
-Use the **sun or moon** to switch between light and dark. Open the **palette** to choose one of 22 color schemes. Select a preview to apply it immediately.
+A new profile starts with **System Default**. To add your own colors, open **Color themes → Add/remove themes → Add themes** and choose one or more compatible JSON files. The app accepts individual themes and collections in its schema 2 format. Select **Back to themes**, choose a preview to apply it immediately, then select **Done**.
 
-![Themes with System Default selected above the built-in color schemes](docs/screenshots/themes.png)
+![Color themes with System Default selected and four example themes added from files](docs/screenshots/themes.png)
 
-Choose **System Default** or hold **Shift** while clicking the sun or moon to follow your device again. High contrast takes priority. The desktop app and each browser profile remember their own appearance and zoom.
+To remove a theme, tick it under **Add/remove themes** and choose **Remove selected**. The original files stay on your computer. Removing the active theme restores **System Default**. The desktop app and each browser profile remember their own themes and zoom.
 
 ### Back up or move your library
 
-1. Save open edits. In **Prompt Mode**, choose **Export** below the list. On the Linux desktop, choose a new filename in a writable local folder.
+1. Save open edits. In **Prompt Mode**, open **Library actions → Export**. On the Linux desktop, choose a new filename in a writable local folder.
 2. Check that the `.json` file was saved. Keep a private copy outside the app folder. It includes prompts, templates, histories, folders, categories, stories and entries still in Trash. Drafts and appearance settings stay on the device.
-3. To move to another computer, transfer the file privately. Open the destination library, export its contents for safekeeping, then choose **Import** and select the file you transferred.
+3. To move to another computer, transfer the file privately. Open the destination library, export its contents for safekeeping, then choose **Library actions → Import** and select the file you transferred.
 4. Review the filename and counts. Choose a mode below and select **Import JSON**.
 
 | Choice | What happens |
@@ -102,6 +113,15 @@ Choose **System Default** or hold **Shift** while clicking the sun or moon to fo
 | **Replace library** | Overwrites the whole library, including stories and histories. Check your backup before ticking the confirmation box. |
 
 The app saves a recovery copy in the library’s `backups` folder before an import. Keep a separate backup in case you lose access to the computer. For exports over **64 MB**, use the [large backup instructions](#my-backup-is-over-64-mb).
+
+### Use the same library in a browser
+
+1. In the desktop app, choose **Start Server**. Open the address shown in your browser on the same computer. The usual address is `http://127.0.0.1:8765/`.
+2. The desktop and browser share saved entries. Finish and save an edit in one window before changing the same entry in another.
+3. Choose **Stop Server** in either window to end browser access for everyone connected. You can keep using the desktop app offline.
+4. To use a stopped browser tab again, start the server in the desktop app and choose **Reconnect** in the tab.
+
+You can also start the server without opening the desktop app. See the [Windows](#windows) and [Linux](#linux) launch instructions below.
 
 ### Use the browser library from another device
 
@@ -115,7 +135,7 @@ You need an internet connection to download the app and any missing software. Ke
 
 | System | Desktop app | Browser mode |
 | --- | --- | --- |
-| Windows x64 | .NET Framework 4.x. The portable ZIP includes the desktop runtime. | Windows PowerShell 5.1, Node.js 22 or newer and a current browser such as Edge. |
+| Windows x64 | .NET Framework 4.x. The portable ZIP includes the desktop runtime. | A current browser such as Edge. The included server launcher uses the bundled runtime. |
 | Linux | Python 3.9 or newer, Node.js 22 or newer, GTK 4.10 or newer, PyGObject, WebKitGTK 6.0 and Soup 3. | Python 3.9 or newer, Node.js 22 or newer and a default browser. |
 
 Linux testing used 64-bit Linux. If you need Node.js, choose a supported **LTS** version from the [Node.js download page](https://nodejs.org/en/download).
@@ -128,14 +148,14 @@ Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/AI-Pr
 
 1. Download the **JAM AI Prompt Library Windows ZIP**.
 2. Right-click the ZIP, choose **Extract All** and select a new folder under **Documents**.
-3. Open **JAM AI Prompt Library** and double-click **AI Prompt Library Offline.exe**. Keep it beside the **App** folder. The offline guide is in `App\README.md`.
+3. Open **JAM AI Prompt Library** and double-click **AI Prompt Library.exe**. Keep both launchers beside the lowercase `app` folder. The offline guide is in `app\README.md`.
 
-For browser mode, double-click `App\Start AI Prompt Library.cmd`. Both launchers share the library in that copy of the app.
+For browser mode, double-click **AI Prompt Library Server.bat** and open the address printed in the console. Leave the console open while you use the server. You can press **Ctrl+C** there to stop it. Both launchers use the library in that copy of the app.
 
 ### Linux
 
 1. Download the **JAM AI Prompt Library Linux TAR.GZ** and extract the entire archive into your home folder.
-2. Open the extracted **JAM AI Prompt Library** folder. It contains the launcher, the `App` folder and this guide in `README.md`.
+2. Open the extracted **JAM AI Prompt Library** folder. Keep the launcher beside the lowercase `app` folder. The offline guide is in `app/README.md`.
 3. Right-click an empty part of the folder and choose **Open in Terminal** if available. Run the command for the option you want.
 
 | To do this | Run this command |
@@ -149,13 +169,13 @@ After installing the shortcut, look for **JAM AI Prompt Library** in the applica
 
 ### Upgrade without losing your library
 
-**Save your edits, export a backup and check the file first.** Select **End** in browser mode and close the desktop app. Keep the old folder intact and extract the new download into a separate folder.
+**Save your edits, export a backup and check the file first.** Stop the server and close the desktop app. In older versions, use **End** in the browser. Keep the old folder intact and extract the new download into a separate folder.
 
-- **Windows on the same PC** — Before opening the new copy, copy the entire old `App\data` folder into the new `App` folder. This brings over your library and desktop profile. If the destination already has data, leave both folders intact and use **Import → Merge with library**.
+- **Windows on the same PC** — Before opening the new copy, copy the entire old `App\data` folder into the new `app` folder. You should now have `app\data\library.json`. This brings over the library and desktop profile. If the destination already has data, leave both folders intact and use **Import → Merge with library**.
 - **Linux under the same account** — Open the new copy to use your existing library. If you use a shortcut, run `./jam-ai-prompt-library --install` from the new folder.
 - **Another computer** — [Transfer and import your export](#back-up-or-move-your-library). Keep each computer’s live library on its own drive.
 
-Check your prompts, versions, stories and settings before retiring the old copy. If anything is missing, close the new copy and keep your original folder and backup.
+Check your prompts, versions, stories and settings before retiring the old copy. Earlier built-in themes are no longer bundled. If your previous theme is unavailable, the app follows your system colors. You can [add a compatible theme file](#adjust-the-text-and-colors) to each profile you use.
 
 ## Troubleshooting
 
@@ -165,17 +185,17 @@ On Windows, check that you opened the right extracted folder. Each copy has its 
 
 | Default location | Windows | Linux |
 | --- | --- | --- |
-| Library folder | `App\data` inside your extracted copy | `~/.local/share/jam-ai-prompt-library` |
+| Library folder | `app\data` inside your extracted copy | `~/.local/share/jam-ai-prompt-library` |
 | Browser server log | `server-error.log` in the library folder | `~/.local/state/jam-ai-prompt-library/server-error.log` |
 
 Look for `library.json` in the library folder. On Linux, press **Ctrl+L** in your file manager and paste the folder path. The `~` stands for your home folder. Browser drafts and preferences belong to the browser profile you used.
 
 ### The launcher or browser won’t open
 
-- **Windows** — If the executable or **App** folder is missing, extract the full ZIP again into a new folder. Keep the old copy safe.
+- **Windows** — If the executable or `app` folder is missing, extract the full ZIP again into a new folder. Keep the old copy safe.
 - **Linux** — If you see “Permission denied,” run `chmod +x jam-ai-prompt-library` in the extracted folder. For missing desktop components, check your package manager for `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0`. You can use `--browser` while you set up the desktop.
 - **Linux can’t find Node.js** — Run `node --version` to check the version. If you installed Node.js separately, run `./jam-ai-prompt-library --install --node "/path/to/bin/node"` with the actual full path. Use the same `--node` option with `--browser` if needed.
-- **Browser** — Run the browser launcher again and open `http://127.0.0.1:8765/` on that computer. If another library is using the port, save your work there and select **End**. If the problem persists, check the server log above.
+- **Browser** — If the desktop shows **Stop Server**, the server is already running. Hover over the button to see its address. If another library is using the port, save your work there and choose **Stop Server** in that library. Select **Retry Server** in the new desktop window to check again.
 
 ### I closed the app while editing
 
@@ -189,7 +209,7 @@ Finish any open edit and check free space. Export to a new filename in **Documen
 
 **Import** accepts files up to 64 MB. A larger export can restore a whole library without merging. Close both modes first and keep the original export safe.
 
-1. On Windows, extract a fresh copy and create an empty `App\data` folder before opening the app. On Linux, make a private backup of your library folder, rename the original folder to an unused name and create an empty folder at its former path.
+1. On Windows, extract a fresh copy and create an empty `app\data` folder before opening the app. On Linux, make a private backup of your library folder, rename the original folder to an unused name and create an empty folder at its former path.
 2. Put a **copy** of your trusted export in the empty library folder and name the copy `library.json`.
 3. Open the app and check your entries. Keep the original library and export until you’ve verified the restored copy.
 
@@ -199,7 +219,7 @@ Close both modes and copy the entire library folder somewhere private. Keep the 
 
 ---
 
-The Windows desktop app uses [FFmpeg](https://ffmpeg.org/) under the GNU LGPL 2.1. See `App\ThirdParty.md` for notices. The matching Windows FFmpeg source ZIP is under **Assets** on the [latest release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). For an older copy, use the source from the release you installed.
+The Windows desktop app uses [FFmpeg](https://ffmpeg.org/) under the GNU LGPL 2.1. See `app\ThirdParty.md` for notices. The matching Windows FFmpeg source ZIP is under **Assets** on the [latest release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). For an older copy, use the source from the release you installed.
 
 Third-party components keep their own licenses. The software license does not apply to your saved prompts or stories.
 

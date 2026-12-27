@@ -1,4 +1,4 @@
-# JAM AI Prompt Library
+# JAM Prompt Library
 
 Apply the owner's current global AGENTS.md. For inspection alone, use read-only commands and skip the development and synchronization steps below.
 
@@ -8,14 +8,14 @@ Use `src/` for application code and the desktop manifest. The browser and Linux 
 
 ## Project and privacy
 
-- Use this development checkout only. The authorized destination is **JramJAM/AI-Prompt-Library**, repository ID 1492994681, branch **main** tracking **origin/main**. Routine synchronization of reviewed work is authorized. Never import another project's files or history, change visibility or publish elsewhere.
-- `AI Prompt Library Server.cmd` starts or reuses the loopback Node server and opens the default browser unless given `-NoBrowser`. `AI Prompt Library.exe` is built locally from `src/desktop/Launcher.cs` and opens Electron. Package it beside `AI Prompt Library Server.bat`, which runs the loopback server using bundled Electron in Node mode. All modes share `src/public`, `src/assets.mjs` and the storage worker. Keep the browser and desktop asset list, portable builder and package tests in step.
+- Use this development checkout only. The authorized destination is **JramJAM/Prompt-Library**, repository ID 1492994681, branch **main** tracking **origin/main**. Routine synchronization of reviewed work is authorized. Never import another project's files or history, change visibility or publish elsewhere.
+- `JAM Prompt Library Server.cmd` starts or reuses the loopback Node server and opens the default browser unless given `-NoBrowser`. `JAM Prompt Library.exe` is built locally from `src/desktop/Launcher.cs` and opens Electron. Package it beside `JAM Prompt Library Server.bat`, which runs the loopback server using bundled Electron in Node mode. All modes share `src/public`, `src/assets.mjs` and the storage worker. Keep the browser and desktop asset list, portable builder and package tests in step.
 - Preserve `%LOCALAPPDATA%\JAM AI Prompt Library\Development`, legacy `App/data` and portable profiles, including the live library, private recovery files and desktop profile. Keep prompts, stories, drafts, exports, backups, credentials, machine details, logs, generated launchers, runtime and dependencies out of Git. Never print private values. Test with synthetic data in an isolated `PROMPT_LIBRARY_DATA`, separate browser profile and unused `PROMPT_LIBRARY_PORT`. Clean up only your own files and processes in finally blocks and verify removal.
 
 ## Cross-platform development
 
 - Maintain Windows x64 and Linux together on this branch. Share the UI, theme importer, asset list, JSON format, commands and worker. Keep Electron, PowerShell, C# and Windows storage in their existing paths. Windows staging uses `tools/Build-Portable.ps1` with Windows PowerShell 5.1 and .NET Framework 4.x. Build the portable ZIP with `tools/Build-Portable.ps1` per Development.md.
-- Linux uses system Python 3, GTK 4.10+, WebKitGTK 6.0 and Node.js 22+. Run `./jam-ai-prompt-library` or add `--browser`. Keep GTK and its private Node bridge in `src/linux`. Window placement belongs to the compositor. Preserve separate XDG data, cache and state, native contrast and live appearance. Never copy a Windows profile into Linux.
+- Linux uses system Python 3, GTK 4.10+, WebKitGTK 6.0 and Node.js 22+. Run `./jam-prompt-library` or add `--browser`. Keep GTK and its private Node bridge in `src/linux`. Window placement belongs to the compositor. Preserve separate XDG data, cache and state, native contrast and live appearance. Never copy a Windows profile into Linux.
 - Run `node --test tests/*.test.mjs` and `node tests/ui.mjs` with Playwright on each affected platform. On Linux also run `python3 -IB tests/test_linux_launcher.py` and `python3 -IB tests/linux_desktop.py`. Build a separate Linux archive with `python3 -IB tools/build-linux.py OUTPUT_DIRECTORY`. Follow Development.md for revision checks, display testing and Windows-only validation. Keep both manifests, tests, screenshots and the manual aligned. Report which platforms actually ran.
 
 ## Authorized development

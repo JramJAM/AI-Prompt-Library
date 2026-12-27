@@ -13,9 +13,10 @@ const origin = 'library://offline';
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const profile = resolve(dataDirectory, 'desktop-profile');
 const statePath = resolve(profile, 'window-state.json');
-const title = 'JAM AI Prompt Library';
+const title = 'JAM Prompt Library';
 const icon = fileURLToPath(new URL('./icon.ico', import.meta.url));
 app.setPath('userData', profile);
+// Keep existing Windows taskbar pins grouped with the renamed application.
 app.setAppUserModelId('JramJAM.JAM-AI-Prompt-Library');
 app.commandLine.appendSwitch('disable-background-networking');
 protocol.registerSchemesAsPrivileged([{ scheme: 'library', privileges: {

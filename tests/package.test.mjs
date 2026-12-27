@@ -12,17 +12,17 @@ import { assets } from '../src/assets.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const archive = process.env.PROMPT_LIBRARY_ELECTRON_ARCHIVE;
-const launcher = 'AI Prompt Library.exe';
-const server = 'AI Prompt Library Server.bat';
+const launcher = 'JAM Prompt Library.exe';
+const server = 'JAM Prompt Library Server.bat';
 const restore = 'app/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
 function source(name) {
-  if (name === 'Start AI Prompt Library.cmd') return join(root, 'AI Prompt Library Server.cmd');
+  if (name === 'Start JAM Prompt Library.cmd') return join(root, 'JAM Prompt Library Server.cmd');
   return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
 
-const originals = ['app/' + server, 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+const originals = ['app/' + server, 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start JAM Prompt Library.cmd', 'app/Start JAM Prompt Library.ps1',
   'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
   'app/desktop/package.json', 'app/desktop/appearance.cjs', 'app/desktop/main.mjs', 'app/desktop/window-state.mjs',
   ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];
@@ -38,7 +38,17 @@ test('Windows ZIP manifest covers the shared assets, desktop and browser entry p
   for (const name of images) assert.match(name, /^docs\/screenshots\/[a-zA-Z0-9_-]+\.(png|jpg|webp)$/);
   for (const name of [...originals, ...images]) assert.ok(existsSync(source(name)), name);
   const desktop = JSON.parse(readFileSync(source('app/desktop/package.json'), 'utf8'));
+  assert.equal(desktop.productName, 'JAM Prompt Library');
+  assert.equal(launcher, desktop.productName + '.exe');
   assert.ok(originals.includes('app/desktop/' + desktop.main));
+});
+
+test('renamed Windows shortcuts still select the original development profile', () => {
+  const offline = readFileSync(join(root, 'JAM Prompt Library Offline.cmd'), 'utf8');
+  const command = readFileSync(join(root, 'JAM Prompt Library Server.cmd'), 'utf8');
+  assert.ok(offline.includes('"%~dp0JAM Prompt Library Server.cmd" -Desktop'));
+  assert.ok(command.includes(String.raw`%LOCALAPPDATA%\JAM AI Prompt Library\Development`));
+  assert.ok(command.includes(String.raw`%~dp0dist\windows\JAM Prompt Library\JAM Prompt Library.exe`));
 });
 
 function isolated(run) {
@@ -98,11 +108,11 @@ test('portable preview extracts only application files, licensed runtime and lin
     invoke(...args);
     const files = readdirSync(dir);
     assert.equal(files.length, 1);
-    assert.match(files[0], /^JAM AI Prompt Library-\d{8}\.zip$/);
+    assert.match(files[0], /^JAM Prompt Library-\d{8}\.zip$/);
     assert.throws(() => invoke(...args), error => error.stderr.includes('already exists'));
     invoke('-Command', "Expand-Archive -LiteralPath (Get-ChildItem -File *.zip).FullName -DestinationPath 'extracted'");
     const extracted = join(dir, 'extracted');
-    const product = 'JAM AI Prompt Library';
+    const product = 'JAM Prompt Library';
     assert.deepEqual(readdirSync(extracted), [product]);
     assert.deepEqual(readdirSync(join(extracted, product)).sort(), [server, launcher, 'app']);
     const app = join(extracted, product, 'app');

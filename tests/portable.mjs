@@ -16,7 +16,7 @@ import { checkLicense } from './license.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 const { _electron } = createRequire(import.meta.url)('playwright');
-const project = 'JAM AI Prompt Library';
+const project = 'JAM Prompt Library';
 const root = resolve(import.meta.dirname, '..');
 const [baseline, reviewed, output, ...extra] = process.argv.slice(2);
 assert.equal(extra.length, 0, 'Expected previous commit, optional reviewed commit and optional output directory.');
@@ -54,7 +54,7 @@ async function launch(path) {
   // Only manage processes from this extraction's private runtime.
   const result = ps('-Command', `
     $ErrorActionPreference='Stop'
-    $launcher = Join-Path $env:JAM_TEST_COPY 'AI Prompt Library.exe'
+    $launcher = Join-Path $env:JAM_TEST_COPY 'JAM Prompt Library.exe'
     $runtime = Join-Path $env:JAM_TEST_COPY 'app/desktop/runtime/electron.exe'
     function Get-TestProcesses {
       Get-Process -Name electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $runtime }
@@ -67,7 +67,7 @@ async function launch(path) {
       foreach ($process in Get-TestProcesses) {
         $match = [System.Windows.Automation.PropertyCondition]::new($element::ProcessIdProperty, $process.Id)
         $element::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $match) |
-          Where-Object { $_.Current.Name -like 'JAM AI Prompt Library*' }
+          Where-Object { $_.Current.Name -like 'JAM Prompt Library*' }
       }
     }
     function Open-TestLibrary {
@@ -157,14 +157,14 @@ async function browserLaunch(path, previous, bundled = false) {
       for (const key of Object.keys(options.env)) {
         if (key.toLowerCase() === 'path') options.env[key] = join(env.SystemRoot, 'System32');
       }
-      child = spawn('cmd.exe', ['/d', '/c', 'call "' + join(path, 'AI Prompt Library Server.bat') + '"'], options);
+      child = spawn('cmd.exe', ['/d', '/c', 'call "' + join(path, 'JAM Prompt Library Server.bat') + '"'], options);
       closed = once(child, 'close');
       child.stdout.on('data', chunk => { output += chunk; });
       child.stderr.on('data', chunk => { output += chunk; });
       for (let i = 0; i < 100 && child.exitCode === null && !await ours(); i++) await delay(100);
       assert.equal(child.exitCode, null, output);
     } else {
-      execFileSync('cmd.exe', ['/d', '/c', 'call "Start AI Prompt Library.cmd" -NoBrowser'], {
+      execFileSync('cmd.exe', ['/d', '/c', 'call "Start JAM Prompt Library.cmd" -NoBrowser'], {
         ...options, timeout: 30000,
       });
     }
@@ -222,7 +222,7 @@ try {
   const revision = reviewed ? ['-ReviewedHead', reviewed] : ['-WorkingTree'];
   ps('-File', join(root, 'tools/Build-Portable.ps1'), ...revision, '-OutputDirectory', dir, '-ElectronArchive', resolve(archive));
   const [zip] = await readdir(dir);
-  assert.match(zip, /^JAM AI Prompt Library-\d{8}\.zip$/);
+  assert.match(zip, /^JAM Prompt Library-\d{8}\.zip$/);
   const digest = await checksum(join(dir, zip));
   console.log(zip, 'SHA-256', digest);
   const migrated = execFileSync('git', ['ls-tree', baseline, 'src/assets.mjs'], { cwd: root }).length > 0;
@@ -238,11 +238,11 @@ try {
   const moved = join(dir, 'moved é', project);
   if (sourceOnly) await rename(join(old, 'src'), join(old, 'App'));
   else if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
-  assert.deepEqual((await readdir(fresh)).sort(), ['AI Prompt Library Server.bat', 'AI Prompt Library.exe', 'app']);
+  assert.deepEqual((await readdir(fresh)).sort(), ['JAM Prompt Library Server.bat', 'JAM Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
   assert.deepEqual(await readFile(join(fresh, 'app', 'LICENSE')), await readFile(join(root, 'LICENSE')));
-  if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/AI-Prompt-Library/archive/' + reviewed + '.zip'));
+  if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/Prompt-Library/archive/' + reviewed + '.zip'));
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
     assert.equal((await readFile(join(fresh, 'app', image))).toString('ascii', 1, 4), 'PNG');
   }

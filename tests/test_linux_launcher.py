@@ -17,7 +17,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = 'jam-ai-prompt-library'
+NAME = 'jam-prompt-library'
 APP_ID = 'io.github.JramJAM.PromptLibrary'
 NODE = shutil.which('node')
 
@@ -61,6 +61,7 @@ class Launcher(unittest.TestCase):
         node = self.home / 'node version'
         node.symlink_to(NODE)
         self.command(launcher, '--install', '--node', node)
+        self.assertIn('Name=JAM Prompt Library', self.entry.read_text().splitlines())
         self.assertIn('Terminal=false', self.entry.read_text())
         if shutil.which('desktop-file-validate'):
             self.command('desktop-file-validate', self.entry)
@@ -95,7 +96,7 @@ class Launcher(unittest.TestCase):
 
     def build(self):
         result = self.command('/usr/bin/python3', '-IB', ROOT / 'tools/build-linux.py', self.home)
-        path = self.home / 'JAM AI Prompt Library-Linux.tar.gz'
+        path = self.home / 'JAM Prompt Library-Linux.tar.gz'
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         self.assertIn(digest, result.stdout)
         self.command('/usr/bin/python3', '-IB', ROOT / 'tools/build-linux.py', self.home, success=False)
@@ -111,7 +112,7 @@ class Launcher(unittest.TestCase):
             *('app/' + image for image in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text())),
         }
         with tarfile.open(path) as archive:
-            self.assertCountEqual(archive.getnames(), ['JAM AI Prompt Library/' + x for x in expected])
+            self.assertCountEqual(archive.getnames(), ['JAM Prompt Library/' + x for x in expected])
             for member in archive:
                 self.assertTrue(member.isfile())
                 self.assertFalse(member.uname or member.gname)
@@ -121,7 +122,7 @@ class Launcher(unittest.TestCase):
                     source = name[4:] if name == 'app/LICENSE' or name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
                     self.assertEqual(archive.extractfile(member).read(), (ROOT / source).read_bytes())
             archive.extractall(self.home, filter='data')
-        package = self.home / 'JAM AI Prompt Library'
+        package = self.home / 'JAM Prompt Library'
         self.assertEqual({item.name for item in package.iterdir()}, {NAME, 'app'})
         manual = package / 'app/README.md'
         guide = manual.read_text()
@@ -155,7 +156,11 @@ class Launcher(unittest.TestCase):
         opener.write_text('#!/bin/sh\ntest "$1" = open && echo "$2" > "$HOME/url"\n')
         opener.chmod(0o700)
         self.env['PATH'] = f'{self.home}:{os.environ["PATH"]}'
+        # Seed the old default path, then reopen it using the isolated XDG defaults.
+        self.env['PROMPT_LIBRARY_DATA'] = str(self.home / 'share/jam-ai-prompt-library')
         for revision in [0, 1]:
+            if revision == 1:
+                del self.env['PROMPT_LIBRARY_DATA']
             launcher = package / NAME
             self.command(launcher, '--browser')
             url = (self.home / 'url').read_text().strip()

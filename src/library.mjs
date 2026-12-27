@@ -52,7 +52,7 @@ function records(items, map) {
 }
 
 export function readLibrary(input) {
-  requireValue(input?.format === format && input.schemaVersion === 1, 'Choose a JSON backup exported by AI Prompt Library.');
+  requireValue(input?.format === format && input.schemaVersion === 1, 'Choose a JSON backup exported by JAM Prompt Library.');
   requireValue(['categories', 'folders', 'prompts'].every(key => Array.isArray(input[key])), 'The backup is missing a library collection.');
   const categories = records(input.categories, item => ({ name: name(item.name, 'category name'), color: color(item.color) }));
   const folders = records(input.folders, item => ({ name: name(item.name, 'folder name'), parentId: item.parentId === null ? null : id(item.parentId) }));

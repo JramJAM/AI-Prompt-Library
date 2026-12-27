@@ -17,7 +17,7 @@ if (!/^\d{1,5}$/.test(port) || Number(port) > 65535) {
       process.once('SIGTERM', () => stopServer(server));
     }
     if (foreground) {
-      console.log(`JAM AI Prompt Library is running at http://127.0.0.1:${server.address().port}/`);
+      console.log(`JAM Prompt Library is running at http://127.0.0.1:${server.address().port}/`);
       console.log('Press Ctrl+C to stop the server.');
     } else if (Number(port) === 0) console.log(server.address().port);
   } catch {

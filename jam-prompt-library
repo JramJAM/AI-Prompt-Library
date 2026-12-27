@@ -17,7 +17,7 @@ import tempfile
 import time
 
 
-TITLE = 'JAM AI Prompt Library'
+TITLE = 'JAM Prompt Library'
 APP_ID = 'io.github.JramJAM.PromptLibrary'
 LAUNCHER = Path(__file__).resolve()
 APP = LAUNCHER.parent / ('src' if (LAUNCHER.parent / 'src/linux/desktop.py').is_file() else 'app')
@@ -127,6 +127,7 @@ def browser(node):
     if not re.fullmatch('[0-9]{1,5}', value) or int(value) > 65535:
         raise RuntimeError('Set PROMPT_LIBRARY_PORT to a number from 1 to 65535 or 0 for a free port.')
     port = int(value)
+    # Match store.mjs and existing libraries across the application rename.
     data = os.environ.get('PROMPT_LIBRARY_DATA') or DATA_HOME / 'jam-ai-prompt-library'
     identity = hashlib.sha256(f'{APP}\n{os.path.abspath(data)}'.encode()).hexdigest()
     process = None

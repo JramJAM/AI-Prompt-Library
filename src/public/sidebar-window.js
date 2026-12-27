@@ -46,7 +46,7 @@ export function installSidebarWindow(workspace, collection, connect, reportError
     if (!child || child === window) throw new Error('Popup unavailable');
     popup = child;
     const doc = child.document;
-    doc.title = 'JAM AI Prompt Library — Sidebar';
+    doc.title = 'JAM Prompt Library — Sidebar';
     doc.body.className = 'sidebar-window';
     // Use the already loaded sheet, including when browser access was stopped.
     const sheet = new child.CSSStyleSheet();

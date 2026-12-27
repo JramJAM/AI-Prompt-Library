@@ -7,8 +7,8 @@ using System.Reflection;
 using System.Windows.Forms;
 
 [assembly: AssemblyCopyright("Copyright (C) 2026 JramJAM")]
-[assembly: AssemblyTitle("JAM AI Prompt Library")]
-[assembly: AssemblyProduct("JAM AI Prompt Library")]
+[assembly: AssemblyTitle("JAM Prompt Library")]
+[assembly: AssemblyProduct("JAM Prompt Library")]
 [assembly: AssemblyDescription("Open the offline prompt library")]
 
 static class Launcher
@@ -44,7 +44,7 @@ static class Launcher
         {
             MessageBox.Show("The desktop library could not start. Keep the launcher beside the app folder. " +
                 "Check access to the folder and extract a fresh copy or repeat desktop setup. " +
-                "Keep your original app\\data folder safe.", "JAM AI Prompt Library",
+                "Keep your original app\\data folder safe.", "JAM Prompt Library",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

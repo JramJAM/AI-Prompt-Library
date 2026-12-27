@@ -872,7 +872,7 @@ async function exportLibrary() {
   const url = URL.createObjectURL(data);
   const download = document.createElement('a');
   download.href = url;
-  download.download = `AI Prompt Library ${new Date().toLocaleDateString('en-CA')}.json`;
+  download.download = `JAM Prompt Library ${new Date().toLocaleDateString('en-CA')}.json`;
   download.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   if (data.size > 64 * 1024 * 1024) {
@@ -891,7 +891,7 @@ async function importLibrary(file) {
   }
   if (incoming?.format !== 'ai-prompt-library' || incoming.schemaVersion !== 1 ||
       ![incoming.prompts, incoming.categories, incoming.folders, incoming.stories ?? []].every(Array.isArray)) {
-    notify('Choose a JSON backup exported by AI Prompt Library.', true);
+    notify('Choose a JSON backup exported by JAM Prompt Library.', true);
     return;
   }
   if (paused() || document.querySelector('dialog[open]')) return notify('Finish the current edit and choose the file again.', true);

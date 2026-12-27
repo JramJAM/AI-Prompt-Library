@@ -8,7 +8,7 @@ Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $output = (Get-Item -LiteralPath $OutputDirectory).FullName
 $stamp = [DateTime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
-$destination = Join-Path $output "JAM AI Prompt Library-$stamp-FFmpeg-source.zip"
+$destination = Join-Path $output "JAM Prompt Library-$stamp-FFmpeg-source.zip"
 if (Test-Path -LiteralPath $destination) { throw 'The source companion already exists. Choose an empty output folder.' }
 if ($env:GIT_DIR -or $env:GIT_WORK_TREE -or $env:GIT_OBJECT_DIRECTORY -or $env:GIT_COMMON_DIR) {
     throw 'Use a normal PowerShell session without Git directory overrides.'
@@ -46,7 +46,7 @@ try {
     $readme = @'
 # FFmpeg source for Electron 45.6.1 on Windows x64
 
-JAM AI Prompt Library uses Electron's original ffmpeg.dll. No additional changes were made.
+JAM Prompt Library uses Electron's original ffmpeg.dll. No additional changes were made.
 
 Extract the two tar files into separate directories. ffmpeg.tar contains Chromium's FFmpeg
 revision 9db86ce5b5b454dfc96c435f9f0723012980c37f, including COPYING.LGPLv2.1 and BUILD.gn.

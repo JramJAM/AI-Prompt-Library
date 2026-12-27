@@ -49,5 +49,11 @@ test('privacy check scans binary and text objects without losing text near Unico
       await writeFile(join(profile, 'library.json'), JSON.stringify(sample));
       delete env.PROMPT_LIBRARY_DATA;
       check(marker, /matches saved prompt/);
+      const portable = join(dir, 'dist', 'windows', 'JAM Prompt Library', 'app', 'data');
+      await mkdir(portable, { recursive: true });
+      const portableMarker = 'Synthetic private text from the renamed portable folder';
+      sample.prompts[0].prompt.push({ text: portableMarker, createdAt: new Date().toISOString() });
+      await writeFile(join(portable, 'library.json'), JSON.stringify(sample));
+      check(portableMarker, /matches saved prompt/);
     } finally { await cleanup(); }
   });

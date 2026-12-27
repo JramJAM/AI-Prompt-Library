@@ -1,6 +1,6 @@
 # Desktop runtime notices
 
-JAM AI Prompt Library uses the unmodified Windows x64 runtime from [Electron 45.6.1](https://github.com/electron/electron/releases/tag/v45.6.1). After desktop setup, see `desktop/runtime/LICENSE` for Electron's MIT license and `desktop/runtime/LICENSES.chromium.html` for Chromium, Node.js, FFmpeg and other component notices.
+JAM Prompt Library uses the unmodified Windows x64 runtime from [Electron 45.6.1](https://github.com/electron/electron/releases/tag/v45.6.1). After desktop setup, see `desktop/runtime/LICENSE` for Electron's MIT license and `desktop/runtime/LICENSES.chromium.html` for Chromium, Node.js, FFmpeg and other component notices.
 
 Electron includes a separate `ffmpeg.dll` from the [FFmpeg project](https://ffmpeg.org/legal.html). The runtime notices include the GNU Lesser General Public License version 2.1. No additional restrictions on modifying the library or debugging those modifications are imposed by this application.
 

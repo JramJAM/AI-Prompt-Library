@@ -170,7 +170,7 @@ def exercise(phase):
     # Simulate only file selection. The WebKit message, save and reply are real.
     class Picker:
         def __init__(self, **kwargs):
-            pass
+            assert kwargs['initial_name'].startswith('JAM Prompt Library ')
 
         def save(self, window, cancel, callback):
             GLib.idle_add(callback, self, None)
@@ -219,6 +219,7 @@ def exercise(phase):
         nonlocal passed
         try:
             assert view.call_async_javascript_function_finish(result).to_string() == 'ok'
+            assert app.window.get_title() == 'JAM Prompt Library — Offline'
             if phase == 'reconnect' and step is None:
                 # Give the actual sidebar click its own WebKit user activation.
                 # The rejected popup can consume the previous one.
@@ -227,6 +228,7 @@ def exercise(phase):
                 return
             if step == 'detach':
                 assert app.sidebar.get_visible() and app.sidebar.get_resizable()
+                assert app.sidebar.get_title() == 'JAM Prompt Library — Sidebar'
                 app.sidebar.close()
                 GLib.timeout_add(50, reopen_sidebar)
                 return

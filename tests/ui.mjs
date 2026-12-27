@@ -16,7 +16,7 @@ const { chromium, _electron } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'src');
 const desktop = join(app, 'desktop');
-const executablePath = join(root, 'dist/windows/JAM AI Prompt Library/app/desktop/runtime/electron.exe');
+const executablePath = join(root, 'dist/windows/JAM Prompt Library/app/desktop/runtime/electron.exe');
 const images = join(root, 'docs', 'screenshots');
 const capture = process.argv.includes('--screenshots');
 const windows = process.platform === 'win32';
@@ -37,6 +37,8 @@ async function answer(page, browser, accept) {
 }
 
 async function exercise(page, browser, client) {
+  assert.equal(await page.title(), 'JAM Prompt Library');
+  if (!browser) assert.equal(await client.evaluate(({ app }) => app.getName()), 'JAM Prompt Library');
   const get = selector => page.locator(selector);
   const click = selector => get(selector).first().click();
   const action = name => click('[data-action="' + name + '"]');
@@ -552,8 +554,11 @@ async function exercise(page, browser, client) {
     const pending = page.waitForEvent('download');
     await click('#library-more');
     await click('#export');
-    const file = await (await pending).path();
+    const download = await pending;
+    assert.match(download.suggestedFilename(), /^JAM Prompt Library .+\.json$/);
+    const file = await download.path();
     const backup = JSON.parse(await readFile(file));
+    assert.equal(backup.format, 'ai-prompt-library');
     assert.equal(backup.prompts.length, 7);
     assert.equal(backup.stories.length, 1);
     await click('#library-more');

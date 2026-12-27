@@ -15,8 +15,8 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
-$product = 'JAM AI Prompt Library'
-$launcher = 'AI Prompt Library.exe'
+$product = 'JAM Prompt Library'
+$launcher = 'JAM Prompt Library.exe'
 $stamp = [DateTime]::Now.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
 $output = (Get-Item -LiteralPath $OutputDirectory).FullName
 $destination = if ($StageOnly) { Join-Path $output $product } else { Join-Path $output "$product-$stamp.zip" }
@@ -25,7 +25,7 @@ if ($ElectronArchive) { $ElectronArchive = (Resolve-Path -LiteralPath $ElectronA
 
 # Read only known runtime files and the pictures actually linked in the manual.
 $files = @(
-    'app/AI Prompt Library Server.bat', 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start AI Prompt Library.cmd', 'app/Start AI Prompt Library.ps1',
+    'app/JAM Prompt Library Server.bat', 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start JAM Prompt Library.cmd', 'app/Start JAM Prompt Library.ps1',
     'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/desktop/package.json', 'app/desktop/main.mjs', 'app/desktop/appearance.cjs',
     'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
@@ -60,9 +60,9 @@ try {
     # application sources come from src, never from the local runnable copy.
     $inputs = @{}
     foreach ($name in $files + $build) {
-        $inputs[$name] = if ($name -eq 'Start AI Prompt Library.cmd') {
+        $inputs[$name] = if ($name -eq 'Start JAM Prompt Library.cmd') {
             # Preserve the portable browser command inside app/.
-            'AI Prompt Library Server.cmd'
+            'JAM Prompt Library Server.cmd'
         } elseif ($name.StartsWith('app/tools/')) {
             $name.Substring(4)
         } elseif ($name.StartsWith('app/')) {
@@ -87,7 +87,7 @@ try {
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
             [IO.File]::Move((Join-Path $source $inputs[$name]), $path)
         }
-        $link = "https://github.com/JramJAM/AI-Prompt-Library/archive/$ReviewedHead.zip"
+        $link = "https://github.com/JramJAM/Prompt-Library/archive/$ReviewedHead.zip"
         [IO.File]::AppendAllText((Join-Path $source 'README.md'), "`n[Download the corresponding source for this build]($link).`n")
     }
     & (Join-Path $source 'app/tools/Restore-Desktop.ps1') -ElectronArchive $ElectronArchive | Out-Host
@@ -100,8 +100,8 @@ try {
     $zip = [IO.Compression.ZipFile]::Open($package, 'Create')
     try {
         foreach ($name in $files) {
-            $entry = if ($name -eq 'app/AI Prompt Library Server.bat') {
-                "$product/AI Prompt Library Server.bat"
+            $entry = if ($name -eq 'app/JAM Prompt Library Server.bat') {
+                "$product/JAM Prompt Library Server.bat"
             } elseif ($name -eq $launcher -or $name.StartsWith('app/')) { "$product/$name" } else { "$product/app/$name" }
             $path = Join-Path $source $name
             $manifest.Add($entry, (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)

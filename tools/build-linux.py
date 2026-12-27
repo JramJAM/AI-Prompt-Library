@@ -14,8 +14,8 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TITLE = 'JAM AI Prompt Library'
-LAUNCHER = 'jam-ai-prompt-library'
+TITLE = 'JAM Prompt Library'
+LAUNCHER = 'jam-prompt-library'
 FILES = [
     LAUNCHER, 'app/linux/desktop.py', 'app/linux/bridge.mjs',
     'app/linux/io.github.JramJAM.PromptLibrary.svg',
@@ -49,7 +49,7 @@ def sources(head):
     files['app/LICENSE'] = read('LICENSE')
     files['app/README.md'] = read('README.md')
     if head:
-        link = f'https://github.com/JramJAM/AI-Prompt-Library/archive/{head}.zip'
+        link = f'https://github.com/JramJAM/Prompt-Library/archive/{head}.zip'
         files['app/README.md'] += f'\n[Download the corresponding source for this build]({link}).\n'.encode()
     images = re.findall(r'!\[[^\]]*\]\(([^)]+)\)', files['app/README.md'].decode('utf-8'))
     if not images or not all(re.fullmatch(r'docs/screenshots/[\w-]+\.png', name) for name in images):

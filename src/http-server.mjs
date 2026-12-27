@@ -90,7 +90,7 @@ async function handle(request, response) {
     }
     if (['/api/library', '/api/shutdown'].includes(pathname) && request.method === 'POST') {
       if (request.headers['x-prompt-library'] !== '1' || !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'])) {
-        return json(response, 403, { error: 'Open JAM AI Prompt Library in your browser to make changes.' });
+        return json(response, 403, { error: 'Open JAM Prompt Library in your browser to make changes.' });
       }
       const command = await readBody(request);
       if (pathname === '/api/shutdown') {
@@ -112,7 +112,7 @@ async function handle(request, response) {
         catch {
           logFailure('Application files are missing or inaccessible.');
           response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-          return response.end('JAM AI Prompt Library could not load. Extract the entire application folder and check its permissions. Keep your original data folder safe.');
+          return response.end('JAM Prompt Library could not load. Extract the entire application folder and check its permissions. Keep your original data folder safe.');
         }
       }
       const [file, type] = asset;

@@ -10,7 +10,7 @@ export async function checkLicense(page, close = 'Escape') {
   await page.keyboard.down('Shift');
   await page.mouse.click(x, y);
   await page.keyboard.up('Shift');
-  const dialog = page.getByRole('dialog', { name: 'JAM AI Prompt Library — License' });
+  const dialog = page.getByRole('dialog', { name: 'JAM Prompt Library — License' });
   await dialog.waitFor();
   assert.equal(await page.locator('dialog:modal').count(), 1);
   assert.equal(await dialog.locator('#license-text').textContent(), await readFile(new URL('../LICENSE', import.meta.url), 'utf8'));

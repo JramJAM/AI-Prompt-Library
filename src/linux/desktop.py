@@ -19,7 +19,7 @@ gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Gtk, Pango, Soup, WebKit
 
 HERE = Path(__file__).resolve().parent
-TITLE = "JAM AI Prompt Library"
+TITLE = "JAM Prompt Library"
 APP_ID = "io.github.JramJAM.PromptLibrary"
 HOME = "library://offline/"
 LIMIT = 64 * 1024 * 1024 + 1024
@@ -323,7 +323,7 @@ class Library(Gtk.Application):
             reply.return_error_message("Invalid export")
             return True
         dialog = Gtk.FileDialog(title="Export library to a new file",
-                                initial_name=f"AI Prompt Library {date.today()}.json")
+                                initial_name=f"{TITLE} {date.today()}.json")
 
         def chosen(dialog, task):
             try:

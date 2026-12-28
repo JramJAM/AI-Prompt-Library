@@ -1,0 +1,166 @@
+name: Verify and package
+on:
+  push:
+    branches: [main]
+    tags: ['[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '27 6 * * 2'
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python, csharp]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          dependency-caching: false
+          trap-caching: false
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  linux:
+    if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      payload: ${{ steps.package.outputs.payload }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check workflows, source syntax and privacy
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/lint.tgz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/lint.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/lint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+          python3 -m compileall -q src tools tests
+          python3 -IB tools/linux_privacy.py --staged
+          python3 -IB tests/test_linux_privacy.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - name: Test shared code on Node 24
+        run: |
+          git ls-files -z '*.js' '*.mjs' '*.cjs' | xargs -0 -n1 node --check
+          node --test tests/*.test.mjs
+      - name: Install native test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-webkit-6.0 xvfb xauth dbus-x11 weston
+          /usr/bin/python3 -IB tests/test_workflows.py
+          ./node_modules/.bin/playwright install chromium --only-shell --with-deps
+      - run: node tests/ui.mjs
+      - run: /usr/bin/python3 -IB tests/test_linux_launcher.py -v
+      - name: Package and exercise GTK on X11 and Wayland
+        id: package
+        run: bash tools/ci/linux.sh
+      - name: Check minimum supported Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node --test tests/*.test.mjs
+
+  windows:
+    if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - name: Prepare verified runtime and upgrade baseline
+        shell: pwsh
+        run: ./tools/ci/windows.ps1
+      - run: node --test tests/*.test.mjs
+      - shell: powershell
+        run: |
+          .\tests\sync.ps1
+          New-Item -ItemType Directory -Force dist/windows | Out-Null
+          .\tools\Build-Portable.ps1 -ReviewedHead $env:GITHUB_SHA -StageOnly -OutputDirectory dist/windows -ElectronArchive $env:PROMPT_LIBRARY_ELECTRON_ARCHIVE
+      - run: node tests/ui.mjs
+      - run: node tests/portable.mjs $env:BASELINE $env:GITHUB_SHA
+      - name: Rehearse source delivery
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+        run: python tools/ci/release.py --check-source
+
+  dependencies:
+    if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 tools/ci/updates.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release:
+    if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false' && github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced
+    needs: [linux, windows, security]
+    runs-on: windows-2025
+    timeout-minutes: 45
+    concurrency: publish-prompt-library
+    permissions:
+      contents: write
+    steps:
+      - name: Require the public main tip before running release code
+        shell: pwsh
+        run: |
+          $repo = Invoke-RestMethod https://api.github.com/repos/JramJAM/Prompt-Library
+          if ($repo.id -ne 1492994681 -or $repo.visibility -cne 'public' -or $repo.private -isnot [bool] -or $repo.private) { throw 'Unexpected repository' }
+          $main = Invoke-RestMethod https://api.github.com/repos/JramJAM/Prompt-Library/git/ref/heads/main
+          if ($main.object.sha -cne $env:GITHUB_SHA) { throw 'Release must match main' }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - name: Prepare verified runtime and upgrade baseline
+        shell: pwsh
+        run: ./tools/ci/windows.ps1
+      - name: Prepare and verify distribution
+        run: python tools/ci/release.py --prepare
+        env:
+          LINUX_PAYLOAD: ${{ needs.linux.outputs.payload }}
+      - name: Publish the verified set
+        run: python tools/ci/release.py --publish
+        env:
+          GH_TOKEN: ${{ github.token }}

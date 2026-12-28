@@ -1,5 +1,30 @@
 # Building and checking JAM Prompt Library
 
+## GitHub Actions
+
+**Verify and package** runs on main pushes, pull requests to main, Tuesday mornings
+UTC and manual dispatch. Use **Run workflow** for a development build. Inspect
+the checksums and test logs in the run. The temporary packages expire with
+the runners. No development downloads, Actions artifacts or build caches are
+configured. Every job requires the original repository ID, public visibility
+and an explicit false private flag. Keep these checks on any new jobs.
+
+Weekly and manual runs also rehearse source delivery and report available
+action, Electron, Playwright and actionlint updates. Active npm advisories for
+the pinned Electron or Playwright packages fail the dependency check.
+Review changes before updating pins, licenses, hashes and the source companion.
+CodeQL results appear in GitHub code scanning. Review open alerts before tagging.
+
+Only an explicitly authorized new eight-digit date tag at the reviewed main
+tip starts publication. Finish the release review below before pushing it.
+The workflow tests both platforms, compares the uncompressed Linux tar with
+the native test result, retains the tested Windows ZIP, checks the corresponding
+source and applies the FFmpeg patches. It downloads and verifies all draft
+assets before publishing and checks them again afterwards. GitHub asset names
+use dots for spaces and the download labels preserve the intended filenames.
+Existing drafts and releases require review. Follow the recovery procedure
+below for same-day replacements. Manual runs never publish.
+
 ## Prepare the checkout
 
 Use Node.js 22 or later. The root launchers read `src/` for Linux and the Windows browser. The Windows desktop launcher uses the standalone build in `dist/windows/`. The old preparation step is retired.

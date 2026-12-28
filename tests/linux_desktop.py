@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+APP = Path(os.environ.get('JAM_TEST_APP', ROOT / 'src')).resolve()
 COMMON = """
 const get = selector => document.querySelector(selector);
 const click = selector => get(selector).click();
@@ -163,7 +164,7 @@ return 'ok';
 
 
 def exercise(phase):
-    sys.path.insert(0, str(ROOT / 'src/linux'))
+    sys.path.insert(0, str(APP / 'linux'))
     from desktop import Library, GLib, Gio, Gtk, read_bounds
     folder = Path(os.environ['PROMPT_LIBRARY_DATA'])
     backup = folder / 'export.json'
@@ -316,7 +317,7 @@ if __name__ == '__main__':
                        XDG_CACHE_HOME=tmp + '/cache', XDG_STATE_HOME=tmp + '/state', GSETTINGS_BACKEND='memory',
                        PROMPT_LIBRARY_PORT=str(port), PROMPT_LIBRARY_DATA=tmp + '/data')
             env.pop('PROMPT_LIBRARY_DEV_SOURCE', None)
-            instance = hashlib.sha256(f"{ROOT / 'src'}\n{tmp}/data".encode()).hexdigest()
+            instance = hashlib.sha256(f"{APP}\n{tmp}/data".encode()).hexdigest()
             try:
                 for phase in PHASES:
                     subprocess.run([sys.executable, '-IB', __file__, phase], env=env, check=True, timeout=40)

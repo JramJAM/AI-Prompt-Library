@@ -27,13 +27,15 @@ async function freePort() {
 }
 
 function launch(data, port, cmd = false) {
-  const args = cmd ? ['/d', '/c', 'call "JAM Prompt Library Server.cmd" -NoBrowser']
-    : ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(app, 'Start JAM Prompt Library.ps1'), '-NoBrowser'];
-  const child = spawn(cmd ? 'cmd.exe' : 'powershell.exe', args, {
-    cwd: root, windowsHide: true, timeout: 30000,
-    windowsVerbatimArguments: cmd, stdio: ['ignore', 'pipe', 'pipe'],
+  const options = {
+    cwd: root, windowsHide: true, timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, PROMPT_LIBRARY_DATA: data, PROMPT_LIBRARY_PORT: String(port) },
-  });
+  };
+  const child = cmd
+    ? spawn('cmd.exe', ['/d', '/c', 'call "JAM Prompt Library Server.cmd" -NoBrowser'],
+      { ...options, windowsVerbatimArguments: true })
+    : spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+      'src/Start JAM Prompt Library.ps1', '-NoBrowser'], options);
   let output = '';
   child.stdout.on('data', text => { output += text; });
   child.stderr.on('data', text => { output += text; });
@@ -92,7 +94,7 @@ test(linux ? 'Linux browser server uses isolated data and preserves local and fo
   { skip: !linux && process.platform !== 'win32' }, async () => {
     let port = linux ? 0 : await freePort();
     let child;
-    const { dir: data, cleanup } = await isolate('JAM browser é ');
+    const { dir: data, cleanup } = await isolate('JAM browser é & (test) ');
     const paths = [app, data].join('\n');
     const instance = createHash('sha256').update(linux ? paths : paths.toLowerCase()).digest('hex');
     const get = (...args) => localRequest(port, ...args);

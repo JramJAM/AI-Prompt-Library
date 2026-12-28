@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
-import { compareLines, editExactText, lineCount, normalizeNewlines } from './text.js';
+import { compareLines, editExactText, formatComparisonLine, lineCount, normalizeNewlines } from './text.js';
 import { installContextMenu } from './context-menu.js';
 import { icon } from './icons.js';
 import { installLicenseDialog } from './license.js';
@@ -840,7 +840,7 @@ function renderHistory(focus = '') {
       for (const [line, difference] of [[before, 'removed'], [after, 'added']]) {
         const cell = document.createElement('div');
         cell.className = `compare-line${before !== after && line !== undefined ? ` ${difference}` : ''}`;
-        cell.textContent = whitespace ? (line ?? '').replaceAll(' ', '·').replaceAll('\t', '→').replace(/\r\n|\r|\n$/, ending => ({ '\r\n': '␍␊', '\r': '␍', '\n': '␊' })[ending]) : (line ?? '').replace(/[\r\n]+$/, '');
+        cell.textContent = formatComparisonLine(line, whitespace);
         row.append(cell);
       }
       fragment.append(row);

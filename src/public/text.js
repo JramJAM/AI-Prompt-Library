@@ -39,6 +39,11 @@ export function lineCount(text) {
   return text === '' ? 0 : (text.match(/\r\n|\r|\n/g)?.length ?? 0) + 1;
 }
 
+export function formatComparisonLine(line = '', showWhitespace) {
+  if (!showWhitespace) return line.replace(/[\r\n]+$/, '');
+  return line.replaceAll(' ', '·').replaceAll('\t', '→').replaceAll('\r', '␍').replaceAll('\n', '␊');
+}
+
 export function compareLines(left, right) {
   const before = lines(left);
   const after = lines(right);

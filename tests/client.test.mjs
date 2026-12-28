@@ -9,7 +9,7 @@ import { fitWindow, readWindowState, writeWindowState } from '../src/desktop/win
 import { newLibrary } from '../src/library.mjs';
 import { createRecovery } from '../src/public/drafts.js';
 import { requestLibrary } from '../src/public/requests.js';
-import { compareLines, editExactText, lineCount } from '../src/public/text.js';
+import { compareLines, editExactText, formatComparisonLine, lineCount } from '../src/public/text.js';
 
 test('window location follows the current work area, including smaller and negative-coordinate displays', () => {
   const primary = { workArea: { x: 0, y: 40, width: 940, height: 580 } };
@@ -80,6 +80,17 @@ test('invalid responses and lost writes never silently become successful or get 
   response = undefined;
   await assert.rejects(requestLibrary({ command: {} }), /could not be confirmed/);
   assert.equal(fetch.mock.callCount(), 6);
+});
+
+test('comparison whitespace shows every space, tab and line ending, including empty rows', () => {
+  assert.equal(formatComparisonLine(' a \t\r\n\r\n\n\r', true), '·a·→␍␊␍␊␊␍');
+  for (const ending of ['\r\n', '\r', '\n', '']) {
+    assert.equal(formatComparisonLine(' a \t' + ending, false), ' a \t');
+  }
+  for (const visible of [true, false]) {
+    assert.equal(formatComparisonLine(undefined, visible), '');
+    assert.equal(formatComparisonLine('', visible), '');
+  }
 });
 
 test('editing, pasting and comparing preserve exact line endings', () => {

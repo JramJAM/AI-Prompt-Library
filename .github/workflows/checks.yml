@@ -43,6 +43,8 @@ jobs:
     if: github.repository_id == '1492994681' && github.event.repository.visibility == 'public' && toJSON(github.event.repository.private) == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /opt/jam-playwright
     outputs:
       payload: ${{ steps.package.outputs.payload }}
     steps:
@@ -73,6 +75,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-webkit-6.0 xvfb xauth dbus-x11 weston
           /usr/bin/python3 -IB tests/test_workflows.py
+          sudo install -d -o "$(id -u)" -m 755 "$PLAYWRIGHT_BROWSERS_PATH"
           ./node_modules/.bin/playwright install chromium --only-shell --with-deps
       - name: Allow the Playwright sandbox on Ubuntu 24.04
         run: |
@@ -80,7 +83,7 @@ jobs:
           sudo apparmor_parser -r <<'PROFILE'
           abi <abi/4.0>,
           include <tunables/global>
-          profile jam-playwright /home/runner/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+          profile jam-playwright /opt/jam-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
             userns,
           }
           PROFILE

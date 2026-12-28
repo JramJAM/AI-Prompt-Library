@@ -13,7 +13,7 @@ mkdir -m 700 "$XDG_RUNTIME_DIR"
 XDG_DATA_HOME="$out/data" HOME="$out" "$package/jam-prompt-library" --install
 export JAM_TEST_APP="$package/app"
 export LIBGL_ALWAYS_SOFTWARE=1
-GDK_BACKEND=x11 dbus-run-session -- xvfb-run -a /usr/bin/python3 -IB tests/linux_desktop.py
+GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- /usr/bin/python3 -IB tests/linux_desktop.py
 export WAYLAND_DISPLAY=jam-test
 weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 --width=1600 --height=1000 &
 pid=$!

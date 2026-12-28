@@ -77,13 +77,16 @@ jobs:
           /usr/bin/python3 -IB tests/test_workflows.py
           sudo install -d -o "$(id -u)" -m 755 "$PLAYWRIGHT_BROWSERS_PATH"
           ./node_modules/.bin/playwright install chromium --only-shell --with-deps
-      - name: Allow the Playwright sandbox on Ubuntu 24.04
+      - name: Allow the Chromium and WebKit sandboxes on Ubuntu 24.04
         run: |
           # Keep namespace restrictions elsewhere and Chromium sandboxing enabled.
           sudo apparmor_parser -r <<'PROFILE'
           abi <abi/4.0>,
           include <tunables/global>
           profile jam-playwright /opt/jam-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+            userns,
+          }
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
             userns,
           }
           PROFILE

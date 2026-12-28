@@ -74,6 +74,16 @@ jobs:
           sudo apt-get install -y python3-yaml python3-gi gir1.2-gtk-4.0 gir1.2-webkit-6.0 xvfb xauth dbus-x11 weston
           /usr/bin/python3 -IB tests/test_workflows.py
           ./node_modules/.bin/playwright install chromium --only-shell --with-deps
+      - name: Allow the Playwright sandbox on Ubuntu 24.04
+        run: |
+          # Keep namespace restrictions elsewhere and Chromium sandboxing enabled.
+          sudo apparmor_parser -r <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile jam-playwright /home/runner/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+            userns,
+          }
+          PROFILE
       - run: node tests/ui.mjs
       - run: /usr/bin/python3 -IB tests/test_linux_launcher.py -v
       - name: Package and exercise GTK on X11 and Wayland

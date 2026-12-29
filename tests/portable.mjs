@@ -11,7 +11,7 @@ import { access, copyFile, cp, mkdir, readFile, readdir, realpath, rename } from
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { themeFile } from './themes.mjs';
+import { catalog, themeFile } from './themes.mjs';
 import { checkLicense } from './license.mjs';
 import { isolate } from './backend-fixture.mjs';
 
@@ -241,6 +241,8 @@ try {
   assert.deepEqual((await readdir(fresh)).sort(), ['JAM Prompt Library Server.bat', 'JAM Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
+  const bundled = await readFile(join(root, 'src', 'public', 'assets', 'JAM Themes.json.in'));
+  assert.deepEqual(await readFile(join(fresh, 'app', 'public', 'assets', 'JAM Themes.json')), bundled);
   assert.deepEqual(await readFile(join(fresh, 'app', 'LICENSE')), await readFile(join(root, 'LICENSE')));
   if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/Prompt-Library/archive/' + reviewed + '.zip'));
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -262,23 +264,38 @@ try {
   }
   await launch(moved);
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
-  let theme, imported, indexOnRight;
+  await inspect(moved, runtime, async page => {
+    await page.click('#themes-button');
+    assert.equal(await page.locator('#theme-grid input').count(), 13);
+    await page.click('#manage-themes');
+    assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
+      JSON.parse(bundled).themes.map(theme => theme.id));
+    await page.click('#close-theme-manager');
+    await page.click('#close-themes');
+  });
+  const oldSettings = page => page.evaluate(() => [
+    localStorage.getItem('prompt-library.appearance'), localStorage.getItem('prompt-library.themes'),
+  ]);
+  let theme, previousSettings, currentFormat, indexOnRight;
   await inspect(old, runtime, async page => {
     // Older upgrade fixtures expose the position button directly.
     if (await page.locator('#library-more').count()) await page.click('#library-more');
     await page.click('#sidebar-position');
     indexOnRight = await page.locator('#workspace').evaluate(el => el.classList.contains('sidebars-right'));
     await page.click('#themes-button');
-    imported = await page.locator('#manage-themes').count() > 0;
+    const imported = await page.locator('#manage-themes').count() > 0;
     if (imported) {
       await page.click('#manage-themes');
       await page.setInputFiles('#theme-files', themeFile());
-      await page.waitForSelector('#installed-themes input');
+      await page.waitForSelector('#installed-themes input[value="test-blue"]');
       await page.click('#close-theme-manager');
     }
-    theme = await page.locator('#theme-grid input').first().getAttribute('value');
-    await page.locator('#theme-grid input').first().click();
+    const choice = imported ? page.locator('#theme-grid input[value="test-blue"]') : page.locator('#theme-grid input').first();
+    theme = await choice.getAttribute('value');
+    await choice.click();
     await page.click('#close-themes');
+    previousSettings = await oldSettings(page);
+    currentFormat = await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v2')) === 'theme:' + theme;
     await page.click('[data-action=edit-prompt]');
     await page.fill('#edit-panel textarea', 'Synthetic upgrade check');
     await page.click('#prompt-editor [type=submit]');
@@ -298,12 +315,19 @@ try {
     await checkLicense(page);
     await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
     await page.waitForSelector('#prompt-list [data-kind=folder][data-id=work][aria-expanded=true]');
-    assert.equal(await page.getAttribute('html', 'data-custom-theme'), imported ? theme : null);
-    if (!imported) {
-      await page.click('#themes-button');
-      await page.waitForSelector('#theme-status:has-text("Saved theme unavailable")');
-      await page.click('#close-themes');
-    }
+    await page.click('#themes-button');
+    assert.deepEqual(await oldSettings(page), previousSettings);
+    assert.equal(await page.locator('#theme-grid input').count(), 13 + (currentFormat ? catalog.themes.length : 0));
+    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), 13);
+    assert.equal(await page.getAttribute('html', 'data-custom-theme'), currentFormat ? theme : null);
+    assert.equal(await page.isChecked('.system-card input'), !currentFormat);
+    await page.click('#manage-themes');
+    const expected = JSON.parse(bundled).themes;
+    if (currentFormat) expected.push(...catalog.themes);
+    assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
+      expected.map(item => item.id));
+    await page.click('#close-theme-manager');
+    await page.click('#close-themes');
     assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');
     await page.click('[data-action=history]');
     assert.equal(await page.locator('.revision').count(), 2);

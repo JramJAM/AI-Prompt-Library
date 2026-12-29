@@ -120,6 +120,8 @@ class Launcher(unittest.TestCase):
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
                 if name != 'app/README.md':
                     source = name[4:] if name == 'app/LICENSE' or name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
+                    if name == 'app/public/assets/JAM Themes.json':
+                        source += '.in'
                     self.assertEqual(archive.extractfile(member).read(), (ROOT / source).read_bytes())
             archive.extractall(self.home, filter='data')
         package = self.home / 'JAM Prompt Library'
@@ -183,6 +185,15 @@ class Launcher(unittest.TestCase):
 
             try:
                 self.assertEqual(request('/api/library')['revision'], revision)
+                defaults = request('/assets/JAM%20Themes.json')
+                self.assertEqual(len(defaults['themes']), 26)
+                themes = request('/api/themes')
+                if revision == 0:
+                    self.assertEqual(themes, {'revision': None, 'text': None})
+                    saved = request('/api/themes', {'revision': None, 'text': json.dumps(defaults)})
+                    self.assertEqual(json.loads(saved['text']), defaults)
+                else:
+                    self.assertEqual(themes, saved)
                 self.command(launcher, '--browser', PROMPT_LIBRARY_PORT=port)
                 self.command(launcher, '--browser', PROMPT_LIBRARY_PORT=port,
                              PROMPT_LIBRARY_DATA=str(self.home / 'library'), success=False)

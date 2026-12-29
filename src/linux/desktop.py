@@ -177,6 +177,8 @@ class Library(Gtk.Application):
         manager = self.view.get_user_content_manager()
         manager.register_script_message_handler_with_reply("saveExport")
         manager.connect("script-message-with-reply-received::saveExport", self.export)
+        manager.register_script_message_handler_with_reply("saveThemes")
+        manager.connect("script-message-with-reply-received::saveThemes", self.export, True)
         self.view.load_uri(HOME)
         self.window.present()
         if self.keep_state:
@@ -278,7 +280,7 @@ class Library(Gtk.Application):
 
     def setup_appearance(self):
         self.settings = self.window.get_settings()
-        for key in ("gtk-theme-name", "gtk-font-name", "gtk-xft-dpi", "gtk-application-prefer-dark-theme"):
+        for key in ("gtk-theme-name", "gtk-enable-animations", "gtk-font-name", "gtk-xft-dpi", "gtk-application-prefer-dark-theme"):
             self.settings.connect("notify::" + key, self.appearance)
         self.preferences = {}
         schemas = Gio.SettingsSchemaSource.get_default()
@@ -314,16 +316,29 @@ class Library(Gtk.Application):
             if found:
                 accent = color.to_string()
                 break
-        info = dict(dark=dark, contrast=contrast, accent=accent, font=font.get_family())
+        info = dict(dark=dark, contrast=contrast, accent=accent, font=font.get_family(),
+                    animate=self.settings.props.gtk_enable_animations)
         self.view.evaluate_javascript("window.dispatchEvent(new CustomEvent('desktop-style', {detail:" +
                                       json.dumps(info) + "}))", -1, None, None, None, None)
 
-    def export(self, manager, value, reply):
+    def export(self, manager, value, reply, themes=False):
         if self.view.get_uri() != HOME or not value.is_string():
             reply.return_error_message("Invalid export")
             return True
-        dialog = Gtk.FileDialog(title="Export library to a new file",
-                                initial_name=f"{TITLE} {date.today()}.json")
+        contents = value.to_string()
+        name = f"{TITLE} {date.today()}.json"
+        if themes:
+            try:
+                data = json.loads(contents)
+                name, contents = data["file"], data["text"]
+                if (not isinstance(name, str) or not isinstance(contents, str)
+                        or Path(name).name != name or not name.endswith(".json") or "\0" in name):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                reply.return_error_message("Invalid theme export")
+                return True
+        title = "Export themes to a new file" if themes else "Export library to a new file"
+        dialog = Gtk.FileDialog(title=title, initial_name=name)
 
         def chosen(dialog, task):
             try:
@@ -344,7 +359,7 @@ class Library(Gtk.Application):
                 else:
                     reply.return_value(value.new_boolean(value.get_context(), True))
 
-            future = self.bridge.worker.submit(save_file, Path(destination), value.to_string().encode())
+            future = self.bridge.worker.submit(save_file, Path(destination), contents.encode())
             future.add_done_callback(lambda result: GLib.idle_add(done, result))
 
         dialog.save(self.window, None, chosen)

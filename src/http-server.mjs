@@ -6,8 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
-import { assets, checkAssets } from './assets.mjs';
-import { dataDirectory, libraryRequest, stateDirectory } from './store.mjs';
+import { assets, assetURL, checkAssets } from './assets.mjs';
+import { dataDirectory, libraryRequest, stateDirectory, storageRoutes } from './store.mjs';
 
 const foreground = process.argv.includes('--foreground');
 const paths = [process.env.PROMPT_LIBRARY_DEV_SOURCE || import.meta.dirname, dataDirectory].join('\n');
@@ -84,11 +84,12 @@ async function handle(request, response) {
     if (pathname === '/api/status' && request.method === 'GET' && local.test(request.headers.host)) {
       return json(response, 200, { instance });
     }
-    if (pathname === '/api/library' && request.method === 'GET') {
-      const result = await libraryRequest(undefined, searchParams.get('revision'));
+    const storage = storageRoutes.get(pathname);
+    if (storage && request.method === 'GET') {
+      const result = await storage(undefined, searchParams.get('revision'));
       return json(response, result.status, result.body);
     }
-    if (['/api/library', '/api/shutdown'].includes(pathname) && request.method === 'POST') {
+    if ((storage || pathname === '/api/shutdown') && request.method === 'POST') {
       if (request.headers['x-prompt-library'] !== '1' || !/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'])) {
         return json(response, 403, { error: 'Open JAM Prompt Library in your browser to make changes.' });
       }
@@ -101,7 +102,7 @@ async function handle(request, response) {
         stopServer(this);
         return json(response, 200, { stopping: true });
       }
-      const result = await libraryRequest(command);
+      const result = await storage(command);
       if (result.status >= 500) logFailure('Storage unavailable. Check free disk space and data folder permissions.');
       return json(response, result.status, result.body);
     }
@@ -116,7 +117,7 @@ async function handle(request, response) {
         }
       }
       const [file, type] = asset;
-      const contents = await readFile(new URL(`./public/${file}`, import.meta.url));
+      const contents = await readFile(assetURL(file));
       response.writeHead(200, { 'Content-Type': type, 'Content-Length': contents.length });
       return response.end(request.method === 'HEAD' ? undefined : contents);
     }

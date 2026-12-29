@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
+import '../src/public/palette.js';
 import { catalog } from './themes.mjs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -55,7 +56,11 @@ async function start(preference, response = catalog) {
   const contrast = { matches: false, addEventListener(_name, listener) { this.notify = listener; } };
   let nativeMode, updateDesktop;
   runInNewContext(appearance, {
-    localStorage: { getItem: key => key === 'prompt-library.appearance' ? preference : JSON.stringify(response) },
+    JamPalette: globalThis.JamPalette, AbortSignal,
+    localStorage: { getItem: key => key === 'prompt-library.appearance.v2' && preference ?
+      (['light', 'dark'].includes(preference) ? preference : 'theme:' + preference) : null },
+    fetch: async path => ({ ok: path === '/api/themes',
+      json: async () => ({ revision: '1', text: response && JSON.stringify(response) }) }),
     matchMedia: query => query.includes('forced-colors') ? contrast : { addEventListener() {} },
     document: { documentElement: root, addEventListener() {} },
     window: {

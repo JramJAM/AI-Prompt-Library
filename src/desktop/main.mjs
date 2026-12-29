@@ -4,13 +4,12 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, scree
 import { access, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { libraryRequest, closeLibrary, dataDirectory } from '../store.mjs';
+import { closeLibrary, dataDirectory, storageRoutes } from '../store.mjs';
 import { serverControl } from '../server-control.mjs';
-import { assets, checkAssets } from '../assets.mjs';
+import { assets, assetURL, checkAssets } from '../assets.mjs';
 import { fitWindow, readWindowState, writeWindowState } from './window-state.mjs';
 
 const origin = 'library://offline';
-const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const profile = resolve(dataDirectory, 'desktop-profile');
 const statePath = resolve(profile, 'window-state.json');
 const title = 'JAM Prompt Library';
@@ -83,30 +82,33 @@ else {
         if (url.pathname === '/api/server' && request.method === 'GET') {
           return Response.json(await serverControl('status'));
         }
-        if (url.pathname === '/api/library' && request.method === 'GET') {
-          const result = await libraryRequest(undefined, url.searchParams.get('revision'));
-          return Response.json(result.body, { status: result.status });
+        const storage = storageRoutes.get(url.pathname);
+        if (storage && request.method === 'GET') {
+          const result = await storage(undefined, url.searchParams.get('revision'));
+          return Response.json(result.body, { status: result.status, headers: { 'Cache-Control': 'no-store' } });
         }
         if (request.method === 'POST' && request.headers.get('x-prompt-library') === '1') {
           if (url.pathname === '/api/server/start' || url.pathname === '/api/server/stop') {
             return Response.json(await serverControl(url.pathname.split('/').pop()));
           }
-          if (url.pathname === '/api/library') {
+          if (storage) {
             const data = await request.arrayBuffer();
             if (data.byteLength > 64 * 1024 * 1024 + 1024) return Response.json({ error: 'This request exceeds 64 MB.' }, { status: 413 });
-            const result = await libraryRequest(JSON.parse(new TextDecoder().decode(data)));
+            const result = await storage(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)));
             return Response.json(result.body, { status: result.status });
           }
         }
         const asset = assets.get(url.pathname);
         if (!asset || request.method !== 'GET') return new Response(null, { status: 404 });
-        return new Response(await readFile(resolve(publicDir, asset[0])), { headers: {
+        return new Response(await readFile(assetURL(asset[0])), { headers: {
           'Content-Type': asset[1],
           'Cache-Control': 'no-store',
           'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         } });
       } catch (error) {
-        if (error instanceof SyntaxError) return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+        if (error instanceof SyntaxError || error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA') {
+          return Response.json({ error: 'Invalid JSON.' }, { status: 400 });
+        }
         return Response.json({ error: 'Could not open the library. Check the application files and folder permissions.' }, { status: 500 });
       }
     });
@@ -114,16 +116,6 @@ else {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     nativeTheme.themeSource = 'system';
-    ipcMain.handle('system-dark', event => {
-      if (event.senderFrame?.url !== origin + '/') throw new Error('Unexpected frame');
-      const source = nativeTheme.themeSource;
-      try {
-        nativeTheme.themeSource = 'system';
-        return nativeTheme.shouldUseDarkColors;
-      } finally {
-        nativeTheme.themeSource = source;
-      }
-    });
     ipcMain.on('set-theme', (event, mode) => {
       if (event.senderFrame?.url === origin + '/' && ['system', 'dark', 'light'].includes(mode)) {
         nativeTheme.themeSource = mode;

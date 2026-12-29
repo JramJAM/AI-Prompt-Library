@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { chmod, readdir, readFile, rename, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, readdir, readFile, rename, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { applyAction, newLibrary, purgeExpired, readLibrary } from '../src/library.mjs';
 import { isolate } from './backend-fixture.mjs';
+import { catalog } from './themes.mjs';
 
 async function fixture(t) {
   const { dir, cleanup } = await isolate('JAM storage é ');
@@ -116,6 +117,93 @@ test('independent workers serialize competing writes, refresh cheaply and drain 
   assert.equal((await first.libraryRequest()).status, 503);
   assert.equal(JSON.parse(await readFile(database)).revision, revision + 2);
   assert.equal((await second.libraryRequest()).body.revision, revision + 2);
+});
+
+test('theme writes are private, atomic and revision-checked across workers without changing prompts', async t => {
+  const { dir, open, database } = await fixture(t);
+  const previous = join(dir, 'color-themes.json');
+  await writeFile(previous, 'preserve original');
+  const folder = join(dir, 'appearance-v2');
+  const file = join(folder, 'color-themes.json');
+  const first = await open();
+  const second = await open();
+  assert.deepEqual(await first.themeRequest(), { status: 200, body: { text: null, revision: null } });
+  assert.deepEqual(await readdir(dir), ['color-themes.json']);
+  const text = JSON.stringify({ ...catalog, extra: { keep: true }, Source: 'old' });
+  const saved = await first.themeRequest({ text, revision: null });
+  assert.equal(saved.status, 200);
+  assert.match(saved.body.revision, /^[a-f0-9]{64}$/);
+  const result = JSON.parse(saved.body.text);
+  assert.equal(result.Source, 'https://github.com/JramJAM');
+  assert.deepEqual(result.extra, { keep: true });
+  assert.deepEqual(result.themes[0].metadata, catalog.themes[0].metadata);
+  assert.equal(await readFile(file, 'utf8'), saved.body.text);
+  if (process.platform === 'linux') {
+    assert.equal((await stat(folder)).mode & 0o777, 0o700);
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
+  }
+  assert.deepEqual((await readdir(dir)).sort(), ['appearance-v2', 'color-themes.json']);
+  assert.deepEqual(await second.themeRequest(), saved);
+  const prompts = await second.libraryRequest();
+  const before = await readFile(database);
+  const writes = await Promise.all([first, second].map((store, i) => store.themeRequest({
+    text: JSON.stringify({ ...result, themes: [catalog.themes[i]] }), revision: saved.body.revision,
+  })));
+  assert.deepEqual(writes.map(item => item.status).sort(), [200, 409]);
+  const winner = writes.find(item => item.status === 200);
+  assert.deepEqual(await (await open()).themeRequest(), winner);
+  assert.deepEqual(await first.libraryRequest(), prompts);
+  assert.deepEqual(await readFile(database), before);
+  assert.deepEqual(await readdir(folder), ['color-themes.json']);
+  assert.equal(await readFile(previous, 'utf8'), 'preserve original');
+  await writeFile(file, text);
+  assert.equal((await first.themeRequest(winner.body)).status, 409);
+  assert.equal(await readFile(file, 'utf8'), text);
+});
+
+test('theme storage rejects invalid, oversized and linked files while preserving the originals', async t => {
+  const { dir, open } = await fixture(t);
+  const folder = join(dir, 'appearance-v2');
+  const file = join(folder, 'color-themes.json');
+  const { themeRequest, libraryRequest } = await open();
+  const save = { text: JSON.stringify(catalog), revision: null };
+  for (const bad of [null, {}, { text: save.text }, { text: '{}', revision: null }]) {
+    assert.equal((await themeRequest(bad)).status, 400);
+  }
+  const huge = ' '.repeat(16 * 1024 * 1024 + 1);
+  assert.equal((await themeRequest({ ...save, text: huge })).status, 413);
+  assert.deepEqual(await readdir(dir), []);
+  const other = join(dir, 'other');
+  await mkdir(other);
+  await symlink(other, folder, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.equal((await themeRequest()).status, 503);
+  assert.equal((await themeRequest(save)).status, 503);
+  assert.deepEqual(await readdir(other), []);
+  await rename(folder, join(dir, 'linked-folder'));
+  await mkdir(folder);
+  const invalid = Buffer.concat([Buffer.from('{"note":"'), Buffer.from([0xff]), Buffer.from('","themes":[]}')]);
+  for (const [bytes, status] of [[Buffer.from('{"private":"example"}'), 422], [invalid, 422], [Buffer.from(huge), 413]]) {
+    await writeFile(file, bytes);
+    for (const command of [undefined, save]) {
+      const result = await themeRequest(command);
+      assert.equal(result.status, status);
+      assert.ok(!JSON.stringify(result).includes('example'));
+    }
+    assert.deepEqual(await readFile(file), bytes);
+  }
+  assert.equal((await libraryRequest()).status, 200);
+  const target = join(dir, 'original');
+  await rename(file, target);
+  await writeFile(target, save.text);
+  await link(target, file);
+  assert.equal((await themeRequest(save)).status, 503);
+  if (process.platform === 'linux') {
+    await rename(file, join(dir, 'hard-link'));
+    await symlink(target, file);
+    assert.equal((await themeRequest()).status, 503);
+    assert.equal((await themeRequest(save)).status, 503);
+  }
+  assert.equal(await readFile(target, 'utf8'), save.text);
 });
 
 test('story ordering, undo and import conflicts survive saving and reopening', async t => {

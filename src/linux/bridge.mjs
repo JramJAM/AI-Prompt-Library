@@ -4,8 +4,8 @@
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
-import { assets, checkAssets } from '../assets.mjs';
-import { closeLibrary, libraryRequest } from '../store.mjs';
+import { assets, assetURL, checkAssets } from '../assets.mjs';
+import { closeLibrary, storageRoutes } from '../store.mjs';
 import { serverControl } from '../server-control.mjs';
 
 const json = (status, value) => [status, 'application/json', Buffer.from(JSON.stringify(value))];
@@ -20,15 +20,16 @@ async function serve(line) {
     const asset = assets.get(url.pathname);
     if (asset) {
       if (url.pathname === '/') await checkAssets();
-      return [200, asset[1], await readFile(new URL('../public/' + asset[0], import.meta.url))];
+      return [200, asset[1], await readFile(assetURL(asset[0]))];
     }
   }
   if (method === 'POST' && ['/api/server/start', '/api/server/stop'].includes(url.pathname)) {
     return json(200, await serverControl(url.pathname.split('/').pop()));
   }
-  if (url.pathname !== '/api/library' || !['POST', 'GET'].includes(method)) return json(404, {});
-  const result = method === 'GET' ? await libraryRequest(undefined, url.searchParams.get('revision'))
-    : await libraryRequest(JSON.parse(line.slice(split + 1)));
+  const storage = storageRoutes.get(url.pathname);
+  if (!storage || !['POST', 'GET'].includes(method)) return json(404, {});
+  const result = method === 'GET' ? await storage(undefined, url.searchParams.get('revision'))
+    : await storage(JSON.parse(line.slice(split + 1)));
   return json(result.status, result.body);
 }
 

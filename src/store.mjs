@@ -26,7 +26,7 @@ const unavailable = { status: 503, body: { error: 'Library storage is unavailabl
 
 // Serialize work off the desktop UI thread. Only one command is sent at a time.
 // Never replay a failed request automatically, since it might already be on disk.
-function dispatch(command, revision) {
+function dispatch(request) {
   if (!worker) {
     const thread = new Worker(new URL('./storage-worker.mjs', import.meta.url), {
       workerData: dataDirectory, execArgv: [],
@@ -47,19 +47,26 @@ function dispatch(command, revision) {
     active.once('exit', failed);
     active.once('message', finish);
     active.ref();
-    try { active.postMessage({ command, revision }); }
+    try { active.postMessage(request); }
     catch { failed(); }
   });
 }
 
-export function libraryRequest(command, revision) {
+function enqueue(request) {
   if (closing) return Promise.resolve(unavailable);
   if (pending >= 32) return Promise.resolve({ status: 503, body: { error: 'The library is busy. Please try again shortly.' } });
   pending++;
-  const result = queue.then(() => dispatch(command, revision)).catch(() => unavailable);
+  const result = queue.then(() => dispatch(request)).catch(() => unavailable);
   queue = result.then(() => { pending--; });
   return result;
 }
+
+export const libraryRequest = (command, revision) => enqueue({ command, revision });
+export const themeRequest = command => enqueue({ themes: true, command });
+export const storageRoutes = new Map([
+  ['/api/library', libraryRequest],
+  ['/api/themes', themeRequest],
+]);
 
 export async function closeLibrary() {
   closing = true;

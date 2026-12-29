@@ -34,7 +34,7 @@ function type(selector, text) {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
-await wait(() => get('.prompt-card') && get('#manage-themes'), 'startup');
+await wait(() => get('.prompt-card') && get('#themes-button:enabled'), 'startup');
 const toggle = '#server-toggle';
 const ready = label => wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
 """
@@ -90,24 +90,43 @@ await wait(() => get('#notification').innerText.includes('Library imported'), 'i
 libraryAction('#sidebar-position');
 if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
-if (get('#theme-grid input') || !get('.system-card input').checked) throw Error('initial themes');
+const cards = () => [...document.querySelectorAll('#theme-grid input')];
+if (cards().length !== 13 || !get('.system-card input').checked) throw Error('initial themes');
+const original = cards()[0].value;
+click('#theme-grid .theme-variant');
+const preview = cards()[0].value;
+if (preview === original || document.documentElement.dataset.customTheme) throw Error('paired preview');
+click('#theme-grid input');
+if (document.documentElement.dataset.customTheme !== preview) throw Error('apply preview');
+click('#close-themes');
+click('#theme-toggle');
+if (document.documentElement.dataset.customTheme !== original) throw Error('paired mode switch');
+click('#themes-button');
+click('.system-card input');
 click('#manage-themes');
+if (document.querySelectorAll('#installed-themes input').length !== 26) throw Error('initial variants');
 const catalog = __TEST_CATALOG__;
 const themes = new DataTransfer();
 themes.items.add(new File([JSON.stringify(catalog)], 'themes.json', {type:'application/json'}));
 get('#theme-files').files = themes.files;
 get('#theme-files').dispatchEvent(new Event('change', {bubbles:true}));
-await wait(() => document.querySelectorAll('#theme-grid input').length === catalog.themes.length,
+await wait(() => cards().length === 13 + catalog.themes.length,
            'theme import');
+click('#installed-themes input');
+click('#export-themes');
+await wait(() => get('#manager-status').textContent.includes('Export requested'), 'paired export');
 click('#close-theme-manager');
-for (const input of document.querySelectorAll('#theme-grid input')) {
+for (let i = 0; i < cards().length; i++) {
+  const input = cards()[i];
+  const id = input.value;
   input.click();
-  if (document.documentElement.dataset.customTheme !== input.value) throw Error('theme');
+  if (document.documentElement.dataset.customTheme !== id) throw Error('theme');
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
     throw Error('theme overflow ' + input.value);
 }
+click('#theme-grid input[value="test-gold"]');
 click('#close-themes');
-if (!document.documentElement.dataset.customTheme) throw Error('choose theme');
+if (document.documentElement.dataset.customTheme !== 'test-gold') throw Error('choose theme');
 return 'ok';
 """
 RECONNECT = """
@@ -152,7 +171,8 @@ for (const label of ['Stop Server', 'Start Server', 'Stop Server']) {
   click(toggle);
 }
 await ready('Start Server');
-await wait(() => get('#workspace:not(.sidebars-right)') && document.documentElement.dataset.customTheme, 'preferences');
+await wait(() => get('#workspace:not(.sidebars-right)') &&
+           document.documentElement.dataset.customTheme === 'test-gold', 'preferences');
 click('#prompt-list [data-kind=all]');
 if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
 click('#themes-button');
@@ -171,13 +191,15 @@ def exercise(phase):
     # Simulate only file selection. The WebKit message, save and reply are real.
     class Picker:
         def __init__(self, **kwargs):
-            assert kwargs['initial_name'].startswith('JAM Prompt Library ')
+            name = kwargs['initial_name']
+            assert name == 'Strawberry.json' or name.startswith('JAM Prompt Library ')
+            self.path = folder / name if name == 'Strawberry.json' else backup
 
         def save(self, window, cancel, callback):
             GLib.idle_add(callback, self, None)
 
         def save_finish(self, task):
-            return Gio.File.new_for_path(str(backup))
+            return Gio.File.new_for_path(str(self.path))
 
     Gtk.FileDialog = Picker
     app = Library(shutil.which('node'))
@@ -274,6 +296,12 @@ def exercise(phase):
     for raw in ('{', '[-1,10,true]', '[200,100,0]', '[]', 'null'):
         damaged.write_text(raw)
         assert read_bounds(damaged) is None and damaged.read_text() == raw
+    export = folder / 'Strawberry.json'
+    pair = json.loads(export.read_text())
+    assert pair['Source'] == 'https://github.com/JramJAM'
+    assert [t['appearance'] for t in pair['themes']] == ['light', 'dark']
+    assert pair['themes'][0]['pairedThemeId'] == pair['themes'][1]['id']
+    assert export.stat().st_mode & 0o077 == 0
     saved = json.loads(backup.read_text())
     assert saved['stories'][0]['steps'][0]['text'] == 'The first seeds sprout.'
     assert len(saved['prompts']) == 7 and backup.stat().st_mode & 0o077 == 0

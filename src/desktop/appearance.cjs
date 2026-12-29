@@ -4,7 +4,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktopAppearance', {
-  systemDark: () => ipcRenderer.invoke('system-dark'),
   setTheme: mode => ipcRenderer.send('set-theme', mode),
 });
 

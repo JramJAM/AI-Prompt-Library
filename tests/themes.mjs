@@ -6,15 +6,16 @@ function sample(id, name, appearance, ink, paper, accent) {
   for (const role of ['appBackground', 'surface', 'alternateSurface', 'elevatedSurface', 'inputBackground',
     'onPrimaryAction', 'onPrimaryHover', 'onPrimaryPressed', 'onSecondaryAction', 'navigationText',
     'navigationFocus', 'selectedForeground', 'successBackground', 'warningBackground', 'errorBackground',
-    'informationBackground']) roles[role] = 'paper';
+    'informationBackground']) roles[role] = 's2';
   for (const role of ['primaryText', 'secondaryText', 'disabledText', 'decorativeBorder', 'controlBorder',
     'selectedBorder', 'focusIndicator', 'inputText', 'placeholder', 'inputBorder', 'modalScrim',
-    'successForeground', 'warningForeground', 'errorForeground', 'informationForeground']) roles[role] = 'ink';
+    'successForeground', 'warningForeground', 'errorForeground', 'informationForeground']) roles[role] = 's1';
   for (const role of ['navigationBackground', 'primaryAction', 'primaryHover', 'primaryPressed',
-    'secondaryAction', 'selectedBackground', 'linkText', 'linkHover', 'graphicAccent']) roles[role] = 'accent';
+    'secondaryAction', 'selectedBackground', 'linkText', 'linkHover', 'graphicAccent']) roles[role] = 's3';
   return {
     schemaVersion: 2, id, name, appearance, description: name + ' preview',
-    swatches: { ink, paper, accent }, roles, treatments: { scrimOpacity: 0.5 },
+    swatches: { s1: ink, s2: paper, s3: accent, s4: '#668877', s5: '#aa8866' },
+    roles, treatments: { scrimOpacity: 0.5 }, metadata: { Source: 'Synthetic sample' },
   };
 }
 

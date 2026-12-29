@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
   realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ const restore = 'app/tools/Restore-Desktop.ps1';
 const build = 'tools/Build-Portable.ps1';
 
 function source(name) {
+  if (name === 'app/public/assets/JAM Themes.json') return join(root, 'src/public/assets/JAM Themes.json.in');
   if (name === 'Start JAM Prompt Library.cmd') return join(root, 'JAM Prompt Library Server.cmd');
   return join(root, name.replace(/^app\/tools\//, 'tools/').replace(/^app\//, 'src/'));
 }
@@ -28,6 +30,22 @@ const originals = ['app/' + server, 'README.md', 'LICENSE', 'app/ThirdParty.md',
   ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];
 const manual = readFileSync(join(root, 'README.md'), 'utf8');
 const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
+
+test('both packages use the unmodified Theme Builder catalog and shared palette reader', () => {
+  assert.deepEqual(assets.get('/assets/JAM%20Themes.json'), ['assets/JAM Themes.json', 'application/json; charset=utf-8']);
+  assert.equal(assets.get('/palette.js')?.[0], 'palette.js');
+  const catalog = readFileSync(source('app/public/assets/JAM Themes.json'));
+  assert.equal(createHash('sha256').update(catalog).digest('hex'),
+    'df238752347d2ee49eba945cb3367971075f4983d7bc2478371c96f78cb1cc0f');
+  const { themes } = JSON.parse(catalog);
+  assert.equal(themes.length, 26);
+  assert.equal(themes.filter(theme => theme.appearance === 'light').length, 13);
+  for (const theme of themes) {
+    const partner = themes.find(item => item.id === theme.pairedThemeId);
+    assert.equal(partner.pairedThemeId, theme.id);
+    assert.notEqual(partner.appearance, theme.appearance);
+  }
+});
 
 test('Windows ZIP manifest covers the shared assets, desktop and browser entry points', () => {
   const script = readFileSync(join(root, build), 'utf8');

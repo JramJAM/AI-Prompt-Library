@@ -9,6 +9,7 @@
   <meta name="color-scheme" content="light dark">
   <title>JAM Prompt Library</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <script src="/palette.js"></script>
   <script src="/appearance.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -31,8 +32,8 @@
       <button id="mode-switch" aria-pressed="false">Story Mode</button>
     </nav>
     <div class="top-actions">
-      <button type="button" id="themes-button" class="icon-button" aria-label="Color themes" title="Color themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
-      <button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode" data-current="light" data-target="dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
+      <button type="button" id="themes-button" disabled class="icon-button" aria-label="Color themes" title="Color themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
+      <button type="button" id="theme-toggle" disabled class="icon-button" aria-label="Switch to dark mode" data-current="light" data-target="dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
       <button id="sidebar-toggle" class="icon-button" aria-label="Library navigation" title="Library navigation" aria-expanded="false" aria-controls="prompt-list" data-icon="menu"></button>
       <button type="button" id="server-toggle" class="button quiet" disabled>Checking…</button>
     </div>
@@ -129,7 +130,7 @@ Licensor: JramJAM
   <dialog id="themes-dialog" class="dialog themes-dialog" aria-labelledby="themes-title">
     <header>
       <h2 id="themes-title">Color themes</h2>
-      <p>Select a theme to apply it immediately.</p>
+      <p id="theme-hint"></p>
     </header>
     <div id="theme-options" role="radiogroup" aria-labelledby="themes-title">
       <label class="theme-card system-card">
@@ -150,58 +151,68 @@ Licensor: JramJAM
       <button type="button" class="button primary" id="close-themes">Done</button>
     </footer>
     <template id="theme-card">
-      <label class="theme-card">
+      <div class="theme-card">
         <input type="radio" name="theme">
-        <svg class="theme-preview" viewBox="0 0 300 120" aria-hidden="true" focusable="false">
-          <!-- A fixed example keeps the library and any drafts out of the picker. -->
-          <rect width="300" height="26" fill="var(--scheme-navigationBackground)"/>
+        <svg class="theme-preview" viewBox="0 0 288 116" aria-hidden="true" focusable="false">
+          <!-- A fixed gallery sample keeps prompts and drafts out of the picker. -->
+          <rect width="73" height="116" fill="var(--scheme-navigationBackground)"/>
           <g fill="var(--scheme-navigationText)">
-            <path d="M9 10l8-4 8 4-8 4z M9 12l8 4 8-4v2l-8 4-8-4z M9 16l8 4 8-4v2l-8 4-8-4z"/>
-            <text x="31" y="17" font-weight="650">JAM Prompt Library</text>
-            <text x="162" y="17">Prompts</text>
-            <text x="219" y="17">Stories</text>
-            <path d="M275 8h14v2h-14z M275 12h14v2h-14z M275 16h14v2h-14z"/>
+            <text x="9" y="20" font-size="13" font-weight="700">Gallery</text>
+            <text x="10" y="43">Library</text><text x="10" y="90">Favorites</text>
           </g>
-          <path d="M160 24h45" stroke="var(--scheme-graphicAccent)" stroke-width="3"/>
-          <rect y="26" width="108" height="94" fill="var(--scheme-surface)"/>
-          <path d="M108 26v94" stroke="var(--scheme-controlBorder)"/>
-          <rect x="7" y="34" width="94" height="17" rx="4" fill="var(--scheme-inputBackground)" stroke="var(--scheme-inputBorder)"/>
-          <g fill="none" stroke="var(--scheme-inputText)" stroke-width="1.4">
-            <circle cx="17" cy="42" r="3.5"/><path d="M20 45l3 3"/>
+          <rect x="5" y="51" width="63" height="21" rx="3" fill="var(--scheme-selectedBackground)"/>
+          <text x="10" y="65" font-weight="600" fill="var(--scheme-selectedForeground)">Albums</text>
+          <text x="81" y="18" font-weight="700" font-size="12">Edit album</text>
+          <rect x="223" y="6" width="57" height="16" rx="8" fill="var(--scheme-successBackground)"/>
+          <text x="229" y="17" font-size="9" fill="var(--scheme-successForeground)">✓ Synced</text>
+          <rect x="80" y="27" width="201" height="83" rx="4" fill="var(--scheme-surface)" stroke="var(--scheme-decorativeBorder)"/>
+          <g transform="translate(85 32)">
+            <rect width="89" height="73" rx="3" fill="var(--swatch-4)"/>
+            <circle cx="62" cy="18" r="11" fill="var(--swatch-2)"/>
+            <path d="M0 39 19 14 54 56H0Z" fill="var(--swatch-3)"/>
+            <path d="M0 46 29 27 70 63H0Z" fill="var(--swatch-1)"/>
+            <path d="M0 61 35 54 74 30 89 42V73H0Z" fill="var(--swatch-0)"/>
           </g>
-          <text x="28" y="46" fill="var(--scheme-placeholder)" font-size="9">Search</text>
-          <rect x="6" y="58" width="96" height="26" rx="4" fill="var(--scheme-selectedBackground)"/>
-          <text x="14" y="75" fill="var(--scheme-selectedForeground)" font-weight="600">Travel journal</text>
-          <text x="14" y="103">Trip planner</text>
-          <text x="122" y="51" font-size="14" font-weight="700">Travel journal</text>
-          <g stroke="var(--scheme-secondaryText)" stroke-linecap="round" stroke-width="2">
-            <path d="M123 64h158m-158 8h143m-143 8h97"/>
-          </g>
-          <rect x="122" y="91" width="56" height="20" rx="5" fill="var(--scheme-primaryAction)"/>
-          <g fill="var(--scheme-onPrimaryAction)">
-            <path d="M131 96h7v1h-6v7h-1z M133 98h7v8h-7z M134 99v6h5v-6z" fill-rule="evenodd"/>
-            <text x="145" y="105" font-weight="600">Copy</text>
-          </g>
+          <text x="181" y="46" fill="var(--scheme-secondaryText)">Album name</text>
+          <rect x="181" y="51" width="95" height="19" rx="3" fill="var(--scheme-inputBackground)" stroke="var(--scheme-inputBorder)"/>
+          <text x="186" y="64" fill="var(--scheme-inputText)">Weekend away</text>
+          <rect x="190" y="79" width="43" height="20" rx="3" fill="var(--scheme-secondaryAction)" stroke="var(--scheme-controlBorder)"/>
+          <text x="196" y="93" fill="var(--scheme-onSecondaryAction)">Cancel</text>
+          <rect x="237" y="79" width="39" height="20" rx="3" fill="var(--scheme-primaryAction)"/>
+          <text x="245" y="93" fill="var(--scheme-onPrimaryAction)" font-weight="700">Save</text>
         </svg>
         <span class="theme-swatches" aria-hidden="true"></span>
-        <span class="theme-copy">
-          <span class="theme-caption"><strong></strong><small></small></span>
-          <span class="theme-description"></span>
-        </span>
+        <span class="theme-caption"><strong></strong><small></small></span>
+        <button type="button" class="button theme-variant"></button>
         <span class="theme-check" aria-hidden="true"></span>
-      </label>
+        <span class="theme-description"></span>
+      </div>
     </template>
   </dialog>
   <dialog id="theme-manager" class="dialog" aria-labelledby="manager-title">
-    <header class="dialog-header"><h2 id="manager-title">Add/remove themes</h2></header>
-    <p>Choose JSON files containing individual themes or collections. Themes stay in this profile. Your original files are unchanged.</p>
+    <header class="dialog-header"><h2 id="manager-title">Your themes</h2></header>
+    <p>Add a JSON theme or collection. Prompt Library skips existing IDs and leaves the original file unchanged.</p>
     <input id="theme-files" type="file" accept=".json,application/json" multiple hidden aria-label="Theme files">
-    <button type="button" class="button primary" id="add-themes" data-icon="upload">Add themes</button>
-    <p id="manager-status" role="status"></p>
-    <div id="installed-themes" role="group" aria-label="Select themes to remove"></div>
+    <div class="theme-actions">
+      <button type="button" class="button primary" id="add-themes" data-icon="upload">Add themes…</button>
+      <button type="button" class="button" id="export-all-themes">Export whole collection…</button>
+    </div>
+    <div id="installed-themes" role="group" aria-label="Select themes to export or remove"></div>
+    <div id="theme-actions" class="theme-actions">
+      <button type="button" class="button" id="export-themes">Export theme…</button>
+      <button type="button" class="button" id="export-separate-themes" hidden>Export light and dark separately…</button>
+      <button type="button" class="button danger" id="remove-themes" disabled>Remove selected</button>
+    </div>
+    <div id="theme-confirm" hidden>
+      <p id="theme-confirm-text" role="alert"></p>
+      <div class="theme-actions">
+        <button type="button" class="button" id="cancel-theme-removal">Cancel</button>
+        <button type="button" class="button danger" id="confirm-theme-removal">Remove</button>
+      </div>
+    </div>
     <footer class="dialog-actions">
-      <button type="button" class="button danger push" id="remove-themes" disabled>Remove selected</button>
-      <button type="button" class="button" id="close-theme-manager">Back to themes</button>
+      <p class="push" id="manager-status" role="status"></p>
+      <button type="button" class="button" id="close-theme-manager">Close</button>
     </footer>
   </dialog>
   <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>

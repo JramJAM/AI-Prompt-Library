@@ -155,31 +155,69 @@ Licensor: JramJAM
         <input type="radio" name="theme">
         <svg class="theme-preview" viewBox="0 0 288 116" aria-hidden="true" focusable="false">
           <!-- A fixed gallery sample keeps prompts and drafts out of the picker. -->
-          <rect width="73" height="116" fill="var(--scheme-navigationBackground)"/>
-          <g fill="var(--scheme-navigationText)">
-            <text x="9" y="20" font-size="13" font-weight="700">Gallery</text>
-            <text x="10" y="43">Library</text><text x="10" y="90">Favorites</text>
+          <g class="windows-album">
+            <rect width="73" height="116" fill="var(--scheme-navigationBackground)"/>
+            <g fill="var(--scheme-navigationText)">
+              <text x="9" y="20" font-size="13" font-weight="700">Gallery</text>
+              <text x="10" y="43">Library</text><text x="10" y="90">Favorites</text>
+            </g>
+            <rect x="5" y="51" width="63" height="21" rx="3" fill="var(--scheme-selectedBackground)"/>
+            <text x="10" y="65" font-weight="600" fill="var(--scheme-selectedForeground)">Albums</text>
+            <text x="81" y="18" font-weight="700" font-size="12">Edit album</text>
+            <rect x="223" y="6" width="57" height="16" rx="8" fill="var(--scheme-successBackground)"/>
+            <text x="229" y="17" font-size="9" fill="var(--scheme-successForeground)">✓ Synced</text>
+            <rect x="80" y="27" width="201" height="83" rx="4" fill="var(--scheme-surface)" stroke="var(--scheme-decorativeBorder)"/>
+            <text x="181" y="46" fill="var(--scheme-secondaryText)">Album name</text>
+            <rect x="181" y="51" width="95" height="19" rx="3" fill="var(--scheme-inputBackground)" stroke="var(--scheme-inputBorder)"/>
+            <text x="186" y="64" fill="var(--scheme-inputText)">Weekend away</text>
+            <rect x="190" y="79" width="43" height="20" rx="3" fill="var(--scheme-secondaryAction)" stroke="var(--scheme-controlBorder)"/>
+            <text x="196" y="93" fill="var(--scheme-onSecondaryAction)">Cancel</text>
+            <rect x="237" y="79" width="39" height="20" rx="3" fill="var(--scheme-primaryAction)"/>
+            <text x="245" y="93" fill="var(--scheme-onPrimaryAction)" font-weight="700">Save</text>
           </g>
-          <rect x="5" y="51" width="63" height="21" rx="3" fill="var(--scheme-selectedBackground)"/>
-          <text x="10" y="65" font-weight="600" fill="var(--scheme-selectedForeground)">Albums</text>
-          <text x="81" y="18" font-weight="700" font-size="12">Edit album</text>
-          <rect x="223" y="6" width="57" height="16" rx="8" fill="var(--scheme-successBackground)"/>
-          <text x="229" y="17" font-size="9" fill="var(--scheme-successForeground)">✓ Synced</text>
-          <rect x="80" y="27" width="201" height="83" rx="4" fill="var(--scheme-surface)" stroke="var(--scheme-decorativeBorder)"/>
-          <g transform="translate(85 32)">
-            <rect width="89" height="73" rx="3" fill="var(--swatch-4)"/>
-            <circle cx="62" cy="18" r="11" fill="var(--swatch-2)"/>
-            <path d="M0 39 19 14 54 56H0Z" fill="var(--swatch-3)"/>
-            <path d="M0 46 29 27 70 63H0Z" fill="var(--swatch-1)"/>
-            <path d="M0 61 35 54 74 30 89 42V73H0Z" fill="var(--swatch-0)"/>
+          <g class="linux-album" font-weight="700" font-size="9">
+            <text x="9" y="17" font-size="12">Live preview</text>
+            <rect x="223" y="5" width="58" height="16" rx="8" fill="var(--scheme-selectedBackground)"/>
+            <text x="233" y="16" fill="var(--scheme-selectedForeground)">Normal</text>
+            <rect x="6" y="26" width="276" height="84" rx="5" fill="var(--scheme-surface)"/>
+            <rect x="6" y="26" width="64" height="84" rx="4" fill="var(--scheme-navigationBackground)"/>
+            <g fill="var(--scheme-navigationText)">
+              <text x="14" y="43" font-size="11">Gallery</text>
+              <text x="14" y="61">Library</text><text x="14" y="98">Favorites</text>
+            </g>
+            <rect x="10" y="66" width="55" height="17" rx="4" fill="var(--scheme-selectedBackground)"/>
+            <text x="14" y="78" fill="var(--scheme-selectedForeground)">Albums</text>
+            <text x="75" y="43" font-size="11">Edit album</text>
+            <text x="185" y="59" fill="var(--scheme-secondaryText)">Album name</text>
+            <rect x="185" y="64" width="90" height="17" rx="4" fill="var(--scheme-inputBackground)"/>
+            <text x="190" y="76" fill="var(--scheme-inputText)">Weekend away</text>
+            <rect x="229" y="86" width="46" height="17" rx="4" fill="var(--scheme-primaryAction)"/>
+            <text x="239" y="98" font-size="10" fill="var(--scheme-onPrimaryAction)">Save</text>
           </g>
-          <text x="181" y="46" fill="var(--scheme-secondaryText)">Album name</text>
-          <rect x="181" y="51" width="95" height="19" rx="3" fill="var(--scheme-inputBackground)" stroke="var(--scheme-inputBorder)"/>
-          <text x="186" y="64" fill="var(--scheme-inputText)">Weekend away</text>
-          <rect x="190" y="79" width="43" height="20" rx="3" fill="var(--scheme-secondaryAction)" stroke="var(--scheme-controlBorder)"/>
-          <text x="196" y="93" fill="var(--scheme-onSecondaryAction)">Cancel</text>
-          <rect x="237" y="79" width="39" height="20" rx="3" fill="var(--scheme-primaryAction)"/>
-          <text x="245" y="93" fill="var(--scheme-onPrimaryAction)" font-weight="700">Save</text>
+          <svg class="album-cover" x="85" y="32" width="89" height="73" viewBox="0 0 100 80" preserveAspectRatio="none">
+            <defs>
+              <linearGradient x2="0" y2="1">
+                <stop stop-color="var(--scheme-alternateSurface)"/>
+                <stop offset=".63" stop-color="var(--swatch-3)"/>
+                <stop offset="1" stop-color="var(--scheme-graphicAccent)"/>
+              </linearGradient>
+              <linearGradient x2="0" y2="1">
+                <stop stop-color="var(--swatch-3)"/>
+                <stop offset="1" stop-color="var(--swatch-4)"/>
+              </linearGradient>
+            </defs>
+            <rect width="100" height="53"/>
+            <path stroke="var(--swatch-0)" stroke-linecap="round" d="M8 14h.5M18 8h.5M40 11h.5M48 19h.5M57 7h.5M83 13h.5M92 6h.5"/>
+            <circle cx="68" cy="25" r="11" fill="var(--scheme-graphicAccent)"/>
+            <path d="M0 49 26 25 47 40 57 30 72 39 92 24 100 36V52H0Z" fill="var(--swatch-3)"/>
+            <path d="M0 44 27 14 55 45 78 29 100 47V53H0Z" fill="var(--swatch-4)"/>
+            <path d="M17 25 27 14 39 27 30 23 27 27 24 22ZM69 35 78 29 87 36 78 33 75 36Z" fill="var(--scheme-primaryText)"/>
+            <rect y="51" width="100" height="29"/>
+            <path stroke="var(--swatch-0)" opacity=".6" d="M30 55h18M42 59h11M72 55h10M18 67h17M35 73h14M75 69h5"/>
+            <path stroke="var(--scheme-graphicAccent)" stroke-width="2" d="M59 53h18M61 57h14M64 61h9M66 65h5M65 70h7"/>
+            <path fill="var(--swatch-1)" d="M0 36 12 51 10 42 18 53 34 60 0 64ZM0 63 24 69 54 80H0ZM100 44 85 54 72 57 100 60ZM100 56 88 69 63 80H100Z"/>
+            <path fill="var(--swatch-1)" d="M2 57 9 34 16 57ZM12 60 18 43 24 60ZM81 58 86 42 91 58ZM89 57 96 30 103 57ZM8 74 14 53 20 74ZM74 78 80 60 86 78Z"/>
+          </svg>
         </svg>
         <span class="theme-swatches" aria-hidden="true"></span>
         <span class="theme-caption"><strong></strong><small></small></span>

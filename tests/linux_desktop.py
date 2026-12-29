@@ -92,12 +92,22 @@ if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
 const cards = () => [...document.querySelectorAll('#theme-grid input')];
 if (cards().length !== 13 || !get('.system-card input').checked) throw Error('initial themes');
+if (!get('.linux-album') || get('.windows-album')) throw Error('Linux album layout');
 const original = cards()[0].value;
+const transitioning = () => document.documentElement.classList.contains('appearance-transition');
 click('#theme-grid .theme-variant');
 const preview = cards()[0].value;
-if (preview === original || document.documentElement.dataset.customTheme) throw Error('paired preview');
+if (preview === original || document.documentElement.dataset.customTheme || transitioning())
+  throw Error('paired preview');
 click('#theme-grid input');
 if (document.documentElement.dataset.customTheme !== preview) throw Error('apply preview');
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const style = getComputedStyle(document.body);
+  if (!transitioning() || !style.transitionDuration.split(', ').every(value => value === '0.2s') ||
+      !style.transitionTimingFunction.split(', ').every(value => value === 'ease-out'))
+    throw Error('GTK appearance timing ' + style.transition);
+  await wait(() => !transitioning(), 'finish appearance transition');
+}
 click('#close-themes');
 click('#theme-toggle');
 if (document.documentElement.dataset.customTheme !== original) throw Error('paired mode switch');
@@ -112,9 +122,22 @@ get('#theme-files').files = themes.files;
 get('#theme-files').dispatchEvent(new Event('change', {bubbles:true}));
 await wait(() => cards().length === 13 + catalog.themes.length,
            'theme import');
+async function exportThemes(selector, expected = 'Export requested') {
+  get('#manager-status').textContent = '';
+  click(selector);
+  await wait(() => !get('#close-theme-manager').disabled &&
+             get('#manager-status').textContent.includes(expected), selector + ' ' + expected);
+}
 click('#installed-themes input');
-click('#export-themes');
-await wait(() => get('#manager-status').textContent.includes('Export requested'), 'paired export');
+await exportThemes('#export-themes');
+await exportThemes('#export-separate-themes');
+await exportThemes('#export-separate-themes', 'Could not export');
+await exportThemes('#export-separate-themes', 'Export canceled');
+click('#installed-themes input[value="test-blue"]');
+await exportThemes('#export-themes');
+click('#installed-themes input');
+await exportThemes('#export-themes');
+await exportThemes('#export-all-themes');
 click('#close-theme-manager');
 for (let i = 0; i < cards().length; i++) {
   const input = cards()[i];
@@ -183,23 +206,69 @@ return 'ok';
 """
 
 
+def check_theme_files(folder):
+    def unique(pairs):
+        assert len(dict(pairs)) == len(pairs)
+        return dict(pairs)
+
+    def read(name):
+        path = folder / name
+        data = json.loads(path.read_text(), object_pairs_hook=unique)
+        assert data['Source'] == 'https://github.com/JramJAM'
+        assert path.stat().st_mode & 0o077 == 0
+        return data['themes']
+
+    pair = read('Strawberry.json')
+    assert [t['appearance'] for t in pair] == ['light', 'dark']
+    assert pair[0]['pairedThemeId'] == pair[1]['id']
+    assert read('split/Strawberry Light.json') == [pair[0]]
+    assert read('split/Strawberry Dark.json') == [pair[1]]
+    assert [p.name for p in (folder / 'conflict').iterdir()] == ['Strawberry Dark.json']
+    assert (folder / 'conflict/Strawberry Dark.json').read_text() == 'keep'
+    single = read('Blue ink.json')
+    assert [t['id'] for t in single] == ['test-blue']
+    assert single[0]['metadata']['Source'] == 'Synthetic sample'
+    assert read('multiple/Strawberry.json') == pair
+    assert read('multiple/Blue ink.json') == single
+    collection = read('JAM Themes.json')
+    assert len(collection) == 30 and collection[:2] == pair and collection[26] == single[0]
+    assert read('appearance-v2/color-themes.json') == collection
+
+
 def exercise(phase):
     sys.path.insert(0, str(APP / 'linux'))
     from desktop import Library, GLib, Gio, Gtk, read_bounds
     folder = Path(os.environ['PROMPT_LIBRARY_DATA'])
     backup = folder / 'export.json'
+    destinations = ['split', 'conflict', None, 'multiple'] if phase == 'edit' else []
     # Simulate only file selection. The WebKit message, save and reply are real.
     class Picker:
         def __init__(self, **kwargs):
-            name = kwargs['initial_name']
-            assert name == 'Strawberry.json' or name.startswith('JAM Prompt Library ')
-            self.path = folder / name if name == 'Strawberry.json' else backup
+            self.name = kwargs.get('initial_name')
 
         def save(self, window, cancel, callback):
+            assert self.name
+            GLib.idle_add(callback, self, None)
+
+        def select_folder(self, window, cancel, callback):
+            assert not self.name
             GLib.idle_add(callback, self, None)
 
         def save_finish(self, task):
-            return Gio.File.new_for_path(str(self.path))
+            assert (self.name in ('Strawberry.json', 'Blue ink.json', 'JAM Themes.json')
+                    or self.name.startswith('JAM Prompt Library '))
+            path = backup if self.name.startswith('JAM Prompt Library ') else folder / self.name
+            return Gio.File.new_for_path(str(path))
+
+        def select_folder_finish(self, task):
+            destination = destinations.pop(0)
+            if destination is None:
+                raise GLib.Error.new_literal(Gtk.DialogError.quark(), 'Dismissed', Gtk.DialogError.DISMISSED)
+            path = folder / destination
+            path.mkdir()
+            if path.name == 'conflict':
+                (path / 'Strawberry Dark.json').write_text('keep')
+            return Gio.File.new_for_path(str(path))
 
     Gtk.FileDialog = Picker
     app = Library(shutil.which('node'))
@@ -267,7 +336,8 @@ def exercise(phase):
               const root = document.documentElement;
               await wait(() => root.dataset.systemScheme === 'dark' &&
                 root.hasAttribute('data-high-contrast') && root.hasAttribute('data-opaque') &&
-                !root.dataset.customTheme && !get('#theme-toggle').disabled &&
+                !root.dataset.customTheme && !root.classList.contains('appearance-transition') &&
+                !get('#theme-toggle').disabled &&
                 get('#theme-toggle').title === 'Use system default', 'high contrast');
               return 'ok';
             """, -1, None, None, None, None, check_appearance)
@@ -278,6 +348,8 @@ def exercise(phase):
     def start():
         if not getattr(app, 'view', None) or app.view.is_loading():
             return True
+        # GTK overrides apply only to this test process.
+        app.settings.props.gtk_enable_animations = True
         print('GTK display:', app.window.get_display().__gtype__.name, flush=True)
         app.view.call_async_javascript_function(COMMON + script,
                                                 -1, None, None, None, None, finish)
@@ -296,12 +368,8 @@ def exercise(phase):
     for raw in ('{', '[-1,10,true]', '[200,100,0]', '[]', 'null'):
         damaged.write_text(raw)
         assert read_bounds(damaged) is None and damaged.read_text() == raw
-    export = folder / 'Strawberry.json'
-    pair = json.loads(export.read_text())
-    assert pair['Source'] == 'https://github.com/JramJAM'
-    assert [t['appearance'] for t in pair['themes']] == ['light', 'dark']
-    assert pair['themes'][0]['pairedThemeId'] == pair['themes'][1]['id']
-    assert export.stat().st_mode & 0o077 == 0
+    assert not destinations
+    check_theme_files(folder)
     saved = json.loads(backup.read_text())
     assert saved['stories'][0]['steps'][0]['text'] == 'The first seeds sprout.'
     assert len(saved['prompts']) == 7 and backup.stat().st_mode & 0o077 == 0

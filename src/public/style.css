@@ -603,10 +603,20 @@ select option { color: var(--field-text); background: var(--field-bg); }
 .theme-variant [data-icon] { display: inline-flex; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :root.appearance-transition:not([data-high-contrast]) :where(body, .sidebar, .topbar, .collection, .prompt-card, .dialog,
-    .theme-card, .button, .icon-button, input, select, textarea, .text-panel, .detail, .workspace) {
-    transition: color 200ms, background-color 200ms, border-color 200ms;
+    .theme-card, button, input, select, textarea, .text-panel, .detail, .workspace, .menu, .notification, .toolbar) {
+    transition: color 200ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out,
+      box-shadow 200ms ease-out, background-image 200ms ease-out;
   }
 }
+/* The old window covers the live new frame. These control points give 1 - (1 - t)^2. */
+::view-transition { pointer-events: none; }
+::view-transition-group(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: previous-appearance 200ms cubic-bezier(.333333, .666667, .666667, 1) both;
+}
+@keyframes previous-appearance { from { opacity: 1; } to { opacity: 0; } }
 #close-themes { min-width: 86px; }
 #theme-options { flex: 1; overflow: auto; min-height: 7rem; overscroll-behavior: contain; padding: 4px 10px 4px 4px; }
 #theme-grid {
@@ -647,7 +657,7 @@ select option { color: var(--field-text); background: var(--field-bg); }
   fill: var(--scheme-primaryText);
   font-size: 10px;
   border-radius: 6px;
-  outline: 1px solid var(--scheme-decorativeBorder);
+  outline: 1px solid var(--scheme-controlBorder);
   outline-offset: -1px;
 }
 .theme-caption { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; }

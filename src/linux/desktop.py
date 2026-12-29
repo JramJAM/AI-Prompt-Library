@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,45 @@ def save_file(path, contents, *, replace=False):
                 os.link(pending, path)
         finally:
             pending.unlink(missing_ok=True)
+
+
+def theme_exports(payload):
+    data = json.loads(payload)
+    if not isinstance(data, dict):
+        raise ValueError
+    items = data.get("files", [data])
+    if not isinstance(items, list) or not items:
+        raise ValueError
+    names, exports = set(), []
+    size = 0
+    for item in items:
+        name, text = item["file"], item["text"]
+        if (not isinstance(name, str) or not isinstance(text, str)
+                or Path(name).name != name or not name.endswith(".json")
+                or not name[:-5].strip() or len(name.encode()) > 255
+                or any(c < " " or c in '<>:"\\|?*' for c in name)
+                or re.match(r"^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³]) *\.", name, re.I)
+                or name.casefold() in names):
+            raise ValueError
+        size += len(text.encode())
+        if size > LIMIT:
+            raise ValueError
+        names.add(name.casefold())
+        exports.append((name, text))
+    return exports
+
+
+def save_themes(folder, exports):
+    # Check the entire selection, including dangling links, before staging any
+    # files. The final hard links also refuse to replace a concurrent creation.
+    for name, _ in exports:
+        if os.path.lexists(folder / name):
+            raise FileExistsError(name)
+    with tempfile.TemporaryDirectory(dir=folder) as staging:
+        for name, text in exports:
+            save_file(Path(staging) / name, text.encode())
+        for name, _ in exports:
+            os.link(Path(staging) / name, folder / name)
 
 
 def read_bounds(path):
@@ -327,22 +367,25 @@ class Library(Gtk.Application):
             return True
         contents = value.to_string()
         name = f"{TITLE} {date.today()}.json"
+        multiple = False
         if themes:
             try:
-                data = json.loads(contents)
-                name, contents = data["file"], data["text"]
-                if (not isinstance(name, str) or not isinstance(contents, str)
-                        or Path(name).name != name or not name.endswith(".json") or "\0" in name):
-                    raise ValueError
+                exports = theme_exports(contents)
+                multiple = len(exports) > 1
+                name, contents = exports[0]
             except (ValueError, KeyError, TypeError):
                 reply.return_error_message("Invalid theme export")
                 return True
-        title = "Export themes to a new file" if themes else "Export library to a new file"
-        dialog = Gtk.FileDialog(title=title, initial_name=name)
+        if multiple:
+            dialog = Gtk.FileDialog(title=f"Export {len(exports)} theme files to a folder")
+        else:
+            title = "Export themes to a new file" if themes else "Export library to a new file"
+            dialog = Gtk.FileDialog(title=title, initial_name=name)
 
         def chosen(dialog, task):
             try:
-                destination = dialog.save_finish(task).get_path()
+                finish = dialog.select_folder_finish if multiple else dialog.save_finish
+                destination = finish(task).get_path()
             except GLib.Error as error:
                 if error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED):
                     reply.return_value(value.new_boolean(value.get_context(), False))
@@ -359,10 +402,14 @@ class Library(Gtk.Application):
                 else:
                     reply.return_value(value.new_boolean(value.get_context(), True))
 
-            future = self.bridge.worker.submit(save_file, Path(destination), contents.encode())
+            if multiple:
+                future = self.bridge.worker.submit(save_themes, Path(destination), exports)
+            else:
+                future = self.bridge.worker.submit(save_file, Path(destination), contents.encode())
             future.add_done_callback(lambda result: GLib.idle_add(done, result))
 
-        dialog.save(self.window, None, chosen)
+        choose = dialog.select_folder if multiple else dialog.save
+        choose(self.window, None, chosen)
         return True
 
     def closing(self, window):

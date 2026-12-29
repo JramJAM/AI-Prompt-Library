@@ -1,8 +1,8 @@
-# JAM AI Prompt Library
+# JAM Prompt Library
 
 ## Overview
 
-JAM AI Prompt Library keeps the instructions you reuse in AI chats on your computer. Save a prompt once, leave blanks for the details that change and fill them in each time you copy it. You can also compare earlier drafts or put several prompts in order with **Story Mode**.
+JAM Prompt Library keeps the instructions you reuse in AI chats on your computer. Save a prompt once, leave blanks for the details that change and fill them in each time you copy it. You can also compare earlier drafts or put several prompts in order with **Story Mode**.
 
 The library works offline. You decide what to paste into a chat and when to send it. Your entries stay on this computer unless you share them or [move a backup](#back-up-or-move-your-library).
 
@@ -10,7 +10,7 @@ New here? [Check the requirements](#system-requirements) and [install the app](#
 
 ## Getting Started
 
-Open **AI Prompt Library.exe** on Windows or run `./jam-ai-prompt-library` in the extracted folder on Linux. A new library comes with six examples. Try **Research brief** to see how a blank works.
+Open **JAM Prompt Library.exe** on Windows or run `./jam-prompt-library` in the extracted folder on Linux. A new library comes with six examples. Try **Research brief** to see how a blank works.
 
 1. In **Prompt Mode**, look under **Work** on the right and choose **Research brief**. Click the folder name to expand it if needed. You can also press **Ctrl+K** and search for the title.
 2. Open the **Prompt** tab. The highlighted `{{topic}}` marks the part you can change each time.
@@ -55,9 +55,9 @@ Right-click a prompt or folder for more options. With the keyboard, focus the it
 
 ### Give the editor more room
 
-Open **Library actions** and choose **Move sidebars left** to switch sides. Choose **Pop out sidebar** to put the list in its own window. Select a prompt there to open it in the main window. Close the separate window or choose **Dock sidebar** from its menu to bring the list back.
+Open **Library actions** and choose **Move sidebars left** to switch sides. Choose **Pop out sidebar** to move the library index into a separate window. You can search, browse folders or follow a story outline there while the main window shows the selected text. If a dialog is open in the main window, finish it before using the index again. Close the separate window or choose **Dock sidebar** from its menu to bring the list back.
 
-If your browser blocks the new window, allow pop-ups for the library address. On a narrow screen, choose **Prompts** to return to the list.
+If your browser blocks the new window, allow pop-ups for the library address. On a narrow screen, use **Library navigation** to return to the list.
 
 ### Compare drafts and recover earlier wording
 
@@ -92,18 +92,49 @@ Use **Story Mode** when the sequence matters. For example, a rooftop garden stor
 
 Use **Zoom** beside **Prompt Mode** to resize the title, prompt, template and story text together. Choose **125%** for larger text, **80%** to fit more or **100%** to reset. The range is **50% to 200%**. Buttons and list entries stay the same size.
 
-The **sun** shows light mode and the **moon** shows dark mode. Click the icon to switch to the opposite standard mode. To follow your device again, open the palette and choose **System Default**. High contrast takes priority.
+A new profile starts with **System Default**, which follows your device as it switches between light and dark. The toolbar shows a **sun** for light and a **moon** for dark.
 
-A new profile starts with **System Default**. To add your own colors, open **Color themes → Add/remove themes → Add themes** and choose one or more compatible JSON files. The app accepts individual themes and collections in its schema 2 format. Select **Back to themes**, choose a preview to apply it immediately, then select **Done**.
+- Click the toolbar sun or moon to switch between light and dark. If your theme has a linked partner, you’ll switch to the other version of that theme. Otherwise, you’ll get the opposite standard mode.
+- Right-click or **Shift+click** the toolbar sun or moon to follow your device again. You can also choose **System Default** in **Color themes**.
+- High contrast takes priority. Your theme choice takes effect when high contrast ends.
 
-![Color themes with System Default selected and four example themes added from files](docs/screenshots/themes.png)
+### Preview and choose a theme
 
-To remove a theme, tick it under **Add/remove themes** and choose **Remove selected**. The original files stay on your computer. Removing the active theme restores **System Default**. The desktop app and each browser profile remember their own themes and zoom.
+Open **Color themes** with the palette button. The starting JAM collection from Theme Builder has **13 themes**, each with a light and dark version.
+
+1. On a card, click its sun or moon to preview the other version. Only the miniature album and color samples change. Check the text field, selected row and buttons to see how the colors work together.
+2. Click the card itself to apply the version on display. A theme with only one version shows its mode without a preview switch.
+3. Choose **Done** to close the picker. Your choice is already saved.
+
+![Color themes showing System Default and miniature previews of the JAM themes](docs/screenshots/themes.png)
+
+With the keyboard, use **Tab** to reach a preview button and **Space** to switch its sample. When a card has focus, the arrow keys select and apply another card. **Home** selects System Default and **End** selects the last card. Press **Esc** to close the picker.
+
+### Add, export or remove themes
+
+Choose **Color themes → Add/remove themes**. The list shows light and dark versions on separate rows. Checking a row selects it for export or removal and leaves your screen colors alone.
+
+Choose **Add themes…** to import one or more Theme Builder JSON files. You can add individual themes or collections. Existing theme IDs are skipped and the original files stay unchanged. Choose **Close** to return to the cards and apply a theme.
+
+![Strawberry checked in Your themes, with options to export light and dark together or separately](docs/screenshots/theme-manager.png)
+
+| What you want to save | What to choose |
+| --- | --- |
+| One unpaired theme | Check its row and choose **Export theme…**. |
+| A linked pair in one JSON file | Check just one version and choose **Export light and dark together…**. |
+| A linked pair in two JSON files | Check just one version and choose **Export light and dark separately…**. This starts both saves in one step. |
+| All installed themes in one JSON file | Choose **Export whole collection…**. No selection is needed. |
+
+For several themes, check their rows and choose **Export selected…**. Each linked pair stays together in one file, even if you checked both rows. When saving several files on the desktop, choose one folder. Use an empty folder to avoid filename conflicts. If your browser asks, allow multiple downloads for the library and check that you received every file.
+
+To remove one version, choose **Remove…** beside it. For several, check the rows and choose **Remove selected**. Review the confirmation and choose **Remove**. Removing the active version restores **System Default**. Export your collection first if you might want a theme back.
+
+The desktop and browser share the collection for the same library. Changes are saved in `appearance-v2/color-themes.json` inside the [library folder](#i-see-the-six-examples-instead-of-my-prompts). Each desktop or browser profile remembers its own choice and zoom. Use **Export whole collection…** to back up your themes separately from your prompts.
 
 ### Back up or move your library
 
 1. Save open edits. In **Prompt Mode**, open **Library actions → Export**. On the Linux desktop, choose a new filename in a writable local folder.
-2. Check that the `.json` file was saved. Keep a private copy outside the app folder. It includes prompts, templates, histories, folders, categories, stories and entries still in Trash. Drafts and appearance settings stay on the device.
+2. Check that the `.json` file was saved. Keep a private copy outside the app folder. It includes prompts, templates, histories, folders, categories, stories and entries still in Trash. Drafts, themes and appearance settings stay on the device.
 3. To move to another computer, transfer the file privately. Open the destination library, export its contents for safekeeping, then choose **Library actions → Import** and select the file you transferred.
 4. Review the filename and counts. Choose a mode below and select **Import JSON**.
 
@@ -142,40 +173,44 @@ Linux testing used 64-bit Linux. If you need Node.js, choose a supported **LTS**
 
 ## Installation
 
-Open the [latest JAM AI Prompt Library release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). Under **Assets**, choose the application download for your system. Skip the **Source code** archives and the separate **FFmpeg source** ZIP when installing.
+Open the [latest JAM Prompt Library release](https://github.com/JramJAM/Prompt-Library/releases/latest). Under **Assets**, choose the application download for your system. Skip the **Source code** archives and the separate **FFmpeg source** ZIP when installing.
+
+If the download still says **JAM AI Prompt Library**, it’s the earlier version. Its launchers are `AI Prompt Library.exe`, `AI Prompt Library Server.bat` and `./jam-ai-prompt-library`. The paired JAM themes described here require the renamed **JAM Prompt Library** download.
 
 ### Windows
 
-1. Download the **JAM AI Prompt Library Windows ZIP**.
+1. Download the **JAM Prompt Library Windows ZIP**.
 2. Right-click the ZIP, choose **Extract All** and select a new folder under **Documents**.
-3. Open **JAM AI Prompt Library** and double-click **AI Prompt Library.exe**. Keep both launchers beside the lowercase `app` folder. The offline guide is in `app\README.md`.
+3. Open **JAM Prompt Library** and double-click **JAM Prompt Library.exe**. Keep both launchers beside the lowercase `app` folder. The offline guide is in `app\README.md`.
 
-For browser mode, double-click **AI Prompt Library Server.bat** and open the address printed in the console. Leave the console open while you use the server. You can press **Ctrl+C** there to stop it. Both launchers use the library in that copy of the app.
+For browser mode, double-click **JAM Prompt Library Server.bat** and open the address printed in the console. Leave the console open while you use the server. You can press **Ctrl+C** there to stop it. Both launchers use the library in that copy of the app.
 
 ### Linux
 
-1. Download the **JAM AI Prompt Library Linux TAR.GZ** and extract the entire archive into your home folder.
-2. Open the extracted **JAM AI Prompt Library** folder. Keep the launcher beside the lowercase `app` folder. The offline guide is in `app/README.md`.
+1. Download the **JAM Prompt Library Linux TAR.GZ** and extract the entire archive into your home folder.
+2. Open the extracted **JAM Prompt Library** folder. Keep the launcher beside the lowercase `app` folder. The offline guide is in `app/README.md`.
 3. Right-click an empty part of the folder and choose **Open in Terminal** if available. Run the command for the option you want.
 
 | To do this | Run this command |
 | --- | --- |
-| Open the desktop app | `./jam-ai-prompt-library` |
-| Open the same library in your browser | `./jam-ai-prompt-library --browser` |
-| Add or update the applications menu shortcut | `./jam-ai-prompt-library --install` |
-| Remove just the shortcut | `./jam-ai-prompt-library --uninstall` |
+| Open the desktop app | `./jam-prompt-library` |
+| Open the same library in your browser | `./jam-prompt-library --browser` |
+| Add or update the applications menu shortcut | `./jam-prompt-library --install` |
+| Remove just the shortcut | `./jam-prompt-library --uninstall` |
 
-After installing the shortcut, look for **JAM AI Prompt Library** in the applications menu. Keep the extracted folder in place. On either system, try the [first sample prompt](#getting-started) once the app opens.
+After installing the shortcut, look for **JAM Prompt Library** in the applications menu. Keep the extracted folder in place. On either system, try the [first sample prompt](#getting-started) once the app opens.
 
 ### Upgrade without losing your library
 
 **Save your edits, export a backup and check the file first.** Stop the server and close the desktop app. In older versions, use **End** in the browser. Keep the old folder intact and extract the new download into a separate folder.
 
-- **Windows on the same PC** — Before opening the new copy, copy the entire old `App\data` folder into the new `app` folder. You should now have `app\data\library.json`. This brings over the library and desktop profile. If the destination already has data, leave both folders intact and use **Import → Merge with library**.
-- **Linux under the same account** — Open the new copy to use your existing library. If you use a shortcut, run `./jam-ai-prompt-library --install` from the new folder.
+- **Windows on the same PC** — Before opening the new copy, copy the entire old `app\data` folder (called `App\data` in some versions) into the new `app` folder. You should now have `app\data\library.json`. This brings over the library and desktop profile. If the destination already has data, leave both folders intact and use **Import → Merge with library**.
+- **Linux under the same account** — Open the new copy to use your existing library. If you use a shortcut, run `./jam-prompt-library --install` from the new folder.
 - **Another computer** — [Transfer and import your export](#back-up-or-move-your-library). Keep each computer’s live library on its own drive.
 
-Check your prompts, versions, stories and settings before retiring the old copy. Earlier built-in themes are no longer bundled. If your previous theme is unavailable, the app follows your system colors. You can [add a compatible theme file](#adjust-the-text-and-colors) to each profile you use.
+Check your prompts, versions, stories and settings before retiring the old copy. On your first upgrade to paired JAM themes, the picker starts fresh with exactly **13 pairs (26 versions)**. Older built-in and imported colors no longer appear. The app leaves the old theme data in its original storage. A previous custom selection returns to **System Default**. Standard light and dark choices remain available.
+
+This replacement happens once. You can [add compatible files](#add-export-or-remove-themes) again. Later starts and upgrades keep your additions and removals when you keep the library folder. Keep the same profile to retain your selected theme.
 
 ## Troubleshooting
 
@@ -193,8 +228,8 @@ Look for `library.json` in the library folder. On Linux, press **Ctrl+L** in you
 ### The launcher or browser won’t open
 
 - **Windows** — If the executable or `app` folder is missing, extract the full ZIP again into a new folder. Keep the old copy safe.
-- **Linux** — If you see “Permission denied,” run `chmod +x jam-ai-prompt-library` in the extracted folder. For missing desktop components, check your package manager for `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0`. You can use `--browser` while you set up the desktop.
-- **Linux can’t find Node.js** — Run `node --version` to check the version. If you installed Node.js separately, run `./jam-ai-prompt-library --install --node "/path/to/bin/node"` with the actual full path. Use the same `--node` option with `--browser` if needed.
+- **Linux** — If you see “Permission denied,” run `chmod +x jam-prompt-library` in the extracted folder. For missing desktop components, check your package manager for `python3-gi`, `gir1.2-gtk-4.0` and `gir1.2-webkit-6.0`. You can use `--browser` while you set up the desktop.
+- **Linux can’t find Node.js** — Run `node --version` to check the version. If you installed Node.js separately, run `./jam-prompt-library --install --node "/path/to/bin/node"` with the actual full path. Use the same `--node` option with `--browser` if needed.
 - **Browser** — If the desktop shows **Stop Server**, the server is already running. Hover over the button to see its address. If another library is using the port, save your work there and choose **Stop Server** in that library. Select **Retry Server** in the new desktop window to check again.
 
 ### I closed the app while editing
@@ -204,6 +239,12 @@ Reopen the same desktop copy or use the same browser profile and address. If **R
 ### Export or import fails
 
 Finish any open edit and check free space. Export to a new filename in **Documents** before copying it to another drive. For import, choose an unmodified JSON file created by **Export**. Leave room for the recovery copy as well.
+
+### A theme is missing or won’t save
+
+If you just upgraded, [check the one-time change to JAM themes](#upgrade-without-losing-your-library). If you use the browser, reopen the same address and profile to recover your selection. If someone changed the collection in another window, review the list and try again.
+
+Each theme file and the saved collection must fit within **16 MiB**. Check that you can write to the library folder. If the app cannot read `appearance-v2/color-themes.json`, close the desktop and stop the server. Keep a private copy of the file before restoring a known good copy from a backup of the library folder.
 
 ### My backup is over 64 MB
 
@@ -219,7 +260,7 @@ Close both modes and copy the entire library folder somewhere private. Keep the 
 
 ---
 
-The Windows desktop app uses [FFmpeg](https://ffmpeg.org/) under the GNU LGPL 2.1. See `app\ThirdParty.md` for notices. The matching Windows FFmpeg source ZIP is under **Assets** on the [latest release](https://github.com/JramJAM/AI-Prompt-Library/releases/latest). For an older copy, use the source from the release you installed.
+The Windows desktop app uses [FFmpeg](https://ffmpeg.org/) under the GNU LGPL 2.1. See `app\ThirdParty.md` for notices. The matching Windows FFmpeg source ZIP is under **Assets** on the [latest release](https://github.com/JramJAM/Prompt-Library/releases/latest). For an older copy, use the source from the release you installed.
 
 Third-party components keep their own licenses. The software license does not apply to your saved prompts or stories.
 

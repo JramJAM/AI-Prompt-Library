@@ -9,6 +9,7 @@
   const revisionKey = 'prompt-library.theme-revision';
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const contrast = matchMedia('(forced-colors: active)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const modes = ['light', 'dark'];
   const label = mode => mode === 'dark' ? 'Dark' : 'Light';
   const modeName = theme => label(theme.appearance);
@@ -119,15 +120,43 @@
       localStorage.setItem(key, value ?? 'system');
       sessionOnly = false;
     } catch { sessionOnly = true; }
-    if (changed && !contrast.matches && !desktop?.contrast && desktop?.animate !== false &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!changed || !canFade()) return apply();
+    stopFade();
+    if (navigator.platform.startsWith('Win') && document.startViewTransition) {
+      // Keep the new UI interactive while only the previous frame fades away.
+      snapshot(document, () => {
+        apply();
+        window.dispatchEvent(new CustomEvent('appearance-fade', { detail: snapshot }));
+      });
+    } else {
       root.classList.add('appearance-transition');
-      clearTimeout(fade);
-      fade = setTimeout(() => root.classList.remove('appearance-transition'), 210);
+      apply();
+      fade = setTimeout(stopFade, 220);
     }
-    apply();
   }
+
   let fade;
+  const snapshots = new Set();
+  function snapshot(doc, update) {
+    if (!doc.startViewTransition || doc.hidden || !canFade()) return update();
+    const transition = doc.startViewTransition(update);
+    snapshots.add(transition);
+    transition.ready.catch(() => {}); // A second choice can skip the first frame.
+    transition.finished.finally(() => snapshots.delete(transition));
+  }
+  function canFade() {
+    return !document.hidden && !contrast.matches && !desktop?.contrast &&
+      desktop?.animate !== false && !reducedMotion.matches;
+  }
+  function stopFade() {
+    for (const transition of snapshots) transition.skipTransition();
+    snapshots.clear();
+    if (fade) {
+      clearTimeout(fade);
+      fade = null;
+      root.classList.remove('appearance-transition');
+    }
+  }
 
   window.addEventListener('desktop-style', ({ detail }) => {
     desktop = detail;
@@ -140,6 +169,7 @@
   });
 
   function apply() {
+    if (!canFade()) stopFade();
     const highContrast = contrast.matches || desktop?.contrast;
     const active = selected();
     const manual = modes.includes(preference) ? preference : null;
@@ -211,6 +241,24 @@
     }
   }
 
+  let coverId = 0;
+  function prepareAlbum(element) {
+    const linux = navigator.platform.startsWith('Linux');
+    element.querySelector(linux ? '.windows-album' : '.linux-album').remove();
+    const cover = element.querySelector('.album-cover');
+    if (linux) {
+      for (const [attr, value] of Object.entries({ x: 75, y: 49, width: 103, height: 54 })) {
+        cover.setAttribute(attr, value);
+      }
+    }
+    // Each card needs independent SVG paint servers, including while previewing its partner.
+    const panels = cover.querySelectorAll('rect');
+    cover.querySelectorAll('linearGradient').forEach((gradient, index) => {
+      gradient.id = 'album-gradient-' + ++coverId;
+      panels[index].setAttribute('fill', 'url(#' + gradient.id + ')');
+    });
+  }
+
   function renderCards(mode) {
     const grid = get('theme-grid');
     const focused = document.activeElement;
@@ -227,6 +275,7 @@
       let card = previous.get(first);
       if (!card) {
         const element = get('theme-card').content.firstElementChild.cloneNode(true);
+        prepareAlbum(element);
         const button = element.querySelector('button');
         card = { first, element, input: element.querySelector('input'), button };
         button.addEventListener('click', () => {
@@ -250,24 +299,36 @@
     }
   }
 
-  function filename(name) {
-    const safe = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100).replace(/[ .]+$/, '');
-    return (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safe) ? '_' : '') + (safe || 'Theme') + '.json';
+  function filename(name, used) {
+    const base = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100)
+      .replace(/[\uD800-\uDBFF .]+$/, '') || 'Theme';
+    const safe = /^(con(in\$|out\$)?|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]) *(\.|$)/i.test(base) ? '_' + base : base;
+    let file = safe + '.json';
+    for (let n = 2; used.has(file.toUpperCase()); n++) file = safe + ' (' + n + ').json';
+    used.add(file.toUpperCase());
+    return file;
   }
 
-  async function exportThemes(themes, name) {
+  async function exportThemes(groups) {
+    const used = new Set();
     const data = palette.parse(palette.stringify(collection));
     for (const key of ['jamDefaultThemes', 'jamThemeLinks', 'jamThemeNames']) delete data[key];
-    data.themes = themes;
-    const text = palette.stringify(data);
-    const file = filename(name);
+    const files = groups.map(([themes, name]) => {
+      data.themes = themes;
+      return { file: filename(name, used), text: palette.stringify(data) };
+    });
     const gtk = location.protocol === 'library:' && window.webkit?.messageHandlers?.saveThemes;
-    if (gtk) return gtk.postMessage(JSON.stringify({ file, text }));
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    link.download = file;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    if (gtk) return gtk.postMessage(JSON.stringify(files.length > 1 ? { files } : files[0]));
+    if (files.length > 1 && window.desktopAppearance?.saveThemes) {
+      return window.desktopAppearance.saveThemes(files);
+    }
+    for (const { file, text } of files) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      link.download = file;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
     return true;
   }
 
@@ -447,15 +508,13 @@
         const pair = !other ? [theme] : theme.appearance === 'light' ? [theme, other] : [other, theme];
         if (action === separate) {
           const sharedName = theme.name === other?.name;
-          for (const t of pair) groups.push([[t], sharedName ? t.name + ' ' + modeName(t) : t.name]);
+          for (const t of pair) groups.push([[t], sharedName ? t.name.slice(0, 94).replace(/[\uD800-\uDBFF]$/, '') + ' ' + modeName(t) : t.name]);
         } else groups.push([pair, theme.name]);
       }
       if (action === all) groups.splice(0, groups.length, [collection.themes, 'JAM Themes']);
       run(async () => {
         try {
-          for (const [themes, name] of groups) {
-            if (!await exportThemes(themes, name)) { feedback.textContent = 'Export canceled.'; return; }
-          }
+          if (!await exportThemes(groups)) { feedback.textContent = 'Export canceled.'; return; }
           feedback.textContent = 'Export requested. Check the saved JSON ' + (groups.length > 1 ? 'files.' : 'file.');
         } catch {
           feedback.textContent = 'Could not export themes. Choose a new filename in a writable folder.';
@@ -469,7 +528,8 @@
   apply();
   const ready = loadThemes();
   for (const query of [dark, contrast]) query.addEventListener('change', apply);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
+  reducedMotion.addEventListener('change', () => { if (!canFade()) stopFade(); });
+  document.addEventListener('visibilitychange', () => document.hidden ? stopFade() : apply());
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === revisionKey || event.key === null) {
       try { if (event.storageArea !== localStorage) return; } catch { return; }

@@ -9,7 +9,7 @@ export function installSidebarWindow(workspace, collection, connect, reportError
   let popup;
   let observer;
   let timer;
-  let closeMenu;
+  let closeMenu, fade;
 
   function move(host, detached) {
     const scroll = ['#prompt-list', '#story-controls', '#navigation', '.story-outline']
@@ -29,6 +29,8 @@ export function installSidebarWindow(workspace, collection, connect, reportError
     const child = popup;
     popup = null;
     clearInterval(timer);
+    if (fade) window.removeEventListener('appearance-fade', fade);
+    fade = null;
     observer?.disconnect();
     observer = null;
     closeMenu = null;
@@ -64,6 +66,7 @@ export function installSidebarWindow(workspace, collection, connect, reportError
     function sync() {
       const root = document.documentElement;
       doc.documentElement.lang = root.lang;
+      doc.documentElement.classList.toggle('appearance-transition', root.classList.contains('appearance-transition'));
       doc.documentElement.style.cssText = root.style.cssText;
       for (const name of ['data-theme', 'data-custom-theme', 'data-system-scheme', 'data-high-contrast', 'data-opaque']) {
         if (root.hasAttribute(name)) doc.documentElement.setAttribute(name, root.getAttribute(name));
@@ -75,6 +78,12 @@ export function installSidebarWindow(workspace, collection, connect, reportError
       notice.hidden = !collection.inert;
       if (collection.inert) closeMenu?.();
     }
+    fade = ({ detail: snapshot }) => {
+      // Hold the pending color update until the child has captured its own old frame.
+      observer.takeRecords();
+      snapshot(doc, () => { if (popup === child) sync(); });
+    };
+    window.addEventListener('appearance-fade', fade);
     observer = new MutationObserver(sync);
     observer.observe(document.documentElement, { attributes: true });
     observer.observe(workspace, { attributeFilter: ['class'] });

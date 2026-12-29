@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, screen, session, systemPreferences } from 'electron';
-import { access, readFile } from 'node:fs/promises';
+import { access, lstat, open, readFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import '../public/palette.js';
 import { closeLibrary, dataDirectory, storageRoutes } from '../store.mjs';
 import { serverControl } from '../server-control.mjs';
 import { assets, assetURL, checkAssets } from '../assets.mjs';
@@ -63,7 +64,64 @@ function allowSidebar(main) {
   });
 }
 
-let window;
+let window, themeExport;
+
+function fromLibrary(event) {
+  return window && !window.isDestroyed() && event.sender === window.webContents &&
+    event.senderFrame === window.webContents.mainFrame && event.senderFrame?.url === origin + '/';
+}
+
+async function saveThemes(files) {
+  if (!Array.isArray(files) || files.length < 2) throw new Error('Expected multiple themes.');
+  const { parse, stringify } = globalThis.JamPalette;
+  const names = new Set();
+  let bytes = 0;
+  const batch = Array.from(files, ({ file, text }) => {
+    if (typeof file !== 'string' || file.length > 255 || !file.endsWith('.json') ||
+        !file.slice(0, -5).trim() || /[<>:"/\\|?*\x00-\x1f]|\p{Surrogate}/u.test(file) ||
+        /^(con|prn|aux|nul|conin\$|conout\$|com[\d¹²³]|lpt[\d¹²³]) *\./i.test(file) ||
+        names.has(file.toUpperCase())) throw new Error('Invalid theme filename.');
+    names.add(file.toUpperCase());
+    const collection = parse(text);
+    if (!collection.themes.length) throw new Error('Empty theme export.');
+    const contents = stringify(collection);
+    bytes += Buffer.byteLength(contents);
+    if (bytes > 64 * 1024 * 1024) throw new Error('Theme export too large.');
+    return { file, text: contents };
+  });
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+    title: 'Choose a folder for the theme files', properties: ['openDirectory'],
+  });
+  if (canceled || !window) return false;
+  if (filePaths.length !== 1 || !isAbsolute(filePaths[0])) throw new Error('Choose a folder.');
+  const folder = resolve(filePaths[0]);
+  const created = [];
+  try {
+    // Reserve all names exclusively before writing any data, including on
+    // case-insensitive filesystems or if another app creates a file meanwhile.
+    for (const { file, text } of batch) {
+      const path = resolve(folder, file);
+      if (dirname(path) !== folder) throw new Error('Invalid destination.');
+      created.push({ path, text, handle: await open(path, 'wx') });
+    }
+    for (const { handle, text } of created) {
+      await handle.writeFile(text);
+      await handle.sync();
+    }
+    return true;
+  } catch (error) {
+    // Do not remove an unrelated file substituted after we opened ours.
+    await Promise.allSettled(created.map(async ({ path, handle }) => {
+      const ours = await handle.stat({ bigint: true });
+      const current = await lstat(path, { bigint: true });
+      if (ours.dev === current.dev && ours.ino === current.ino) await unlink(path);
+    }));
+    throw error;
+  } finally {
+    await Promise.all(created.map(({ handle }) => handle.close()));
+  }
+}
+
 // The secondary process owns no window or pending work. Exit before Chromium
 // initializes another cache in the primary instance's profile.
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -117,8 +175,19 @@ else {
     session.defaultSession.setPermissionCheckHandler(() => false);
     nativeTheme.themeSource = 'system';
     ipcMain.on('set-theme', (event, mode) => {
-      if (event.senderFrame?.url === origin + '/' && ['system', 'dark', 'light'].includes(mode)) {
+      if (fromLibrary(event) && ['system', 'dark', 'light'].includes(mode)) {
         nativeTheme.themeSource = mode;
+      }
+    });
+    ipcMain.handle('save-themes', async (event, files) => {
+      if (!fromLibrary(event) || themeExport) throw new Error('Theme export unavailable.');
+      try {
+        themeExport = saveThemes(files);
+        return await themeExport;
+      } catch {
+        throw new Error('Could not export themes. Choose a writable folder with no conflicting filenames.');
+      } finally {
+        themeExport = null;
       }
     });
     let canSaveState = true;
@@ -165,6 +234,7 @@ else {
     window.on('closed', async () => {
       window = null;
       const writes = [closeLibrary()];
+      if (themeExport) writes.push(themeExport);
       if (bounds && canSaveState) writes.push(writeWindowState(statePath, bounds));
       const results = await Promise.allSettled(writes);
       if (results.some(r => r.status === 'rejected')) {

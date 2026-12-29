@@ -341,7 +341,10 @@ if __name__ == '__main__':
             with socket.socket() as probe:
                 probe.bind(('127.0.0.1', 0))
                 port = probe.getsockname()[1]
-            env = dict(os.environ, HOME=tmp, XDG_DATA_HOME=tmp + '/share', XDG_CONFIG_HOME=tmp + '/config',
+            # A WebKit graphics process can finish writing Mesa's shader cache
+            # after GTK exits, racing removal of the disposable profile.
+            env = dict(os.environ, HOME=tmp, MESA_SHADER_CACHE_DISABLE='true',
+                       XDG_DATA_HOME=tmp + '/share', XDG_CONFIG_HOME=tmp + '/config',
                        XDG_CACHE_HOME=tmp + '/cache', XDG_STATE_HOME=tmp + '/state', GSETTINGS_BACKEND='memory',
                        PROMPT_LIBRARY_PORT=str(port), PROMPT_LIBRARY_DATA=tmp + '/data')
             env.pop('PROMPT_LIBRARY_DEV_SOURCE', None)

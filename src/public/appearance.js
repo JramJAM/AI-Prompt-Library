@@ -226,8 +226,7 @@
     setPalette(sample, theme);
     const chips = element.querySelector('.theme-swatches');
     chips.replaceChildren();
-    palette.swatches(theme).forEach((color, i) => {
-      sample.style.setProperty('--swatch-' + i, color);
+    palette.swatches(theme).forEach(color => {
       const chip = document.createElement('span');
       chip.style.backgroundColor = color;
       chips.append(chip);
@@ -239,24 +238,6 @@
       button.replaceChildren(get('theme-toggle').querySelector('[data-icon=' +
         (theme.appearance === 'dark' ? 'moon' : 'sun') + ']').cloneNode(true), modeName(theme));
     }
-  }
-
-  let coverId = 0;
-  function prepareAlbum(element) {
-    const linux = navigator.platform.startsWith('Linux');
-    element.querySelector(linux ? '.windows-album' : '.linux-album').remove();
-    const cover = element.querySelector('.album-cover');
-    if (linux) {
-      for (const [attr, value] of Object.entries({ x: 75, y: 49, width: 103, height: 54 })) {
-        cover.setAttribute(attr, value);
-      }
-    }
-    // Each card needs independent SVG paint servers, including while previewing its partner.
-    const panels = cover.querySelectorAll('rect');
-    cover.querySelectorAll('linearGradient').forEach((gradient, index) => {
-      gradient.id = 'album-gradient-' + ++coverId;
-      panels[index].setAttribute('fill', 'url(#' + gradient.id + ')');
-    });
   }
 
   function renderCards(mode) {
@@ -275,7 +256,6 @@
       let card = previous.get(first);
       if (!card) {
         const element = get('theme-card').content.firstElementChild.cloneNode(true);
-        prepareAlbum(element);
         const button = element.querySelector('button');
         card = { first, element, input: element.querySelector('input'), button };
         button.addEventListener('click', () => {

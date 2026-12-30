@@ -505,9 +505,12 @@ async function exercise(page, browser, client) {
     const labels = [...el.querySelectorAll('text')];
     const label = text => labels.find(item => item.textContent === text);
     const fill = node => getComputedStyle(node).fill;
-    return [fill(label('Albums').previousElementSibling), fill(label('Albums')),
-      fill(label('Weekend away').previousElementSibling), fill(label('Weekend away')),
-      fill(label('Save').previousElementSibling), fill(label('Save')), fill(el.querySelector('circle'))];
+    const row = label('Travel journal');
+    const search = label('Search').previousElementSibling;
+    const copy = label('Copy').parentElement;
+    return [fill(row.previousElementSibling), fill(row), fill(search.previousElementSibling),
+      getComputedStyle(search).stroke, fill(copy.previousElementSibling), fill(copy),
+      getComputedStyle(label('Prompts').parentElement.nextElementSibling).stroke];
   });
   assert.deepEqual(previewFills, ['selectedBackground', 'selectedForeground', 'inputBackground', 'inputText',
     'primaryAction', 'onPrimaryAction', 'graphicAccent'].map(role => 'rgb(' +
@@ -993,6 +996,8 @@ async function run(mode) {
     await page.click('#confirm-theme-removal');
     await page.waitForSelector('#manager-status:has-text("Removed 2 themes")');
     assert.equal(await checks.count(), installed.length - 2);
+    // Windows applies the new palette after capturing the old frame.
+    await page.waitForSelector('html:not([data-custom-theme])');
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), null);
     assert.ok(await page.isChecked('.system-card input'));
     await page.click('#close-theme-manager');

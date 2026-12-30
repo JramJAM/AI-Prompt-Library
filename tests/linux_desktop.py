@@ -92,7 +92,7 @@ if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
 const cards = () => [...document.querySelectorAll('#theme-grid input')];
 if (cards().length !== 13 || !get('.system-card input').checked) throw Error('initial themes');
-if (!get('.linux-album') || get('.windows-album')) throw Error('Linux album layout');
+if (!get('.theme-preview').textContent.includes('Travel journal')) throw Error('Prompt Library sample');
 const original = cards()[0].value;
 const transitioning = () => document.documentElement.classList.contains('appearance-transition');
 click('#theme-grid .theme-variant');

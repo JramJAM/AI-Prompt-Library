@@ -30,7 +30,7 @@ $files = @(
     'app/desktop/package.json', 'app/desktop/main.mjs', 'app/desktop/appearance.cjs',
     'app/desktop/window-state.mjs', 'app/public/index.html', 'app/public/style.css',
     'app/public/icon.svg', 'app/public/app.js', 'app/public/appearance.js',
-    'app/public/palette.js', 'app/public/assets/JAM Themes.json',
+    'app/public/palette.js', 'app/assets/JAM Themes.json',
     'app/public/context-menu.js', 'app/public/drafts.js', 'app/public/icons.js', 'app/public/license.js',
     'app/public/requests.js', 'app/public/sidebar-window.js', 'app/public/text.js'
 )
@@ -66,8 +66,8 @@ try {
             'JAM Prompt Library Server.cmd'
         } elseif ($name.StartsWith('app/tools/')) {
             $name.Substring(4)
-        } elseif ($name -eq 'app/public/assets/JAM Themes.json') {
-            'src/public/assets/JAM Themes.json.in'
+        } elseif ($name -eq 'app/assets/JAM Themes.json') {
+            'src/assets/JAM Themes.json.in'
         } elseif ($name.StartsWith('app/')) {
             'src/' + $name.Substring(4)
         } else { $name }

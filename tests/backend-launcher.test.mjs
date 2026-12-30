@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assets, assetURL } from '../src/assets.mjs';
+import { catalog } from './themes.mjs';
 import { isolate } from './backend-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -133,18 +134,22 @@ test(linux ? 'Linux browser server uses isolated data and preserves local and fo
         assert.equal(asset.data, await readFile(assetURL(file), 'utf8'));
       }
       const themes = '/api/themes';
-      assert.deepEqual(JSON.parse((await get(themes)).data), { text: null, revision: null });
-      const command = JSON.stringify({ text: '{"themes":[]}', revision: null });
+      const state = JSON.parse((await get(themes)).data);
+      assert.equal(state.personal.text, null);
+      const command = JSON.stringify({ action: 'add', text: JSON.stringify(catalog),
+        revisions: { defaults: state.defaults.revision, personal: null } });
       assert.equal((await get(themes, {}, command)).status, 403);
       assert.equal((await get(themes, { ...post, origin: 'https://other.invalid' }, command)).status, 403);
       const saved = await get(themes, post, command);
       assert.equal(saved.status, 200);
       assert.equal((await get(themes)).data, saved.data);
-      assert.equal(JSON.parse(JSON.parse(saved.data).text).Source, 'https://github.com/JramJAM');
+      assert.equal(JSON.parse(JSON.parse(saved.data).personal.text).Source, 'https://github.com/JramJAM');
       assert.equal((await get(themes, post, command)).status, 409);
       assert.equal((await get('/appearance-v2/color-themes.json')).status, 404);
       assert.equal((await get('/data/appearance-v2/color-themes.json')).status, 404);
-      assert.equal((await get('/data/library.json')).status, 404);
+      for (const path of ['/data/library.json', '/assets/JAM%20Themes.json', '/data/User%20Themes.json', '/User%20Themes.json']) {
+        assert.equal((await get(path)).status, 404);
+      }
       assert.equal((await get('/api/library', { host: 'other.invalid' })).status, 403);
       const short = 'example:8765';
       assert.equal((await get('/api/library', { host: short })).status, 403);

@@ -5,7 +5,7 @@
   const palette = globalThis.JamPalette;
   const root = document.documentElement;
   const get = id => document.getElementById(id);
-  const key = 'prompt-library.appearance.v2';
+  const key = 'prompt-library.appearance.v3';
   const revisionKey = 'prompt-library.theme-revision';
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const contrast = matchMedia('(forced-colors: active)');
@@ -14,8 +14,11 @@
   const label = mode => mode === 'dark' ? 'Dark' : 'Light';
   const modeName = theme => label(theme.appearance);
   const fullName = theme => theme.name + ' (' + modeName(theme) + ')';
-  let collection = { themes: [] };
-  let revision, storageError, defaultsWarning, sessionOnly;
+  let defaults = { themes: [] }, personal = { themes: [] };
+  let collection = palette.combine(defaults, personal);
+  let revisions, storageError, defaultsWarning, sessionOnly;
+  let loading = 0;
+  const owner = theme => personal.themes.includes(theme) ? personal : defaults;
   let desktop, appliedTheme, nativeSource, toggle, options, status, refreshManager;
   const previews = new Set();
   let cards = [];
@@ -27,48 +30,49 @@
       const saved = localStorage.getItem(key);
       if (saved !== null) return saved === 'system' ? null : saved;
       // Never reinterpret an old custom ID as a new palette, even if its ID matches.
-      const previous = localStorage.getItem('prompt-library.appearance');
+      const previous = localStorage.getItem('prompt-library.appearance.v2') ??
+        localStorage.getItem('prompt-library.appearance');
       return modes.includes(previous) ? previous : null;
     } catch { return null; }
   }
   let preference = readPreference();
 
-  async function request(next, expected = revision) {
+  async function request(command) {
     const options = { cache: 'no-store', signal: AbortSignal.timeout(30000) };
-    if (next) {
+    if (command) {
       options.method = 'POST';
       options.headers = { 'Content-Type': 'application/json', 'X-Prompt-Library': '1' };
-      options.body = JSON.stringify({ revision: expected, text: palette.stringify(next) });
+      options.body = JSON.stringify(command);
     }
     const response = await fetch('/api/themes', options);
     if (!response.ok) throw Object.assign(new Error('Theme storage unavailable'), { status: response.status });
-    const result = await response.json();
-    if (result.text !== null && typeof result.text !== 'string') throw new Error('Unexpected theme data');
-    return { document: result.text === null ? null : palette.parse(result.text), revision: result.revision };
+    return response.json();
   }
 
-  async function defaults() {
-    try {
-      const response = await fetch('/assets/JAM%20Themes.json', { signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error();
-      return palette.parse(new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer()));
-    } catch {
-      defaultsWarning = 'Cannot load JAM Themes.json. Check the app’s assets folder.';
-      return null;
-    }
+  function install(result) {
+    const read = source => source.text === null ? { themes: [] } : palette.parse(source.text);
+    defaults = read(result.defaults);
+    personal = read(result.personal);
+    collection = palette.combine(defaults, personal);
+    revisions = { defaults: result.defaults.revision, personal: result.personal.revision };
+    defaultsWarning = result.defaults.error ? 'Cannot read JAM Themes.json. Repair it and reopen Color themes.' : '';
+    storageError = result.personal.error ? 'Cannot read User Themes.json. Repair it and reopen Color themes.' : '';
   }
 
-  const bundled = defaults();
   async function loadThemes() {
+    const current = ++loading;
     try {
-      const [saved, catalog] = await Promise.all([request(), bundled]);
-      revision = saved.revision;
-      storageError = '';
-      // The separate v2 path leaves the old profile untouched. Offered-ID
-      // markers distinguish intentional removals from new bundled IDs.
-      collection = catalog ? palette.upgrade(saved.document, catalog) : saved.document ?? { themes: [] };
+      const result = await request();
+      if (current !== loading) return;
+      install(result);
     } catch {
-      storageError = 'Cannot read saved color themes. Check color-themes.json and reopen the app.';
+      if (current !== loading) return;
+      revisions = null;
+      defaults = { themes: [] };
+      personal = { themes: [] };
+      collection = palette.combine(defaults, personal);
+      defaultsWarning = '';
+      storageError = 'Cannot read color themes. Check your storage and reopen Color themes.';
     }
     apply();
     refreshManager?.();
@@ -291,9 +295,10 @@
 
   async function exportThemes(groups) {
     const used = new Set();
-    const data = palette.parse(palette.stringify(collection));
-    for (const key of ['jamDefaultThemes', 'jamThemeLinks', 'jamThemeNames']) delete data[key];
     const files = groups.map(([themes, name]) => {
+      const owners = new Set(themes.map(owner));
+      const source = themes === collection.themes || owners.size !== 1 ? collection : owner(themes[0]);
+      const data = palette.combine({ themes: [] }, source);
       data.themes = themes;
       return { file: filename(name, used), text: palette.stringify(data) };
     });
@@ -335,7 +340,7 @@
       list.inert = blocked;
       close.disabled = busy;
       add.disabled = blocked || !!storageError;
-      remove.disabled = add.disabled || !chosen.length;
+      remove.disabled = blocked || !chosen.length;
       together.disabled = blocked || !chosen.length;
       together.textContent = pair ? 'Export light and dark together…' : chosen.length > 1 ? 'Export selected…' : 'Export theme…';
       separate.hidden = !pair;
@@ -361,7 +366,10 @@
       pending = [];
       list.replaceChildren();
       const active = selected();
-      collection.themes.forEach((theme, index) => {
+      const rows = Array.from(collection.themes.entries());
+      rows.sort(([, a], [, b]) => a.name.localeCompare(b.name, undefined, { sensitivity: 'accent' }) ||
+        b.appearance.localeCompare(a.appearance));
+      rows.forEach(([index, theme]) => {
         const row = document.createElement('div');
         const label = document.createElement('label');
         const check = document.createElement('input');
@@ -371,38 +379,51 @@
         const title = document.createElement('span');
         title.textContent = theme.name + (theme === active ? ' · Selected' : '');
         const detail = document.createElement('small');
-        detail.textContent = modeName(theme) + ' · ' + theme.id;
+        detail.textContent = modeName(theme) + ' · ' + theme.id + ' · ' +
+          (owner(theme) === personal ? 'User Themes.json' : 'JAM Themes.json');
         title.append(detail);
         label.append(check, title);
         const button = document.createElement('button');
         button.className = 'button';
         button.textContent = 'Remove…';
-        button.disabled = !!storageError;
         button.setAttribute('aria-label', 'Remove ' + theme.name + ', ' + modeName(theme) + ' (' + theme.id + ')');
         button.addEventListener('click', () => requestRemoval([theme]));
         row.append(label, button);
         list.append(row);
       });
-      feedback.textContent = storageError || message || (collection.themes.length ? '' : 'No themes added yet.');
+      feedback.textContent = message || [storageError, defaultsWarning].filter(Boolean).join(' ') ||
+        (collection.themes.length ? '' : 'No themes added yet.');
       updateButtons();
     }
 
-    async function save(next, message, expected = revision) {
+    async function save(command, total) {
+      const removedActive = command.ids?.includes(selected()?.id);
+      const before = personal.themes.length;
       try {
-        const result = await request(next, expected);
-        const previous = selected();
-        revision = result.revision;
-        collection = result.document;
-        if (previous && !selected()) choose(null);
+        const result = await request(command);
+        ++loading;
+        install(result);
+        if (removedActive) choose(null);
         else apply();
-        refresh(message);
-        try { localStorage.setItem(revisionKey, revision); } catch { /* The file was saved. */ }
+        const added = personal.themes.length - before;
+        const skipped = total - added;
+        if (command.action === 'remove') {
+          refresh('Removed ' + total + (total === 1 ? ' theme.' : ' themes.') +
+            (removedActive ? ' System Default selected.' : ''));
+        } else if (!added) {
+          refresh('These theme IDs are already in your collection.');
+          return;
+        } else {
+          refresh('Added ' + added + (added === 1 ? ' theme.' : ' themes.') +
+            (skipped ? ' Skipped duplicate IDs (' + skipped + ').' : ''));
+        }
+        try { localStorage.setItem(revisionKey, JSON.stringify(revisions)); } catch { /* The file was saved. */ }
       } catch (error) {
         if (error.status === 409) {
           await loadThemes();
-          feedback.textContent = 'Themes changed in another window. Check your selection and try again.';
+          refresh('Themes changed in another window. Check your selection and try again.');
         } else {
-          feedback.textContent = 'Could not save themes. Check storage and the 16 MiB collection limit before trying again.';
+          feedback.textContent = 'Could not save themes. Check file and folder permissions and the 16 MiB collection limit.';
         }
       }
     }
@@ -433,9 +454,8 @@
       if (!selected.length || add.disabled) return;
       run(async () => {
         feedback.textContent = 'Reading themes…';
-        const initial = collection;
-        const expected = revision;
-        let next = initial;
+        const expected = revisions;
+        let next = { themes: [] };
         let total = 0;
         try {
           const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -445,16 +465,12 @@
             total += incoming.themes.length;
             next = palette.merge(next, incoming);
           }
+          if (total) await save({ action: 'add', revisions: expected, text: palette.stringify(next) }, total);
         } catch {
           feedback.textContent = 'Choose valid theme JSON files up to 16 MiB each. No themes were added.';
           return;
         }
-        const added = next.themes.length - initial.themes.length;
-        const skipped = total - added;
         if (!total) feedback.textContent = 'This collection has no themes.';
-        else if (!added) feedback.textContent = 'These theme IDs are already in your collection.';
-        else await save(next, 'Added ' + added + (added === 1 ? ' theme.' : ' themes.') +
-          (skipped ? ' Skipped duplicate IDs (' + skipped + ').' : ''), expected);
       });
     });
     list.addEventListener('change', updateButtons);
@@ -470,10 +486,8 @@
     });
     get('cancel-theme-removal').addEventListener('click', cancel);
     get('confirm-theme-removal').addEventListener('click', async () => {
-      const count = pending.length;
-      const message = 'Removed ' + count + (count === 1 ? ' theme.' : ' themes.') +
-        (pending.includes(selected()) ? ' System Default selected.' : '');
-      await run(() => save(palette.remove(collection, pending.map(t => t.id)), message));
+      const ids = pending.map(t => t.id);
+      await run(() => save({ action: 'remove', ids, revisions }, ids.length));
       add.focus();
     });
 
@@ -530,7 +544,10 @@
       options.querySelector('.system-card .theme-description').textContent = 'Follow Windows colors and appearance.';
     }
     dialog.addEventListener('close', () => opener.focus());
-    opener.addEventListener('click', () => {
+    opener.addEventListener('click', async () => {
+      opener.disabled = true;
+      try { await loadThemes(); }
+      finally { opener.disabled = false; }
       previews.clear();
       dialog.showModal();
       apply();

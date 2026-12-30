@@ -14,6 +14,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = Path(os.environ.get('JAM_TEST_APP', ROOT / 'src')).resolve()
+BUNDLED = json.loads((ROOT / 'src' / 'assets' / 'JAM Themes.json.in').read_text())
+# Split Strawberry between the two sources to exercise cross-file pairing and every export path.
+DEFAULTS = BUNDLED['themes'][:1] + BUNDLED['themes'][2:]
+PERSONAL_DARK = BUNDLED['themes'][1]
 COMMON = """
 const get = selector => document.querySelector(selector);
 const click = selector => get(selector).click();
@@ -90,8 +94,11 @@ await wait(() => get('#notification').innerText.includes('Library imported'), 'i
 libraryAction('#sidebar-position');
 if (get('#workspace.sidebars-right')) throw Error('move list left');
 click('#themes-button');
+await wait(() => get('#themes-dialog').open, 'open refreshed picker');
 const cards = () => [...document.querySelectorAll('#theme-grid input')];
-if (cards().length !== 13 || !get('.system-card input').checked) throw Error('initial themes');
+const defaults = __DEFAULTS__;
+const initialCards = cards().length;
+if (initialCards !== (defaults.length + 1) / 2 || !get('.system-card input').checked) throw Error('initial themes');
 if (!get('.theme-preview').textContent.includes('Travel journal')) throw Error('Prompt Library sample');
 const original = cards()[0].value;
 const transitioning = () => document.documentElement.classList.contains('appearance-transition');
@@ -112,15 +119,16 @@ click('#close-themes');
 click('#theme-toggle');
 if (document.documentElement.dataset.customTheme !== original) throw Error('paired mode switch');
 click('#themes-button');
+await wait(() => get('#themes-dialog').open, 'open refreshed picker');
 click('.system-card input');
 click('#manage-themes');
-if (document.querySelectorAll('#installed-themes input').length !== 26) throw Error('initial variants');
+if (document.querySelectorAll('#installed-themes input').length !== defaults.length) throw Error('initial variants');
 const catalog = __TEST_CATALOG__;
 const themes = new DataTransfer();
 themes.items.add(new File([JSON.stringify(catalog)], 'themes.json', {type:'application/json'}));
 get('#theme-files').files = themes.files;
 get('#theme-files').dispatchEvent(new Event('change', {bubbles:true}));
-await wait(() => cards().length === 13 + catalog.themes.length,
+await wait(() => cards().length === initialCards + catalog.themes.length - 1,
            'theme import');
 async function exportThemes(selector, expected = 'Export requested') {
   get('#manager-status').textContent = '';
@@ -128,17 +136,29 @@ async function exportThemes(selector, expected = 'Export requested') {
   await wait(() => !get('#close-theme-manager').disabled &&
              get('#manager-status').textContent.includes(expected), selector + ' ' + expected);
 }
-click('#installed-themes input');
+click('#installed-themes input[value="' + defaults[0] + '"]');
 await exportThemes('#export-themes');
 await exportThemes('#export-separate-themes');
 await exportThemes('#export-separate-themes', 'Could not export');
 await exportThemes('#export-separate-themes', 'Export canceled');
 click('#installed-themes input[value="test-blue"]');
 await exportThemes('#export-themes');
-click('#installed-themes input');
+click('#installed-themes input[value="' + defaults[0] + '"]');
 await exportThemes('#export-themes');
 await exportThemes('#export-all-themes');
 click('#close-theme-manager');
+const crossIds = [defaults[0], catalog.themes.at(-1).id];
+const strawberry = cards().find(card => crossIds.includes(card.value));
+const before = strawberry.value;
+strawberry.closest('.theme-card').querySelector('.theme-variant').click();
+if (strawberry.value === before || !crossIds.includes(strawberry.value) || document.documentElement.dataset.customTheme)
+  throw Error('cross-source preview');
+strawberry.click();
+click('#close-themes');
+click('#theme-toggle');
+if (document.documentElement.dataset.customTheme !== before) throw Error('cross-source mode switch');
+click('#themes-button');
+await wait(() => get('#themes-dialog').open, 'open refreshed picker');
 for (let i = 0; i < cards().length; i++) {
   const input = cards()[i];
   const id = input.value;
@@ -199,6 +219,9 @@ await wait(() => get('#workspace:not(.sidebars-right)') &&
 click('#prompt-list [data-kind=all]');
 if (!get('#prompt-list').innerText.includes('Café notes')) throw Error('saved entry');
 click('#themes-button');
+await wait(() => get('#themes-dialog').open, 'open refreshed picker');
+if (get('#theme-grid input:checked')?.value !== 'test-gold' || get('#theme-grid .theme-variant:not([hidden])'))
+  throw Error('personal theme without JAM');
 click('.system-card input');
 click('#close-themes');
 click('.prompt-card[data-id="research-brief"]');
@@ -231,8 +254,10 @@ def check_theme_files(folder):
     assert read('multiple/Strawberry.json') == pair
     assert read('multiple/Blue ink.json') == single
     collection = read('JAM Themes.json')
-    assert len(collection) == 30 and collection[:2] == pair and collection[26] == single[0]
-    assert read('appearance-v2/color-themes.json') == collection
+    personal = read('User Themes.json')
+    assert pair == [DEFAULTS[0], PERSONAL_DARK]
+    assert personal[0] == single[0] and personal[-1] == PERSONAL_DARK
+    assert collection == DEFAULTS + personal
 
 
 def exercise(phase):
@@ -279,7 +304,10 @@ def exercise(phase):
             'node', '--input-type=module', '-e',
             "import { catalog } from './tests/themes.mjs'; console.log(JSON.stringify(catalog))"
         ], cwd=ROOT, text=True)
-        script = script.replace('__TEST_CATALOG__', catalog.strip())
+        incoming = json.loads(catalog)
+        incoming['themes'].append(PERSONAL_DARK)
+        script = script.replace('__DEFAULTS__', json.dumps([t['id'] for t in DEFAULTS]))
+        script = script.replace('__TEST_CATALOG__', json.dumps(incoming))
 
     def check_appearance(view, result):
         nonlocal passed
@@ -411,17 +439,32 @@ if __name__ == '__main__':
                 port = probe.getsockname()[1]
             # A WebKit graphics process can finish writing Mesa's shader cache
             # after GTK exits, racing removal of the disposable profile.
+            subprocess.run([
+                'node', '--input-type=module', '-e',
+                "import { copyApp } from './tests/backend-fixture.mjs'; "
+                "await copyApp(process.argv[1], process.argv[2], 'linux')", tmp, str(APP)
+            ], cwd=ROOT, check=True)
+            app = Path(tmp) / 'app'
+            jam = app / 'assets' / 'JAM Themes.json'
+            original = json.dumps({**BUNDLED, 'themes': DEFAULTS}).encode()
+            jam.write_bytes(original)
             env = dict(os.environ, HOME=tmp, MESA_SHADER_CACHE_DISABLE='true',
                        XDG_DATA_HOME=tmp + '/share', XDG_CONFIG_HOME=tmp + '/config',
                        XDG_CACHE_HOME=tmp + '/cache', XDG_STATE_HOME=tmp + '/state', GSETTINGS_BACKEND='memory',
-                       PROMPT_LIBRARY_PORT=str(port), PROMPT_LIBRARY_DATA=tmp + '/data')
+                       PROMPT_LIBRARY_PORT=str(port), PROMPT_LIBRARY_DATA=tmp + '/data',
+                       JAM_TEST_APP=str(app))
             env.pop('PROMPT_LIBRARY_DEV_SOURCE', None)
-            instance = hashlib.sha256(f"{APP}\n{tmp}/data".encode()).hexdigest()
+            instance = hashlib.sha256(f"{app}\n{tmp}/data".encode()).hexdigest()
             try:
                 for phase in PHASES:
+                    if phase == 'reopen':
+                        jam.unlink()
                     subprocess.run([sys.executable, '-IB', __file__, phase], env=env, check=True, timeout=40)
                     if phase != 'reopen':
+                        assert jam.read_bytes() == original
                         check_server(port, instance)
+                    else:
+                        assert not jam.exists()
             finally:
                 try:
                     check_server(port, instance, cleanup=True)

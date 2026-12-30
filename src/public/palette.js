@@ -211,53 +211,20 @@
     return next;
   }
 
-  // The historical boolean marker covered eight pairs, identified by light ID.
-  const originalsOffered = new Set([
-    '421d13b7-38d0-4e08-b97b-f294af775769', 'a7e0b427-a8d4-4789-b13d-6c8d03b95538',
-    'a78d259f-5bd6-4ca9-82b3-183eef0a9a59', '50b3d83d-70a6-4294-8146-8dc857085077',
-    '1b20d85d-8dc3-43f0-b81d-f991de8fb5fa', 'cccd55e3-ff66-431a-b4fc-3b2db445fba2',
-    '7da8a904-a1a1-4498-a356-f21a5690cf60', '1b429d03-6650-4ae0-bd10-5139b67e1ce8',
-  ].map(fold));
-  function upgrade(collection, defaults) {
-    const next = normalize(copy(collection ?? { themes: [] }));
-    const bundled = new Map(normalize(copy(defaults)).themes.map(t => [fold(t.id), t]));
-    const installed = new Set(next.themes.map(t => fold(t.id)));
-    const seen = new Map();
-    if (Array.isArray(next.jamDefaultThemes)) {
-      for (const value of next.jamDefaultThemes) {
-        if (typeof value === 'string' && !seen.has(fold(value))) seen.set(fold(value), value);
-      }
-    } else if (Object.hasOwn(next, 'jamDefaultThemes')) {
-      const cleared = ![...installed].some(key => bundled.has(key));
-      for (const [key, theme] of bundled) {
-        const pair = fold(theme.pairedThemeId);
-        if (cleared || originalsOffered.has(key) || originalsOffered.has(pair) || installed.has(pair)) {
-          seen.set(key, theme.id);
-        }
-      }
+  // Only the view combines files. Keep record identity so a selected row
+  // always refers to its actual owner, even when a personal ID masks a default.
+  function combine(defaults, personal) {
+    const overrides = new Set(personal.themes.map(theme => fold(theme.id)));
+    const themes = defaults.themes.filter(theme => !overrides.has(fold(theme.id))).concat(personal.themes);
+    const combined = { ...defaults, ...personal, themes };
+    for (const key of Object.keys(combined)) {
+      const owner = Object.hasOwn(personal, key) ? personal : defaults;
+      if (typeof combined[key] === 'number') remember(combined, key, digits(owner, key));
     }
-    for (const [key, theme] of bundled) {
-      if (seen.has(key)) continue;
-      seen.set(key, theme.id);
-      if (!installed.has(key)) next.themes.push(theme);
-    }
-    next.jamDefaultThemes = [...seen.keys()].sort().map(key => seen.get(key));
-    if (!Object.hasOwn(next, 'jamThemeNames')) {
-      for (const theme of next.themes) {
-        const original = bundled.get(fold(theme.id));
-        if (!original) continue;
-        if (!Object.hasOwn(next, 'jamThemeLinks') && !theme.pairedThemeId && original.pairedThemeId) {
-          theme.pairedThemeId = original.pairedThemeId;
-        }
-        const suffix = original.appearance === 'dark' ? ' Dark' : ' Light';
-        if (theme.name === original.name + suffix) theme.name = original.name;
-      }
-      next.jamThemeLinks = next.jamThemeNames = true;
-    }
-    return next;
+    return combined;
   }
 
   globalThis.JamPalette = Object.freeze({
-    parse, stringify, upgrade, merge, remove, partner, find, roles, color, swatches, maxBytes,
+    parse, stringify, combine, merge, remove, partner, find, fold, roles, color, swatches, maxBytes,
   });
 })();

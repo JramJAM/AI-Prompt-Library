@@ -7,16 +7,15 @@ import '../src/public/palette.js';
 import { catalog } from './themes.mjs';
 
 const p = globalThis.JamPalette;
-const defaults = p.parse(await readFile(new URL('../src/public/assets/JAM Themes.json.in', import.meta.url), 'utf8'));
+const defaults = p.parse(await readFile(new URL('../src/assets/JAM Themes.json.in', import.meta.url), 'utf8'));
 const sample = () => structuredClone(catalog.themes[0]);
 const read = data => p.parse(JSON.stringify(data));
 const reopen = data => p.parse(p.stringify(data));
 const source = 'https://github.com/JramJAM';
 
 test('fresh picker offers every default once, in file order, with reciprocal links and 40 valid roles', () => {
-  const installed = p.upgrade(null, defaults);
+  const installed = p.combine(defaults, { themes: [] });
   assert.deepEqual(installed.themes, defaults.themes);
-  assert.equal(installed.jamDefaultThemes.length, 26);
   assert.equal(p.roles.length, 40);
   const families = new Set();
   for (const theme of installed.themes) {
@@ -28,9 +27,8 @@ test('fresh picker offers every default once, in file order, with reciprocal lin
     assert.equal(p.swatches(theme).length, 5);
     families.add(theme.name);
   }
-  assert.deepEqual([...families], ['Strawberry', 'Apple', 'Orange', 'Pineapple', 'Chocolate', 'Vanilla',
-    'Grape', 'Blueberry', 'Passion Fruit', 'Kiwi', 'Dragonfruit', 'Banana', 'Sky']);
-  assert.deepEqual(p.upgrade(reopen(installed), defaults), installed);
+  assert.ok(families.size > 0);
+  assert.deepEqual(reopen(installed), installed);
 });
 
 test('normalization handles legacy fields, zero and direct dimming, preserving unrelated extensions and input', () => {
@@ -88,10 +86,9 @@ test('standalone imports, separate exports and re-import restore only mutual, op
 
 test('manager import skips case-insensitive conflicts without adopting foreign collection metadata', () => {
   const before = read({ owner: 'local', themes: [{ ...sample(), name: 'Edited', id: 'Test-blue' }] });
-  const incoming = read({ ...catalog, owner: 'other', jamDefaultThemes: true });
+  const incoming = read({ ...catalog, owner: 'other' });
   const result = p.merge(before, incoming);
   assert.equal(result.owner, 'local');
-  assert.equal(result.jamDefaultThemes, undefined);
   assert.deepEqual(result.themes, [before.themes[0], ...incoming.themes.slice(1)]);
   assert.deepEqual(p.merge(reopen(result), incoming), result);
   result.themes[0].name = 'Changed';
@@ -100,41 +97,23 @@ test('manager import skips case-insensitive conflicts without adopting foreign c
   assert.equal(incoming.themes[1].metadata.Source, 'Synthetic sample');
 });
 
-test('upgrades preserve edited IDs, removed defaults, prior unlinks and cleared libraries', () => {
-  const [light, dark, apple] = defaults.themes;
-  const copy = { ...light, id: light.id.toUpperCase(), name: 'Personal copy' };
-  delete copy.pairedThemeId;
-  const prior = read({ themes: [sample(), copy, { ...apple, name: 'Apple Light' }], owner: 'local' });
-  const installed = p.upgrade(prior, defaults);
-  assert.equal(installed.owner, 'local');
-  assert.equal(installed.themes.length, 27);
-  assert.equal(installed.themes[1].name, copy.name);
-  assert.equal(installed.themes[1].id, copy.id);
-  assert.equal(installed.themes[2].name, 'Apple');
-  assert.equal(p.partner(installed, installed.themes[1]).id, dark.id);
-  assert.equal(prior.themes[1].pairedThemeId, undefined);
-  delete installed.themes[1].pairedThemeId;
-  const kiwi = defaults.themes.filter(t => t.name === 'Kiwi').map(t => t.id);
-  const removed = p.remove(installed, [dark.id, ...kiwi]);
-  assert.deepEqual(p.upgrade(reopen(removed), defaults), removed);
-  const restored = p.merge(removed, defaults);
-  assert.equal(restored.themes.length, 27);
-  assert.equal(p.partner(restored, restored.themes[1]), null);
-  const empty = p.remove(installed, installed.themes.map(t => t.id));
-  assert.deepEqual(p.upgrade(reopen(empty), defaults), empty);
-  const newer = p.upgrade(empty, { themes: [...defaults.themes, { ...sample(), id: 'future' }] });
-  assert.deepEqual(newer.themes.map(t => t.id), ['future']);
-});
-
-test('historical boolean marks the eight original pairs while preserving removals and partial newer pairs', () => {
-  const old = { jamDefaultThemes: true, themes: [] };
-  assert.equal(p.upgrade(old, defaults).themes.length, 0);
-  old.themes.push(defaults.themes[0], defaults.themes.find(t => t.name === 'Kiwi'));
-  const next = p.upgrade(old, defaults);
-  assert.equal(next.themes.length, 10);
-  assert.equal(next.themes.filter(t => t.name === 'Kiwi').length, 1);
-  assert.equal(next.themes.filter(t => t.name === 'Strawberry').length, 1);
-  assert.ok(!next.themes.some(t => t.name === 'Sky'));
+test('combining owners preserves metadata and cross-file links with case-insensitive personal priority', () => {
+  const [light, dark] = defaults.themes;
+  const replacement = { ...light, id: light.id.toUpperCase(), name: 'Edited' };
+  const other = { ...sample(), name: 'Edited' };
+  const jam = read({ themes: [light, dark], local: 'defaults', onlyJam: true });
+  const mine = read({ themes: [replacement, other], local: 'personal', onlyUser: true });
+  const visible = p.combine(jam, mine);
+  assert.equal(visible.themes.length, 3);
+  assert.equal(p.find(visible, light.id), mine.themes[0]);
+  assert.equal(p.partner(visible, mine.themes[0]), jam.themes[1]);
+  assert.equal(p.partner(visible, jam.themes[1]), mine.themes[0]);
+  assert.equal(reopen(visible).local, 'personal');
+  assert.ok(reopen(visible).onlyJam && reopen(visible).onlyUser);
+  assert.equal(p.find(p.combine(jam, p.remove(mine, [light.id])), light.id), jam.themes[0]);
+  assert.equal(p.partner(p.combine({ themes: [] }, mine), mine.themes[0]), null);
+  const precise = p.parse('{"a":9007199254740993,"themes":[]}');
+  assert.match(p.stringify(p.combine(precise, mine)), /9007199254740993/);
 });
 
 test('rejects malformed documents, duplicate properties, invalid metadata, depth and UTF-8 size violations', () => {

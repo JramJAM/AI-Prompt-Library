@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { catalog, themeFile } from './themes.mjs';
+import '../src/public/palette.js';
 import { checkLicense } from './license.mjs';
 import { isolate } from './backend-fixture.mjs';
 
@@ -41,6 +42,18 @@ const old = join(dir, 'previous');
 const appPath = path => join(path, path === old ? 'App' : 'app');
 const dataPath = path => join(appPath(path), 'data');
 const bytes = path => readFile(join(dataPath(path), 'library.json'));
+
+async function checkPicker(page, themes) {
+  await page.waitForSelector('#themes-dialog[open]');
+  const pairs = themes.filter(t => t.appearance === 'light' && JamPalette.partner({ themes }, t)).length;
+  assert.equal(await page.locator('#theme-grid input').count(), themes.length - pairs);
+  assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), pairs);
+  await page.click('#manage-themes');
+  const sorted = [...themes].sort((a, b) => a.name.localeCompare(b.name) || b.appearance.localeCompare(a.appearance));
+  assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
+    sorted.map(theme => theme.id));
+  await page.click('#close-theme-manager');
+}
 
 async function checksum(file) {
   const hash = createHash('sha256');
@@ -236,13 +249,19 @@ try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path 'previous.zip').Path, (Join-Path $PWD 'previous'))`);
   const fresh = join(dir, 'extract', project);
   const moved = join(dir, 'moved é', project);
-  if (sourceOnly) await rename(join(old, 'src'), join(old, 'App'));
-  else if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
+  if (sourceOnly) {
+    await rename(join(old, 'src'), join(old, 'App'));
+    // Mirror the package layout when the upgrade fixture uses separate files.
+    if (execFileSync('git', ['ls-tree', baseline, 'src/assets/JAM Themes.json.in'], { cwd: root }).length) {
+      const jam = join(appPath(old), 'assets', 'JAM Themes.json');
+      await rename(jam + '.in', jam);
+    }
+  } else if (migrated) execFileSync(process.execPath, ['tools/prepare.mjs'], { cwd: old, env });
   assert.deepEqual((await readdir(fresh)).sort(), ['JAM Prompt Library Server.bat', 'JAM Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
-  const bundled = await readFile(join(root, 'src', 'public', 'assets', 'JAM Themes.json.in'));
-  assert.deepEqual(await readFile(join(fresh, 'app', 'public', 'assets', 'JAM Themes.json')), bundled);
+  const bundled = await readFile(join(root, 'src', 'assets', 'JAM Themes.json.in'));
+  assert.deepEqual(await readFile(join(fresh, 'app', 'assets', 'JAM Themes.json')), bundled);
   assert.deepEqual(await readFile(join(fresh, 'app', 'LICENSE')), await readFile(join(root, 'LICENSE')));
   if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/Prompt-Library/archive/' + reviewed + '.zip'));
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -266,12 +285,18 @@ try {
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
   await inspect(moved, runtime, async page => {
     await page.click('#themes-button');
-    assert.equal(await page.locator('#theme-grid input').count(), 13);
-    await page.click('#manage-themes');
-    assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
-      JSON.parse(bundled).themes.map(theme => theme.id));
-    await page.click('#close-theme-manager');
+    await checkPicker(page, JSON.parse(bundled).themes);
     await page.click('#close-themes');
+    const jam = join(appPath(moved), 'assets', 'JAM Themes.json');
+    const aside = join(dir, 'removed-defaults.json');
+    await rename(jam, aside);
+    await page.click('#themes-button');
+    await checkPicker(page, []);
+    assert.ok(await page.isChecked('.system-card input'));
+    await page.click('#close-themes');
+    await assert.rejects(access(jam), { code: 'ENOENT' });
+    await assert.rejects(access(join(dataPath(moved), 'User Themes.json')), { code: 'ENOENT' });
+    await rename(aside, jam);
   });
   const oldSettings = page => page.evaluate(() => [
     localStorage.getItem('prompt-library.appearance'), localStorage.getItem('prompt-library.themes'),
@@ -295,7 +320,7 @@ try {
     await choice.click();
     await page.click('#close-themes');
     previousSettings = await oldSettings(page);
-    currentFormat = await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v2')) === 'theme:' + theme;
+    currentFormat = await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v3')) === 'theme:' + theme;
     await page.click('[data-action=edit-prompt]');
     await page.fill('#edit-panel textarea', 'Synthetic upgrade check');
     await page.click('#prompt-editor [type=submit]');
@@ -316,17 +341,14 @@ try {
     await page.waitForSelector(indexOnRight ? '#workspace.sidebars-right' : '#workspace:not(.sidebars-right)');
     await page.waitForSelector('#prompt-list [data-kind=folder][data-id=work][aria-expanded=true]');
     await page.click('#themes-button');
+    await page.waitForSelector('#themes-dialog[open]');
     assert.deepEqual(await oldSettings(page), previousSettings);
-    assert.equal(await page.locator('#theme-grid input').count(), 13 + (currentFormat ? catalog.themes.length : 0));
-    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), 13);
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), currentFormat ? theme : null);
     assert.equal(await page.isChecked('.system-card input'), !currentFormat);
-    await page.click('#manage-themes');
     const expected = JSON.parse(bundled).themes;
     if (currentFormat) expected.push(...catalog.themes);
-    assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
-      expected.map(item => item.id));
-    await page.click('#close-theme-manager');
+    await checkPicker(page, expected);
+    if (!currentFormat) await assert.rejects(access(join(dataPath(moved), 'User Themes.json')), { code: 'ENOENT' });
     await page.click('#close-themes');
     assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');
     await page.click('[data-action=history]');

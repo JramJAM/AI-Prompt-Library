@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import { createServer } from 'node:net';
 import {
-  accessSync, closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync,
+  accessSync, closeSync, constants, fchmodSync, linkSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync,
   realpathSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -11,13 +11,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { parentPort, workerData as directory } from 'node:worker_threads';
 import { applyAction, newLibrary, readLibrary, purgeExpired } from './library.mjs';
+import { jamFile as defaults } from './assets.mjs';
 import './public/palette.js';
 
 const database = resolve(directory, 'library.json');
-// Start this catalog independently of all pre-v2 palettes and user files.
-const themesDirectory = resolve(directory, 'appearance-v2');
-const themesFile = resolve(themesDirectory, 'color-themes.json');
-const { maxBytes: themeLimit, parse, stringify } = globalThis.JamPalette;
+const personal = resolve(directory, 'User Themes.json');
+const { maxBytes: themeLimit, parse, stringify, combine, remove, fold } = globalThis.JamPalette;
 const backups = resolve(directory, 'backups');
 const reply = (status, body) => ({ status, body });
 let storyUndo;
@@ -30,9 +29,9 @@ function storageError(message, status = 503) {
 // Keep one lock across read, validation and rename in both applications.
 // Linux abstract sockets disappear even after a crash, independent of cwd.
 // Preserve the Windows pipe name for compatibility with earlier versions.
-async function acquire() {
+async function acquire(resource = database) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const path = resolve(realpathSync(directory), 'library.json');
+  const path = resource === database ? resolve(realpathSync(directory), 'library.json') : resource;
   const linux = process.platform === 'linux';
   const key = createHash('sha256').update(linux ? path : path.toLowerCase()).digest('hex');
   const mutex = (linux ? '\0' : '\\\\.\\pipe\\') + 'ai-prompt-library-' + key;
@@ -95,63 +94,140 @@ function writeAtomic(destination, bytes, verify) {
 const themeRevision = bytes => createHash('sha256').update(bytes).digest('hex');
 const themeConflict = () => storageError('Color themes changed in another window. Reopen the picker and try again.', 409);
 
-function themeFolder() {
-  const folder = lstatSync(themesDirectory, { bigint: true, throwIfNoEntry: false });
-  if (!folder) return null;
-  if (!folder.isDirectory()) throw storageError('Check the appearance-v2 folder and its permissions.');
-  return [folder.dev, folder.ino].join('/');
+// Return only validated JSON and opaque revisions to the UI. Keep errors local
+// to the damaged source and never expose its bytes or a filesystem path.
+function readThemes(path) {
+  const source = { path, expected: null, document: { themes: [] },
+    result: { text: null, revision: null, error: null } };
+  try {
+    const folder = lstatSync(dirname(path), { throwIfNoEntry: false });
+    if (folder && !folder.isDirectory()) throw storageError('Invalid theme folder.');
+    source.expected = fileIdentity(path);
+    if (!source.expected) return source;
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const file = fstatSync(fd, { bigint: true });
+      if (identity(file) !== source.expected || file.nlink !== 1n) throw themeConflict();
+      if (file.size > themeLimit) throw storageError('Theme file too large.', 413);
+      const bytes = readFileSync(fd);
+      if (bytes.length !== Number(file.size) || fileIdentity(path) !== source.expected) throw themeConflict();
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      source.document = parse(text);
+      source.mode = Number(file.mode) & 0o777;
+      source.original = bytes;
+      source.result = { text, revision: themeRevision(bytes), error: null };
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    source.document = { themes: [] };
+    source.result = { text: null, revision: 'invalid', error: 'unreadable' };
+  }
+  return source;
 }
 
-// Read and validate the original even on a write. A broken collection must
-// never look like a new profile or prevent opening and editing prompts.
-function readThemes(expected) {
-  if (!expected) return { text: null, revision: null };
-  const fd = openSync(themesFile, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+function stageTheme(source, bytes) {
+  const temporary = source.path + '.next-' + randomUUID();
+  const fd = openSync(temporary, 'wx', 0o600);
   try {
-    const file = fstatSync(fd, { bigint: true });
-    if (identity(file) !== expected) throw themeConflict();
-    if (!file.isFile() || file.nlink !== 1n) throw storageError('Check the color themes file and its permissions.');
-    if (file.size > themeLimit) throw storageError('The saved color themes exceed 16 MiB.', 413);
-    const bytes = readFileSync(fd);
-    if (bytes.length !== Number(file.size) || fileIdentity(themesFile) !== expected) throw themeConflict();
     try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      parse(text);
-      return { text, revision: themeRevision(bytes) };
-    } catch {
-      throw storageError('Cannot read color-themes.json. The original file has been kept.', 422);
+      writeFileSync(fd, bytes);
+      if (source.original && process.platform === 'linux') fchmodSync(fd, source.mode);
+      fsyncSync(fd);
+    } finally { closeSync(fd); }
+    return temporary;
+  } catch (error) {
+    unlinkSync(temporary);
+    throw error;
+  }
+}
+
+// Preflight and stage both owners before a mixed deletion. Roll back the first
+// rename if the other fails, but never replace an intervening external edit.
+function commitThemes(sources, changes) {
+  const staged = new Map();
+  const written = [];
+  try {
+    for (const [source, document] of changes) {
+      if (source.result.error) throw storageError('Repair the damaged theme file before editing.', 422);
+      if (source.original) {
+        if (!(source.mode & 0o222)) throw storageError('The theme file is read-only.');
+        accessSync(source.path, constants.W_OK);
+      }
+      let text;
+      try { text = stringify(document); }
+      catch { throw storageError('The theme collection exceeds 16 MiB.', 413); }
+      staged.set(source, { path: stageTheme(source, text), revision: themeRevision(text) });
     }
+    for (const source of sources) {
+      if (readThemes(source.path).result.revision !== source.result.revision) throw themeConflict();
+    }
+    for (const [source, stage] of staged) {
+      if (fileIdentity(source.path) !== source.expected) throw themeConflict();
+      if (source.original) {
+        renameSync(stage.path, source.path);
+        stage.path = null;
+      } else {
+        // A first import must fail rather than displace a concurrent creation.
+        linkSync(stage.path, source.path);
+      }
+      written.push(source);
+    }
+  } catch (error) {
+    for (const source of written) {
+      if (source.original && readThemes(source.path).result.revision === staged.get(source).revision) {
+        writeAtomic(source.path, source.original, () => {
+          if (readThemes(source.path).result.revision !== staged.get(source).revision) throw themeConflict();
+        });
+      }
+    }
+    if (error.code === 'EEXIST') throw themeConflict();
+    throw error;
   } finally {
-    closeSync(fd);
+    for (const { path } of staged.values()) if (path) unlinkSync(path);
   }
 }
 
 function processThemes(command) {
-  let folder = themeFolder();
-  const expected = folder && fileIdentity(themesFile);
-  const current = readThemes(expected);
-  if (command === undefined) return reply(200, current);
-  if (typeof command?.text !== 'string' || !Object.hasOwn(command, 'revision')) {
-    throw storageError('Provide the theme collection and its revision.', 400);
+  const jam = readThemes(defaults);
+  const user = readThemes(personal);
+  const result = { defaults: jam.result, personal: user.result };
+  if (command === undefined) return reply(200, result);
+  if (!command?.revisions || !['add', 'remove'].includes(command.action)) {
+    throw storageError('Provide a theme action and both revisions.', 400);
   }
-  if (command.revision !== current.revision) throw themeConflict();
-  if (Buffer.byteLength(command.text) > themeLimit) throw storageError('Color themes cannot exceed 16 MiB.', 413);
-  let text;
-  try {
-    text = stringify(parse(command.text));
-  } catch {
-    throw storageError('The color theme collection is invalid.', 400);
+  if (command.revisions.defaults !== jam.result.revision ||
+      command.revisions.personal !== user.result.revision) throw themeConflict();
+  const changes = new Map();
+  if (command.action === 'add') {
+    if (user.result.error) throw storageError('Repair User Themes.json before adding themes.', 422);
+    if (typeof command.text !== 'string') throw storageError('Provide a theme collection.', 400);
+    if (Buffer.byteLength(command.text) > themeLimit) throw storageError('Themes exceed 16 MiB.', 413);
+    let incoming;
+    try { incoming = parse(command.text); }
+    catch { throw storageError('The theme collection is invalid.', 400); }
+    const existing = new Set(user.document.themes.map(t => fold(t.id)));
+    const installed = new Map(jam.document.themes.map(t => [fold(t.id), t]));
+    const additions = incoming.themes.filter(t => !existing.has(fold(t.id)) &&
+      !isDeepStrictEqual(t, installed.get(fold(t.id))));
+    if (!additions.length) return reply(200, result);
+    user.document.themes.push(...additions);
+    changes.set(user, user.document);
+  } else {
+    if (!Array.isArray(command.ids) || !command.ids.length || command.ids.some(id => typeof id !== 'string')) {
+      throw storageError('Choose themes to remove.', 400);
+    }
+    const requested = new Set(command.ids);
+    const visible = combine(jam.document, user.document);
+    const chosen = new Set(visible.themes.filter(t => requested.has(t.id)));
+    if (chosen.size !== requested.size) throw themeConflict();
+    for (const source of [jam, user]) {
+      const ids = source.document.themes.filter(t => chosen.has(t)).map(t => t.id);
+      if (ids.length) changes.set(source, remove(source.document, ids));
+    }
   }
-  if (!folder) {
-    mkdirSync(themesDirectory, { mode: 0o700 });
-    folder = themeFolder();
-  }
-  if (!folder || folder !== themeFolder()) throw themeConflict();
-  if (expected) accessSync(themesFile, constants.W_OK);
-  writeAtomic(themesFile, text, () => {
-    if (folder !== themeFolder() || fileIdentity(themesFile) !== expected) throw themeConflict();
-  });
-  return reply(200, { text, revision: themeRevision(text) });
+  commitThemes([jam, user], changes);
+  return reply(200, { defaults: readThemes(defaults).result, personal: readThemes(personal).result });
 }
 
 function snapshot(reason) {
@@ -240,7 +316,11 @@ parentPort.on('message', async ({ command, revision, themes }) => {
   try {
     const lock = await acquire();
     try {
-      result = themes ? processThemes(command) : processRequest(command, revision);
+      // Several profiles can share an editable installation. Lock that file
+      // after the profile lock so reads cannot observe a partial batch.
+      const shared = themes ? await acquire(defaults) : null;
+      try { result = themes ? processThemes(command) : processRequest(command, revision); }
+      finally { if (shared) await new Promise(done => shared.close(done)); }
     } finally {
       await new Promise(done => lock.close(done));
     }

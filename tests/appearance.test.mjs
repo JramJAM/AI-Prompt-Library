@@ -57,10 +57,11 @@ async function start(preference, response = catalog) {
   let nativeMode, updateDesktop;
   runInNewContext(appearance, {
     JamPalette: globalThis.JamPalette, AbortSignal,
-    localStorage: { getItem: key => key === 'prompt-library.appearance.v2' && preference ?
+    localStorage: { getItem: key => key === 'prompt-library.appearance.v3' && preference ?
       (['light', 'dark'].includes(preference) ? preference : 'theme:' + preference) : null },
     fetch: async path => ({ ok: path === '/api/themes',
-      json: async () => ({ revision: '1', text: response && JSON.stringify(response) }) }),
+      json: async () => ({ defaults: { revision: '1', text: response && JSON.stringify(response) },
+        personal: { revision: null, text: null } }) }),
     matchMedia: query => query.includes('forced-colors') ? contrast : { addEventListener() {} },
     document: { documentElement: root, addEventListener() {} },
     window: {

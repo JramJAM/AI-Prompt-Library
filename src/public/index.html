@@ -194,7 +194,7 @@ Licensor: JramJAM
   </dialog>
   <dialog id="theme-manager" class="dialog" aria-labelledby="manager-title">
     <header class="dialog-header"><h2 id="manager-title">Your themes</h2></header>
-    <p>Add a JSON theme or collection. Prompt Library skips existing IDs and leaves the original file unchanged.</p>
+    <p>Imports go to User Themes.json. Personal themes take priority over matching JAM IDs. Removing a theme edits the file shown in its row.</p>
     <input id="theme-files" type="file" accept=".json,application/json" multiple hidden aria-label="Theme files">
     <div class="theme-actions">
       <button type="button" class="button primary" id="add-themes" data-icon="upload">Add themes…</button>

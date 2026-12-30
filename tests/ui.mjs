@@ -7,6 +7,8 @@ import { checkLicense, checkMainWindow } from './license.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, access, mkdir, writeFile, readdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { copyApp } from './backend-fixture.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -15,9 +17,12 @@ import { setTimeout as delay } from 'node:timers/promises';
 const { chromium, _electron } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'src');
-const bundled = JSON.parse(await readFile(join(app, 'public', 'assets', 'JAM Themes.json.in'), 'utf8'));
+const originalBundle = await readFile(join(app, 'assets', 'JAM Themes.json.in'), 'utf8');
+const bundled = JSON.parse(originalBundle);
+const pairCount = bundled.themes.length / 2;
+const managerIds = themes => [...themes].sort((a, b) =>
+  a.name.localeCompare(b.name) || b.appearance.localeCompare(a.appearance)).map(t => t.id);
 const installed = [...bundled.themes, ...catalog.themes];
-const desktop = join(app, 'desktop');
 const executablePath = join(root, 'dist/windows/JAM Prompt Library/app/desktop/runtime/electron.exe');
 const images = join(root, 'docs', 'screenshots', 'review');
 const capture = process.argv.includes('--screenshots');
@@ -36,6 +41,11 @@ async function answer(page, browser, accept) {
     // Electron delegates confirm() to the OS, outside browser automation.
     await page.evaluate(value => { window.confirm = () => value; }, accept);
   }
+}
+
+async function openPicker(page) {
+  await page.click('#themes-button');
+  await page.waitForSelector('#themes-dialog[open]');
 }
 
 async function checkThemeExports(page) {
@@ -89,7 +99,7 @@ async function checkDesktopSplit(page, client) {
         return { canceled: false, filePaths: [folder] };
       };
     }, folder);
-    const box = page.locator('#installed-themes input').first();
+    const box = page.locator('#installed-themes input[value="' + bundled.themes[0].id + '"]');
     await box.check();
     const split = () => page.click('#export-separate-themes');
     await split();
@@ -481,11 +491,11 @@ async function exercise(page, browser, client) {
   assert.ok(Math.abs(await fontSize('.prompt-text') - body * 1.25) < 0.01);
   await zoom.selectOption('100%');
   console.log('Story zoom, mode switching and draft cancellation checked.');
-  await click('#themes-button');
+  await openPicker(page);
   const cards = get('#theme-grid .theme-card');
   const values = selector => get(selector).evaluateAll(list => list.map(item => item.value));
-  assert.equal(await cards.count(), 13);
-  assert.equal(await get('#theme-grid .theme-variant:visible').count(), 13);
+  assert.equal(await cards.count(), pairCount);
+  assert.equal(await get('#theme-grid .theme-variant:visible').count(), pairCount);
   assert.ok(await get('.system-card input').isChecked());
   await shot('themes');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -521,7 +531,7 @@ async function exercise(page, browser, client) {
   assert.equal(await get('#theme-grid input:checked').count(), 0);
   assert.equal(await get('html').getAttribute('data-custom-theme'), apple.pairedThemeId);
   await page.keyboard.press('Escape');
-  await click('#themes-button');
+  await openPicker(page);
   assert.equal(await get('#theme-grid input:checked').inputValue(), apple.pairedThemeId);
   await click('#close-themes');
   await click('#theme-toggle');
@@ -529,14 +539,14 @@ async function exercise(page, browser, client) {
   await get('#theme-toggle').click({ button: 'right' });
   assert.equal(await get('html').getAttribute('data-custom-theme'), null);
   assert.equal(await get('html').getAttribute('data-theme'), null);
-  await click('#themes-button');
+  await openPicker(page);
   const manage = await get('#manage-themes').boundingBox();
   const done = await get('#close-themes').boundingBox();
   assert.ok(manage.x + manage.width < done.x && Math.abs(manage.y - done.y) < 2);
   await click('#manage-themes');
-  assert.deepEqual(await values('#installed-themes input'), bundled.themes.map(theme => theme.id));
+  assert.deepEqual(await values('#installed-themes input'), managerIds(bundled.themes));
   if (capture && browser) {
-    const box = get('#installed-themes input').nth(1);
+    const box = get('#installed-themes input[value="' + bundled.themes[1].id + '"]');
     await box.check();
     await shot('theme-manager');
     await box.uncheck();
@@ -547,13 +557,13 @@ async function exercise(page, browser, client) {
   const [first, second] = catalog.themes;
   await upload([themeFile(first), themeFile({ ...second, roles: {} }, 'broken.json')]);
   await feedback('No themes were added');
-  assert.equal(await cards.count(), 13);
+  assert.equal(await cards.count(), pairCount);
   if (browser) {
     await page.route('**/api/themes', route => route.request().method() === 'POST'
       ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.continue());
     await upload(themeFile(first));
     await feedback('Could not save themes');
-    assert.equal(await cards.count(), 13);
+    assert.equal(await cards.count(), pairCount);
     await page.unroute('**/api/themes');
   }
   const chooser = page.waitForEvent('filechooser');
@@ -568,7 +578,7 @@ async function exercise(page, browser, client) {
   await feedback('already in your collection');
   await upload(themeFile());
   await feedback('Skipped duplicate');
-  assert.deepEqual(await values('#installed-themes input'), installed.map(theme => theme.id));
+  assert.deepEqual(await values('#installed-themes input'), managerIds(installed));
   if (browser) await checkThemeExports(page);
   else await checkDesktopSplit(page, client);
   await click('#close-theme-manager');
@@ -648,7 +658,7 @@ async function exercise(page, browser, client) {
   if (!browser) await page.emulateMedia({ colorScheme: null });
   for (const current of ['light', 'dark']) {
     const choice = catalog.themes.find(t => t.appearance === current);
-    await click('#themes-button');
+    await openPicker(page);
     await click('#theme-grid input[value="' + choice.id + '"]');
     await page.keyboard.press('Escape');
     await wait('#themes-button:focus');
@@ -668,7 +678,7 @@ async function exercise(page, browser, client) {
   await click('#theme-toggle');
   assert.equal(await get('html').getAttribute('data-theme'), null);
   await page.emulateMedia({ forcedColors: 'none' });
-  await click('#themes-button');
+  await openPicker(page);
   await click('.system-card input');
   await get('#theme-grid').evaluate(el => { el.scrollTop = 0; });
   await click('#close-themes');
@@ -697,7 +707,7 @@ async function exercise(page, browser, client) {
   assert.equal(await sidebar.locator('.outline-row').count(), 3);
   await click('#prompt-mode');
   await sidebar.waitForSelector('.prompt-card');
-  await click('#themes-button');
+  await openPicker(page);
   await click('#theme-grid input[value="' + first.id + '"]');
   await page.keyboard.press('Escape');
   await get('#themes-dialog').waitFor({ state: 'hidden' });
@@ -818,7 +828,7 @@ async function exercise(page, browser, client) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.ok(await get('#search').evaluate(input => input.clientWidth >= 60));
       if (await get('#sidebar-toggle[aria-expanded=true]').isVisible()) await page.keyboard.press('Escape');
-      await click('#themes-button');
+      await openPicker(page);
       await checkWidth('theme cards at ' + width);
       assert.ok(await cards.first().evaluate(card => card.clientWidth <= card.parentElement.clientWidth));
       await click('#close-themes');
@@ -866,6 +876,11 @@ async function exercise(page, browser, client) {
 async function run(mode) {
   const browser = mode === 'browser';
   const dir = await mkdtemp(join(tmpdir(), 'JAM UI café '));
+  const app = join(dir, 'app');
+  const desktop = join(app, 'desktop');
+  const jam = join(app, 'assets', 'JAM Themes.json');
+  const personal = join(dir, 'User Themes.json');
+  const combined = join(dir, 'appearance-v2', 'color-themes.json');
   const env = { ...process.env, PROMPT_LIBRARY_DATA: dir, PROMPT_LIBRARY_PORT: '0' };
   const legacy = { ...catalog.themes[0], id: 'legacy-blue' };
   const oldCollection = JSON.stringify({ schemaVersion: 2, themes: [legacy] });
@@ -873,6 +888,7 @@ async function run(mode) {
   let client, server, page, address;
   async function checkOriginalData() {
     assert.equal(await readFile(originalFile, 'utf8'), oldCollection);
+    assert.equal(await readFile(combined, 'utf8'), oldCollection);
     if (browser) {
       assert.deepEqual(await page.evaluate(() => [
         localStorage.getItem('prompt-library.appearance'), localStorage.getItem('prompt-library.themes'),
@@ -897,6 +913,7 @@ async function run(mode) {
         await page.evaluate(([id, data]) => {
           localStorage.setItem('prompt-library.themes', data);
           localStorage.setItem('prompt-library.appearance', id);
+          localStorage.setItem('prompt-library.appearance.v2', 'theme:' + id);
         }, [legacy.id, oldCollection]);
       }
       await page.goto(address);
@@ -918,6 +935,9 @@ async function run(mode) {
     await launch();
   }
   try {
+    await copyApp(dir);
+    await mkdir(join(dir, 'appearance-v2'));
+    await writeFile(combined, oldCollection, { flag: 'wx' });
     await writeFile(originalFile, oldCollection, { flag: 'wx' });
     if (browser) {
       server = spawn(process.execPath, [join(app, 'server.mjs')], { env, windowsHide: true, stdio: ['ignore','pipe','inherit'] });
@@ -926,29 +946,37 @@ async function run(mode) {
     }
     await launch();
     await page.waitForSelector('#themes-button:enabled');
-    await page.click('#themes-button');
+    await openPicker(page);
     assert.ok(await page.isChecked('.system-card input'));
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), null);
     assert.equal(await page.getAttribute('html', 'data-theme'), null);
-    assert.equal(await page.locator('#theme-grid input').count(), 13);
-    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), 13);
+    // Prove the server is using our disposable location before exercising any deletion.
+    assert.equal(await page.locator('#theme-grid input').count(), 0);
+    await page.click('#close-themes');
+    await assert.rejects(access(jam), { code: 'ENOENT' });
+    await assert.rejects(access(personal), { code: 'ENOENT' });
+    await writeFile(jam, originalBundle, { flag: 'wx' });
+    await openPicker(page);
+    assert.equal(await page.locator('#theme-grid input').count(), pairCount);
+    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), pairCount);
     await page.click('#manage-themes');
     assert.deepEqual(await page.locator('#installed-themes input').evaluateAll(list => list.map(el => el.value)),
-      bundled.themes.map(item => item.id));
+      managerIds(bundled.themes));
+    await assert.rejects(access(personal), { code: 'ENOENT' });
     await page.click('#close-theme-manager');
     await page.click('#close-themes');
     await checkOriginalData();
     const manual = await page.getAttribute('#theme-toggle', 'data-target');
     await checkFade(page);
     await page.waitForSelector('html[data-theme="' + manual + '"]');
-    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v2')), manual);
+    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v3')), manual);
     await restart();
     await page.waitForSelector('#theme-toggle[data-current="' + manual + '"]');
     assert.equal(await page.getAttribute('html', 'data-theme'), manual);
-    await page.click('#themes-button');
+    await openPicker(page);
     await page.click('.system-card input');
     await page.click('#close-themes');
-    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v2')), 'system');
+    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v3')), 'system');
     if (browser) {
       for (const [legacy, expected] of [['125%', '125%'], ['70%', '100%']]) {
         await page.evaluate(value => localStorage.setItem('prompt-library.prompt-zoom', value), legacy);
@@ -966,12 +994,13 @@ async function run(mode) {
     await page.waitForSelector('#themes-button:enabled');
     assert.equal(await page.locator('html').getAttribute('data-custom-theme'), theme);
     await checkOriginalData();
-    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v2')), 'theme:' + theme);
-    const raw = await readFile(join(dir, 'appearance-v2', 'color-themes.json'), 'utf8');
+    assert.equal(await page.evaluate(() => localStorage.getItem('prompt-library.appearance.v3')), 'theme:' + theme);
+    assert.equal(await readFile(jam, 'utf8'), originalBundle);
+    const raw = await readFile(personal, 'utf8');
     await page.evaluate(raw => JamPalette.parse(raw), raw);
     const savedThemes = JSON.parse(raw);
     assert.equal(savedThemes.Source, 'https://github.com/JramJAM');
-    assert.deepEqual(savedThemes.themes.map(item => item.id), installed.map(item => item.id));
+    assert.deepEqual(savedThemes.themes.map(item => item.id), catalog.themes.map(item => item.id));
     assert.equal(await page.inputValue('#prompt-zoom'), '70%');
     await page.waitForSelector('#workspace:not(.sidebars-right)');
     await page.click('#form-dialog [type=submit]');
@@ -984,10 +1013,25 @@ async function run(mode) {
     await page.click('#mode-switch');
     assert.equal(await readSize('.story-step .version-text'), reopenedSize);
     await page.click('#prompt-mode');
-    await page.click('#themes-button');
+    // A missing, malformed or replaced default collection must not displace a personal choice.
+    await rm(jam);
+    const reduced = JSON.stringify({ themes: bundled.themes.slice(0, 4) });
+    for (const [replacement, pairs] of [[null, 0], ['{', 0], [reduced, 2]]) {
+      if (replacement !== null) await writeFile(jam, replacement);
+      await openPicker(page);
+      assert.equal(await page.getAttribute('html', 'data-custom-theme'), theme);
+      assert.equal(await page.locator('#theme-grid input:checked').inputValue(), theme);
+      assert.equal(await page.locator('#theme-grid input').count(), catalog.themes.length + pairs);
+      await page.click('#close-themes');
+      assert.equal(await readFile(personal, 'utf8'), raw);
+      if (replacement === null) await assert.rejects(access(jam), { code: 'ENOENT' });
+      else assert.equal(await readFile(jam, 'utf8'), replacement);
+    }
+    await writeFile(jam, originalBundle);
+    await openPicker(page);
     await page.click('#manage-themes');
     const checks = page.locator('#installed-themes input');
-    await checks.first().check();
+    await page.check('#installed-themes input[value="' + bundled.themes[0].id + '"]');
     await page.check('#installed-themes input[value="' + theme + '"]');
     await page.click('#remove-themes');
     await page.click('#cancel-theme-removal');
@@ -996,6 +1040,8 @@ async function run(mode) {
     await page.click('#confirm-theme-removal');
     await page.waitForSelector('#manager-status:has-text("Removed 2 themes")');
     assert.equal(await checks.count(), installed.length - 2);
+    assert.deepEqual(JSON.parse(await readFile(jam, 'utf8')).themes, bundled.themes.slice(1));
+    assert.deepEqual(JSON.parse(await readFile(personal, 'utf8')).themes, savedThemes.themes.filter(t => t.id !== theme));
     // Windows applies the new palette after capturing the old frame.
     await page.waitForSelector('html:not([data-custom-theme])');
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), null);
@@ -1003,16 +1049,16 @@ async function run(mode) {
     await page.click('#close-theme-manager');
     await page.click('#close-themes');
     await restart();
-    await page.click('#themes-button');
+    await openPicker(page);
     await checkOriginalData();
     assert.ok(await page.isChecked('.system-card input'));
-    assert.equal(await page.locator('#theme-grid input').count(), 13 + catalog.themes.length - 1);
-    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), 12);
+    assert.equal(await page.locator('#theme-grid input').count(), pairCount + catalog.themes.length - 1);
+    assert.equal(await page.locator('#theme-grid .theme-variant:visible').count(), pairCount - 1);
     assert.equal(await page.locator('#theme-grid input[value="' + bundled.themes[1].id + '"]').count(), 1);
     await page.click('#manage-themes');
     const retained = page.locator('#installed-themes input');
     assert.deepEqual(await retained.evaluateAll(list => list.map(item => item.value)),
-      installed.slice(1).filter(item => item.id !== theme).map(item => item.id));
+      managerIds(installed.slice(1).filter(item => item.id !== theme)));
     if (browser) {
       for (const check of await retained.all()) await check.check();
       await page.click('#remove-themes');
@@ -1023,14 +1069,20 @@ async function run(mode) {
     await page.click('#close-themes');
     if (browser) {
       await page.reload();
-      await page.click('#themes-button');
+      await openPicker(page);
       await page.waitForSelector('#theme-empty');
+      for (const path of [jam, personal]) {
+        const cleared = JSON.parse(await readFile(path, 'utf8'));
+        assert.deepEqual(cleared.themes, []);
+        assert.equal(cleared.Source, 'https://github.com/JramJAM');
+      }
       assert.equal(await page.locator('#theme-grid input').count(), 0);
       await checkOriginalData();
       await page.click('#close-themes');
       // Simulate profiles that used a standard mode before the palette replacement.
       for (const mode of ['light', 'dark', 'system']) {
         await page.evaluate(value => {
+          localStorage.removeItem('prompt-library.appearance.v3');
           localStorage.removeItem('prompt-library.appearance.v2');
           localStorage.setItem('prompt-library.appearance', value);
         }, mode);
@@ -1041,11 +1093,11 @@ async function run(mode) {
       }
       await page.evaluate(id => {
         localStorage.setItem('prompt-library.appearance', id);
-        localStorage.setItem('prompt-library.appearance.v2', 'theme:retired-theme');
+        localStorage.setItem('prompt-library.appearance.v3', 'theme:retired-theme');
       }, legacy.id);
       await page.reload();
       await page.waitForSelector('.prompt-card');
-      await page.click('#themes-button');
+      await openPicker(page);
       await page.waitForSelector('#theme-status:has-text("Saved theme unavailable")');
       await checkOriginalData();
       assert.equal(await page.locator('html').getAttribute('data-custom-theme'), null);
@@ -1126,7 +1178,7 @@ async function run(mode) {
       if (client) await client.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.destroy()).catch(() => {});
       process.env.PROMPT_LIBRARY_DATA = dir;
       process.env.PROMPT_LIBRARY_PORT = '0';
-      const { serverControl } = await import('../src/server-control.mjs');
+      const { serverControl } = await import(pathToFileURL(join(app, 'server-control.mjs')));
       const result = await serverControl('stop');
       assert.equal(result.running, false, result.error);
     }

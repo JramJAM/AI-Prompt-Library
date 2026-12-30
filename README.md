@@ -102,19 +102,26 @@ A new profile starts with **System Default**, which follows your device as it sw
 
 Open **Color themes** with the palette button. The starting JAM collection from Theme Builder has **13 themes**, each with a light and dark version.
 
-1. On a card, click its sun or moon to preview the other version. Only the miniature album and color samples change. Check the text field, selected row and buttons to see how the colors work together.
+1. Click the sun or moon on a card to preview its other version. The small **Travel journal** example shows how the search box, selected prompt and **Copy** button will look. Your library stays the same.
 2. Click the card itself to apply the version on display. A theme with only one version shows its mode without a preview switch.
 3. Choose **Done** to close the picker. Your choice is already saved.
 
-![Color themes showing System Default and miniature previews of the JAM themes](docs/screenshots/themes.png)
+![Color themes with System Default selected and Travel journal previews in different palettes](docs/screenshots/themes.png)
 
 With the keyboard, use **Tab** to reach a preview button and **Space** to switch its sample. When a card has focus, the arrow keys select and apply another card. **Home** selects System Default and **End** selects the last card. Press **Esc** to close the picker.
 
 ### Add, export or remove themes
 
-Choose **Color themes → Add/remove themes**. The list shows light and dark versions on separate rows. Checking a row selects it for export or removal and leaves your screen colors alone.
+Choose **Color themes → Add/remove themes**. Light and dark versions appear on separate rows in one alphabetical list. Each row shows the file it belongs to. Checking a row selects it for export or removal without changing your colors.
 
-Choose **Add themes…** to import one or more Theme Builder JSON files. You can add individual themes or collections. Existing theme IDs are skipped and the original files stay unchanged. Choose **Close** to return to the cards and apply a theme.
+Choose **Add themes…** and select one or more Theme Builder JSON files. You can add individual themes or collections. Select **Close** to return to the cards and apply a theme.
+
+Two files supply the colors on both Windows and Linux.
+
+- **Installed themes** come from `app/assets/JAM Themes.json` inside the extracted application folder. Replacing this file replaces the entire set of defaults. Close and reopen **Color themes** to see the new set.
+- **Personal themes** go into `User Themes.json` in the [library folder](#i-see-the-six-examples-instead-of-my-prompts). The app creates it on the first import that adds a theme. Personal themes still work if the installed file changes or disappears.
+
+Themes can share a name. If a personal theme has the same ID as an installed theme, even with different capitalization, the personal one appears. Importing an unchanged default or an ID already in your personal file skips that entry.
 
 ![Strawberry checked in Your themes, with options to export light and dark together or separately](docs/screenshots/theme-manager.png)
 
@@ -127,9 +134,9 @@ Choose **Add themes…** to import one or more Theme Builder JSON files. You can
 
 For several themes, check their rows and choose **Export selected…**. Each linked pair stays together in one file, even if you checked both rows. When saving several files on the desktop, choose one folder. Use an empty folder to avoid filename conflicts. If your browser asks, allow multiple downloads for the library and check that you received every file.
 
-To remove one version, choose **Remove…** beside it. For several, check the rows and choose **Remove selected**. Review the confirmation and choose **Remove**. Removing the active version restores **System Default**. Export your collection first if you might want a theme back.
+To remove one version, choose **Remove…** beside it. For several, check their rows and choose **Remove selected**. Review the confirmation and choose **Remove**. **Removal edits the file shown on each row.** Removing a personal override reveals the matching installed theme. Removing the active version restores **System Default**.
 
-The desktop and browser share the collection for the same library. Changes are saved in `appearance-v2/color-themes.json` inside the [library folder](#i-see-the-six-examples-instead-of-my-prompts). Each desktop or browser profile remembers its own choice and zoom. Use **Export whole collection…** to back up your themes separately from your prompts.
+The desktop and browser use the same files for the same installation and library. Each profile remembers its own choice and zoom. Use **Export whole collection…** to save a separate backup of the visible themes before removing any.
 
 ### Back up or move your library
 
@@ -175,11 +182,11 @@ Linux testing used 64-bit Linux. If you need Node.js, choose a supported **LTS**
 
 Open the [latest JAM Prompt Library release](https://github.com/JramJAM/Prompt-Library/releases/latest). Under **Assets**, choose the application download for your system. Skip the **Source code** archives and the separate **FFmpeg source** ZIP when installing.
 
-If the download still says **JAM AI Prompt Library**, it’s the earlier version. Its launchers are `AI Prompt Library.exe`, `AI Prompt Library Server.bat` and `./jam-ai-prompt-library`. The paired JAM themes described here require the renamed **JAM Prompt Library** download.
+The downloads have the date in their names. The separate **SHA256SUMS** file lists the checksums for verifying them.
 
 ### Windows
 
-1. Download the **JAM Prompt Library Windows ZIP**.
+1. Download the **JAM Prompt Library-Windows** file ending in `.zip` without **FFmpeg-source**.
 2. Right-click the ZIP, choose **Extract All** and select a new folder under **Documents**.
 3. Open **JAM Prompt Library** and double-click **JAM Prompt Library.exe**. Keep both launchers beside the lowercase `app` folder. The offline guide is in `app\README.md`.
 
@@ -187,7 +194,7 @@ For browser mode, double-click **JAM Prompt Library Server.bat** and open the ad
 
 ### Linux
 
-1. Download the **JAM Prompt Library Linux TAR.GZ** and extract the entire archive into your home folder.
+1. Download the **JAM Prompt Library-Linux** file ending in `.tar.gz` and extract the entire archive into your home folder.
 2. Open the extracted **JAM Prompt Library** folder. Keep the launcher beside the lowercase `app` folder. The offline guide is in `app/README.md`.
 3. Right-click an empty part of the folder and choose **Open in Terminal** if available. Run the command for the option you want.
 
@@ -208,9 +215,9 @@ After installing the shortcut, look for **JAM Prompt Library** in the applicatio
 - **Linux under the same account** — Open the new copy to use your existing library. If you use a shortcut, run `./jam-prompt-library --install` from the new folder.
 - **Another computer** — [Transfer and import your export](#back-up-or-move-your-library). Keep each computer’s live library on its own drive.
 
-Check your prompts, versions, stories and settings before retiring the old copy. On your first upgrade to paired JAM themes, the picker starts fresh with exactly **13 pairs (26 versions)**. Older built-in and imported colors no longer appear. The app leaves the old theme data in its original storage. A previous custom selection returns to **System Default**. Standard light and dark choices remain available.
+Check your prompts, versions, stories and settings before retiring the old copy. The app is now called **JAM Prompt Library**. It leaves older combined theme libraries untouched and ignores them. A previous custom selection returns to **System Default**. Standard light and dark choices still work. You can [import compatible theme files](#add-export-or-remove-themes) again.
 
-This replacement happens once. You can [add compatible files](#add-export-or-remove-themes) again. Later starts and upgrades keep your additions and removals when you keep the library folder. Keep the same profile to retain your selected theme.
+Keep the new installation’s **JAM Themes.json** to get updated defaults. This can bring back installed themes you removed. Your **User Themes.json** travels with your library folder and stays separate from the new defaults. If you edited the installed file yourself, keep a backup before upgrading.
 
 ## Troubleshooting
 
@@ -242,9 +249,11 @@ Finish any open edit and check free space. Export to a new filename in **Documen
 
 ### A theme is missing or won’t save
 
-If you just upgraded, [check the one-time change to JAM themes](#upgrade-without-losing-your-library). If you use the browser, reopen the same address and profile to recover your selection. If someone changed the collection in another window, review the list and try again.
+If you just upgraded, [check which theme files are in use](#upgrade-without-losing-your-library). Reopen **Color themes** to reload both files after a change in another window. If the selected theme is missing, the app follows **System Default**. In a browser, use the same address and profile to recover your selection.
 
-Each theme file and the saved collection must fit within **16 MiB**. Check that you can write to the library folder. If the app cannot read `appearance-v2/color-themes.json`, close the desktop and stop the server. Keep a private copy of the file before restoring a known good copy from a backup of the library folder.
+Each theme file must fit within **16 MiB**. Check that you can write to the file shown on the row and its folder. If the installed file is missing or damaged, you can still import and use personal themes. If both files are missing, the palette offers **System Default** and the toolbar still switches light and dark modes.
+
+To recover a damaged file, close the desktop and stop the server. Keep a private copy of the damaged file. Restore **User Themes.json** from your own backup or copy **JAM Themes.json** from a fresh download into `app/assets/`. Replacing the installed file restores all the defaults from that download.
 
 ### My backup is over 64 MB
 

@@ -37,9 +37,11 @@ IMAGES = {
         "b776c9d19d98d9d6128f9a148b7b001a15cb2eb7",
     },
     "docs/screenshots/theme-manager.png": {
+        "3d10fa0ea27a9b28625c1c85571ead5b72f67732",
         "bb2fc11627c51683cf7eae9afa69ccd0198584ec",
     },
     "docs/screenshots/themes.png": {
+        "35a36ecbae776817cf5de79a5909b3e1256173ad",
         "c1b2bc84575b7c77ddaec29c7d6726c6ea3f298b",
         "bb64f99533f1188bf9f772a3f5f75bbd5d855cf6",
         "628b09a8850e4dcb442600e2aee305d907967f83",

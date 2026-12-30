@@ -39,6 +39,18 @@ test('privacy check scans binary and text objects without losing text near Unico
         if (blocked) assert.match(result.stderr, blocked);
         assert.ok(!(result.stdout + result.stderr).includes(marker));
       }
+      // A reused historical path is still an ignored export at any new commit.
+      await mkdir(join(dir, 'src/public'), { recursive: true });
+      await writeFile(join(dir, 'src/public/modern-color-schemes.json'), '{}');
+      run(['add', '--', 'src/public/modern-color-schemes.json']);
+      await writeFile(join(dir, '.gitignore'), '*.json\n');
+      const tree = run(['write-tree']).toString().trim();
+      const revision = run(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@users.noreply.github.com',
+        'commit-tree', tree, '-m', 'Reused catalog path']).toString().trim();
+      const rejected = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        guard, '-Head', revision], { cwd: dir, env, encoding: 'utf8', windowsHide: true, timeout: 20000 });
+      assert.equal(rejected.status, 1);
+      assert.match(rejected.stderr, /ignored file/);
       check(await readFile(join(root, 'docs/screenshots/library.png')));
       const special = String.fromCodePoint(0xfdee, 0xffff, 0x1fffe, 0x10ffff);
       check('Ordinary text' + special + 'Other text');

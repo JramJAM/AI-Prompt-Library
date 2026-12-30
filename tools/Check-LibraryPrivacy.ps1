@@ -51,10 +51,26 @@ try {
         if ($paths.Count) {
             # Windows PowerShell adds CR to paths piped to check-ignore --stdin.
             $ignored = git check-ignore --no-index -- @paths 2>$null
-            if ($ignored -or $LASTEXITCODE -ne 1 -or ($paths -match '^"')) {
-                $blocked = 'Push blocked. An outgoing commit contains an ignored file or its path could not be checked.'
-                throw 'Ignored file.'
+            $ignoreStatus = $LASTEXITCODE
+            $blocked = 'Push blocked. An outgoing commit contains an ignored file or its path could not be checked.'
+            if (($paths -match '^"') -or ($ignoreStatus -ne 1 -and !$ignored) -or ($ignored -and $ignoreStatus -ne 0)) {
+                throw 'Cannot check paths.'
             }
+            # A new tag scans all history with today's ignore rules. Verify the
+            # retired public catalog at its two original commits. Any subsequent
+            # write, including re-adding identical bytes, must still fail.
+            $catalog = @{
+                'App/public/modern-color-schemes.json' = '0ac96f42f4375b9e472e9e57d8f78aa3f40b78fb'
+                'src/public/modern-color-schemes.json' = '9d4f44cd441e78336f81dd4db4e0857aff9a4def'
+            }
+            foreach ($path in $ignored) {
+                if ($catalog.Keys -cnotcontains $path) { throw 'Ignored file.' }
+                $writes = @(Get-ProjectObjects log --full-history --root -m --no-renames --format=%H --diff-filter=ACMT $range '--' $path)
+                if ($writes.Count -ne 1 -or $writes[0] -ne $catalog[$path]) { throw 'Unrecognized catalog revision.' }
+                $blob = Get-ProjectObjects rev-parse ($writes[0] + ':' + $path)
+                if ($blob -ne '58e2f24991ef2fe04b4378e2145b2fc97f6d1c53') { throw 'Unrecognized catalog.' }
+            }
+            $blocked = 'Privacy check failed. No push. Check the local library and outgoing history.'
         }
         Get-ProjectObjects rev-list --objects --no-object-names $range --
     }

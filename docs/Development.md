@@ -96,16 +96,7 @@ Use Windows x64 with Windows PowerShell 5.1, the 64-bit .NET Framework 4.x C# co
 
 ## Portable privacy checks
 
-On Linux, the pinned scanner checks `App/data` and `PROMPT_LIBRARY_DATA`. Run checks for an existing override first if present. In a separate shell for Git and privacy commands only, include the normal Linux library in the same checks, hooks and synchronization.
-
-```sh
-case "$XDG_DATA_HOME" in
-  /*) export PROMPT_LIBRARY_DATA="$XDG_DATA_HOME/jam-ai-prompt-library" ;;
-  *) export PROMPT_LIBRARY_DATA="$HOME/.local/share/jam-ai-prompt-library" ;;
-esac
-```
-
-Never use that shell for launches or tests. The shared synchronization tool pins the scanner checksum. Review new captures under `docs/screenshots/review/` locally. Moving a new image into the public manual requires coordinated approval of the new blob ID and shared scanner pin.
+On Linux, the scanner automatically checks the default library under `$XDG_DATA_HOME/jam-ai-prompt-library` (falling back to `~/.local/share/jam-ai-prompt-library` for unset or relative XDG paths) and any separate `PROMPT_LIBRARY_DATA` directory in one pass. Keep existing overrides intact for Git and privacy checks. Use isolated synthetic profiles for tests. The shared synchronization tool pins the scanner checksum. Review new captures under `docs/screenshots/review/` locally. Moving a new image into the public manual requires coordinated approval of the new blob ID and shared scanner pin.
 
 The Git checks work independently of the Windows desktop build. Use Python 3.9 or newer, Git and a complete checkout. From the repository root run the following commands. On Windows substitute your installed Python executable for `python3` and retain the existing PowerShell checks during synchronization.
 

@@ -27,7 +27,7 @@ Use `src/` for application code and the desktop manifest. The browser and Linux 
 
 ## Portable privacy checks
 
-Include the default Linux library in privacy scans. For the scanner, Git commit and shared helper commands on Linux, set `PROMPT_LIBRARY_DATA` to the absolute XDG data directory plus `/jam-ai-prompt-library` (default `$HOME/.local/share/jam-ai-prompt-library`) as shown in Development.md. Also scan any separate override independently. Scope this variable to privacy and Git commands only. Never point tests at a live library. The reviewed scanner is pinned by the shared helper. Keep unapproved screenshots in `docs/screenshots/review/` until image and scanner updates are authorized together.
+On Linux, the scanner automatically checks the default library under `$XDG_DATA_HOME/jam-ai-prompt-library` (falling back to `~/.local/share/jam-ai-prompt-library` for unset or relative XDG paths) and any separate `PROMPT_LIBRARY_DATA` directory in one pass. Keep existing overrides intact for Git and privacy checks. Use isolated synthetic profiles for tests. The reviewed scanner is pinned by the shared helper. Keep unapproved screenshots in `docs/screenshots/review/` until image and scanner updates are authorized together.
 
 Run `python3 -I -B tools/linux_privacy.py --staged` from the checkout root before committing on Linux. Before displaying outgoing patches, run `python3 -I -B tools/linux_privacy.py --range origin/main..HEAD`. Stop if a check fails. Review all outgoing commits, paths, author details, messages and binary files. Publish only the reviewed revision with the shared sync helper. Follow [the privacy checks](docs/Development.md#portable-privacy-checks) for test instructions. Never copy a private library to another computer to run a scan.
 

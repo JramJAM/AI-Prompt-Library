@@ -94,6 +94,12 @@ def private_text():
     if os.environ.get("LOCALAPPDATA"):
         base = Path(os.environ["LOCALAPPDATA"]) / "JAM AI Prompt Library"
         directories.update((base / "Development", base / "Recovery-c794753/App/data"))
+    # An override must never hide the normal Linux library from Git checks.
+    if sys.platform == "linux":
+        root = Path(os.environ.get("XDG_DATA_HOME", ""))
+        if not root.is_absolute():
+            root = Path.home() / ".local/share"
+        directories.add(root / "jam-ai-prompt-library")
     if os.environ.get("PROMPT_LIBRARY_DATA"):
         directories.add(Path(os.environ["PROMPT_LIBRARY_DATA"]))
     for directory in directories:

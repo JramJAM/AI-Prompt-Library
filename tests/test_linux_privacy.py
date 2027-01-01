@@ -23,7 +23,8 @@ class PrivacyTests(unittest.TestCase):
         self.data = self.repo / "synthetic"
         self.data.mkdir()
         self.env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
-        self.env.update(PROMPT_LIBRARY_DATA=str(self.data), GIT_CONFIG_NOSYSTEM="1",
+        self.env.update(HOME=str(self.repo), XDG_DATA_HOME=str(self.repo / "xdg"),
+                        LOCALAPPDATA=str(self.repo / "local"), PROMPT_LIBRARY_DATA=str(self.data), GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=os.devnull)
         self.git("init", "--quiet")
         self.git("config", "user.name", "Fixture")
@@ -54,6 +55,33 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0 if allowed else 1, result.stderr)
         if not allowed:
             self.assertIn(b"Privacy check stopped", result.stderr)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux data directories")
+    def test_default_and_override_are_both_checked(self):
+        default = self.repo / "xdg/jam-ai-prompt-library"
+        default.mkdir(parents=True)
+        other = "Separate synthetic default library entry"
+        (default / "library.json").write_text(json.dumps(self.sample).replace(MARKER, other))
+        self.stage("Safe")
+        self.check(True)
+        for text in (other, MARKER):
+            self.stage(text)
+            self.check(False)
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux data directories")
+    def test_fallback_without_override(self):
+        self.env.pop("PROMPT_LIBRARY_DATA")
+        default = self.repo / ".local/share/jam-ai-prompt-library"
+        default.parent.mkdir(parents=True)
+        self.data.rename(default)
+        self.stage(MARKER)
+        for value in ("relative", "", None):
+            with self.subTest(xdg=value):
+                if value is None:
+                    self.env.pop("XDG_DATA_HOME")
+                else:
+                    self.env["XDG_DATA_HOME"] = value
+                self.check(False)
 
     def test_safe_then_staged_only(self):
         self.stage("Tiny detail \ufdef\U0010ffff")

@@ -27,7 +27,7 @@ Use `src/` for application code and the desktop manifest. The browser and Linux 
 
 ## Portable privacy checks
 
-On Linux, the scanner automatically checks the default library under `$XDG_DATA_HOME/jam-ai-prompt-library` (falling back to `~/.local/share/jam-ai-prompt-library` for unset or relative XDG paths) and any separate `PROMPT_LIBRARY_DATA` directory in one pass. Keep existing overrides intact for Git and privacy checks. Use isolated synthetic profiles for tests. The reviewed scanner is pinned by the shared helper. Keep unapproved screenshots in `docs/screenshots/review/` until image and scanner updates are authorized together.
+On Linux, the scanner automatically checks the default library under `$XDG_DATA_HOME/jam-ai-prompt-library` (falling back to `~/.local/share/jam-ai-prompt-library` for unset or relative XDG paths) and any separate `PROMPT_LIBRARY_DATA` directory in one pass. Keep existing overrides intact for Git and privacy checks. Use isolated synthetic profiles for tests. The Linux policy below pins the reviewed scanner. Keep unapproved screenshots in `docs/screenshots/review/` until image and scanner updates are authorized together.
 
 Run `python3 -I -B tools/linux_privacy.py --staged` from the checkout root before committing on Linux. Before displaying outgoing patches, run `python3 -I -B tools/linux_privacy.py --range origin/main..HEAD`. Stop if a check fails. Review all outgoing commits, paths, author details, messages and binary files. Publish only the reviewed revision with the shared sync helper. Follow [the privacy checks](docs/Development.md#portable-privacy-checks) for test instructions. Never copy a private library to another computer to run a scan.
 
@@ -58,7 +58,15 @@ The helper verifies GitHub identity, visibility and default branch, fetches main
 
 For the owner's linked Linux checkout, run these steps automatically on authorized development and synchronization tasks. Skip them for read-only requests. Use the existing Windows procedure on Windows.
 
-1. From the project root, check status, current branch, upstream and origin URLs. Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
+Linux privacy policy (one JSON line for the owner helper)
+
+```json
+{"repository":"Prompt-Library","id":1492994681,"branch":"main","scanner":"tools/linux_privacy.py","sha256":"d091b8699a51f3f04bee7540969604c51aee15a4ee87baa669662d3233964ea9","mode":"range"}
+```
+
+Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Before first use or a policy change, independently verify the destination, scanner, mode and SHA-256 against reviewed history. During migration compare with the previous trusted pin. After review run `python3 -I -B "$helper" --approve-policy DIGEST` with the SHA-256 of the exact JSON line without its newline. Never approve based solely on checkout contents. Keep approvals outside this repository on each computer. Changes to this scanner require an updated policy here and a fresh local review. Preserve existing hooks throughout migration.
+
+1. From the project root, check status, current branch, upstream and origin URLs. Run `python3 -I -B "$helper"` before editing. It verifies the repository, fetches, fast-forwards when safe and installs or verifies the reviewed local hooks. Preserve custom hooks. Stop on conflicts or an unrecognized scanner.
 2. Review staged files and identities, test affected behavior, then commit only the task. Run the helper again. After the privacy checks pass, inspect every outgoing commit, message, file and binary in the reported range. Check for private data known only on other computers. Keep profiles local.
 3. For the exact reviewed range run `python3 -I -B "$helper" --publish BASE TIP` with the two full commit IDs. Verify the shared branch matches GitHub. Never force, skip protection or publish unrelated work. Keep local commits pending if access, validation or review fails.
 

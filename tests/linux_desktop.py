@@ -39,6 +39,7 @@ function type(selector, text) {
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 await wait(() => get('.prompt-card') && get('#themes-button:enabled'), 'startup');
+if (get('#library-toggle').getAttribute('aria-expanded') === 'false') click('#library-toggle');
 const toggle = '#server-toggle';
 const ready = label => wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
 """

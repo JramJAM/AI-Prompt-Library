@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 
 // Move the live index between documents. Only the original window owns the
 // library, editor, storage requests and draft recovery.
-export function installSidebarWindow(workspace, collection, connect, reportError) {
+export function installSidebarWindow(workspace, collection, connect, reportError, onMove) {
   const button = collection.querySelector('#sidebar-popout');
   let popup;
   let observer;
@@ -17,6 +17,7 @@ export function installSidebarWindow(workspace, collection, connect, reportError
       .map(element => [element, element.scrollTop]);
     host.prepend(collection);
     workspace.classList.toggle('detached', detached);
+    onMove();
     button.title = detached ? 'Dock sidebar' : 'Pop out sidebar';
     button.setAttribute('aria-label', button.title);
     button.innerHTML = icon(detached ? 'dock' : 'popout') + button.title;

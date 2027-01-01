@@ -208,6 +208,9 @@ async function exercise(page, browser, client) {
   };
   page.setDefaultTimeout(9000);
   page.on('pageerror', error => errors.push(error.message));
+  await wait('.document-title');
+  assert.equal(await get('.collection').isVisible(), false);
+  await click('#library-toggle');
   await wait('.prompt-card');
   await checkMainWindow(page, browser);
   const folderButton = id => get('.folder-row[data-drop="' + id + '"] [data-kind=folder]');
@@ -373,9 +376,31 @@ async function exercise(page, browser, client) {
   await click('#clear-search');
   await action('fill-copy');
   await get('.fill-value').fill('urban gardens');
+  await wait('.fill-preview mark:has-text("urban gardens")');
+  assert.equal(await get('.collection').isVisible(), false);
+  const briefTab = '#open-prompts .document-title[data-id=research-brief]';
+  const editorTab = '#open-prompts .document-title[data-id=thoughtful-editor]';
+  await click(editorTab);
+  await get(editorTab).press('ArrowRight');
+  assert.ok(await get('.document-title:focus').isVisible());
+  await click('#tab-template');
+  await click(briefTab);
+  assert.equal(await get('.fill-value').inputValue(), 'urban gardens');
+  await click(editorTab);
+  assert.equal(await get('#tab-template').getAttribute('aria-selected'), 'true');
+  await click('#tab-prompt');
+  await click('#open-prompts [data-action=close-document][data-id=thoughtful-editor]');
+  await click(briefTab);
+  assert.equal(await get(briefTab).count(), 1);
+  assert.equal(await get('.fill-value').inputValue(), 'urban gardens');
   await shot('fill');
-  await submit();
+  await click('#fill-panel [type=submit]');
   await page.waitForFunction(() => window.copied?.includes('urban gardens'));
+  await action('clear-values');
+  assert.equal(await get('.fill-value').inputValue(), '');
+  assert.equal(await get('.prompt-text').textContent(), original);
+  await action('close-fill');
+  assert.equal(await get('#fill-panel').isVisible(), false);
   await page.keyboard.press('Control+k');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'search');
   await get('#search').fill('Research brief');
@@ -388,6 +413,9 @@ async function exercise(page, browser, client) {
   await page.keyboard.press('Escape');
   await click('#new-prompt');
   await get('#prompt-editor [name=title]').fill('Garden notes');
+  await answer(page, browser, false);
+  await click(briefTab);
+  assert.equal(await get('#prompt-editor [name=title]').inputValue(), 'Garden notes');
   await get('#prompt-editor [name=folderId]').selectOption('');
   await get('.text-editor').fill('List three plants for a sunny balcony.');
   await get('#search').fill('Research brief');
@@ -844,6 +872,7 @@ async function exercise(page, browser, client) {
       }
     }
     await page.setViewportSize({ width: 375, height: 660 });
+    await get('.collection #search').waitFor({ state: 'attached' });
     if (!await get('#search').isVisible()) await click('#sidebar-toggle');
     await get('#search').fill('nonexistent title');
     await click('#new-prompt');
@@ -981,7 +1010,7 @@ async function run(mode) {
       for (const [legacy, expected] of [['125%', '125%'], ['70%', '100%']]) {
         await page.evaluate(value => localStorage.setItem('prompt-library.prompt-zoom', value), legacy);
         await page.reload();
-        await page.waitForSelector('.prompt-card');
+        await page.waitForSelector('.document-title');
         assert.equal(await page.inputValue('#prompt-zoom'), expected);
       }
     }
@@ -1096,7 +1125,7 @@ async function run(mode) {
         localStorage.setItem('prompt-library.appearance.v3', 'theme:retired-theme');
       }, legacy.id);
       await page.reload();
-      await page.waitForSelector('.prompt-card');
+      await page.waitForSelector('.document-title');
       await openPicker(page);
       await page.waitForSelector('#theme-status:has-text("Saved theme unavailable")');
       await checkOriginalData();
@@ -1109,7 +1138,7 @@ async function run(mode) {
       await page.click('#close-themes');
     }
     const toggle = name => page.getByRole('button', { name, exact: true });
-    await page.click('#new-prompt');
+    await page.click('#new-document');
     const title = page.locator('#prompt-editor [name=title]');
     await title.fill('Preserve this edit');
     if (browser) {

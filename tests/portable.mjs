@@ -126,6 +126,8 @@ async function inspect(path, runtime, callback, port = 0) {
   try {
     const page = await client.firstWindow({ timeout: 15000 });
     page.setDefaultTimeout(10000);
+    await page.waitForSelector('.prompt-card', { state: 'attached' });
+    if (await page.locator('#library-toggle[aria-expanded=false]').isVisible()) await page.click('#library-toggle');
     await page.waitForSelector('.prompt-card');
     await callback(page);
     // Check the process itself, independent of the automation transport.

@@ -21,6 +21,11 @@
       <span>JAM Prompt Library</span>
     </a>
     <nav class="modes" aria-label="Library mode">
+      <button id="prompt-mode" aria-pressed="true">Prompt Mode</button>
+      <button id="mode-switch" aria-pressed="false">Story Mode</button>
+    </nav>
+    <div id="global-search"></div>
+    <div class="top-actions">
       <label class="prompt-zoom">
         <span>Zoom</span>
         <select id="prompt-zoom" aria-label="Prompt text zoom" title="Zoom prompt title, prompt text and story steps">
@@ -28,10 +33,6 @@
           <option selected>100%</option><option>110%</option><option>125%</option><option>150%</option><option>200%</option>
         </select>
       </label>
-      <button id="prompt-mode" aria-pressed="true">Prompt Mode</button>
-      <button id="mode-switch" aria-pressed="false">Story Mode</button>
-    </nav>
-    <div class="top-actions">
       <button type="button" id="themes-button" disabled class="icon-button" aria-label="Color themes" title="Color themes" aria-haspopup="dialog" aria-controls="themes-dialog" data-icon="palette"></button>
       <button type="button" id="theme-toggle" disabled class="icon-button" aria-label="Switch to dark mode" data-current="light" data-target="dark"><span data-icon="sun"></span><span data-icon="moon"></span></button>
       <button id="sidebar-toggle" class="icon-button" aria-label="Library navigation" title="Library navigation" aria-expanded="false" aria-controls="prompt-list" data-icon="menu"></button>
@@ -39,8 +40,13 @@
     </div>
   </header>
 
-  <main class="workspace" id="workspace">
-    <section class="collection" aria-label="Library index">
+  <nav id="documents" aria-label="Open prompts">
+    <button class="button quiet" id="library-toggle" aria-controls="library-index" aria-expanded="false" data-icon="dock">Library<span data-icon="chevron-down"></span></button>
+    <div id="open-prompts"></div>
+    <button class="icon-button" id="new-document" data-icon="plus" title="New prompt" aria-label="New prompt"></button>
+  </nav>
+  <main class="workspace library-hidden" id="workspace">
+    <section class="collection" id="library-index" aria-label="Library index">
       <div class="index-tools">
         <div class="collection-heading">
           <h1>Library</h1>
@@ -65,6 +71,7 @@
         <div class="search-box" role="search">
           <span data-icon="search"></span>
           <input id="search" type="search" placeholder="Search prompts" aria-label="Search prompts" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
+          <kbd>Ctrl+K</kbd>
           <button id="clear-search" class="icon-button small" aria-label="Clear search" data-icon="close" hidden></button>
           <button id="filters-toggle" class="icon-button" aria-label="Filter and sort prompts" title="Filter and sort prompts" aria-expanded="false" aria-controls="filters" data-icon="filters"></button>
         </div>
@@ -86,6 +93,7 @@
       <input id="import-file" type="file" accept=".json,application/json" aria-label="Library backup" hidden>
     </section>
     <section id="detail" class="detail" aria-label="Selected prompt"></section>
+    <form id="fill-panel" aria-label="Fill &amp; Copy" autocomplete="off" hidden></form>
   </main>
 
   <dialog id="form-dialog" class="dialog"></dialog>

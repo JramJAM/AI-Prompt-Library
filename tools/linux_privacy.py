@@ -13,34 +13,40 @@ SEED = "0b312e965ead1fd54669d1ca18ef1d4a9a2e334d"
 # A binary file cannot be cleared on the strength of a text scan alone.
 IMAGES = {
     "docs/screenshots/fill.png": {
+        "0b643aec35583caac1eae34d22e10f6449ac1ffe",
         "dc3ce966abdcbe94f5c552f8acaab2265e7d9e38",
         "ff8982172f31b10f8ff478fa5d4cfc8b17b87abf",
         "540952cee0846e2bd1a3a223c4750251fad0e7ba",
         "b8fd90b2077028f3851b215928a1200326464bd6",
     },
     "docs/screenshots/history.png": {
+        "2045a333222f01233ed0bc08f745888abbe63657",
         "463edd2ba828d43dcbd4e8f8d8796161e2eea84e",
         "cf2b78782ba90da120db3ef3e1f633e83e09a913",
         "1170a68b0341ba9a526cb6fa33ea6b83b16d21b8",
         "b3ff95a4014ee0f4f62f56a89b9450c3e0bf1910",
     },
     "docs/screenshots/library.png": {
+        "339d48b5a00fb1b91a06b45a7bbc590ef702a3c2",
         "26c85e39dcecb05ac64dbd84d041f069d2f5bf7e",
         "fec08a66d16a916134e2c02ba53d173f427a2fca",
         "5a0ab82dfa346cb11f353a1476cf0f9fa7a2de16",
         "78820f8e1b1a539e60bfd526bdfbddd8ca40147f",
     },
     "docs/screenshots/story.png": {
+        "3ff89eaac4616498dc5acc8d009d8e9107ce9b09",
         "80af694a48adafc000ee99b408f892c0db352b30",
         "4f04bfe7c015131bbb0a4101617e35aebeca2e19",
         "c3b71982c6c845464df9de4d19e84fa77aae5d67",
         "b776c9d19d98d9d6128f9a148b7b001a15cb2eb7",
     },
     "docs/screenshots/theme-manager.png": {
+        "3c3251ea9761879a260c2cb5771fe50c4e9197c5",
         "3d10fa0ea27a9b28625c1c85571ead5b72f67732",
         "bb2fc11627c51683cf7eae9afa69ccd0198584ec",
     },
     "docs/screenshots/themes.png": {
+        "bd61ab4136d54401c9f442d70c28cf6bc85ad9ce",
         "35a36ecbae776817cf5de79a5909b3e1256173ad",
         "c1b2bc84575b7c77ddaec29c7d6726c6ea3f298b",
         "bb64f99533f1188bf9f772a3f5f75bbd5d855cf6",

@@ -12,17 +12,17 @@ New here? [Check the requirements](#system-requirements) and [install the app](#
 
 Open **JAM Prompt Library.exe** on Windows or run `./jam-prompt-library` in the extracted folder on Linux. A new library comes with six examples. Try **Research brief** to see how a blank works.
 
-1. In **Prompt Mode**, look under **Work** on the right and choose **Research brief**. Click the folder name to expand it if needed. You can also press **Ctrl+K** and search for the title.
+1. In **Prompt Mode**, open **Library** if it’s hidden, look under **Work** and choose **Research brief**. Click the folder name to expand it if needed. You can also press **Ctrl+K** and search for the title.
 2. Open the **Prompt** tab. The highlighted `{{topic}}` marks the part you can change each time.
 
    ![Research brief with the topic highlighted and Fill & Copy below the prompt](docs/screenshots/library.png)
 
-3. Below the prompt, select **Fill & Copy**. Enter `urban gardens` under **topic** and choose **Copy filled text**.
+3. Below the prompt, select **Fill & Copy**. Enter `urban gardens` under **topic**. Check the preview as you type, then choose **Copy filled text**.
 4. Paste with **Ctrl+V** in a text editor or chat. The first sentence should read “Build a short research brief on urban gardens.”
 
 ![Fill & Copy with urban gardens entered as the topic](docs/screenshots/fill.png)
 
-The saved prompt still says `{{topic}}`. Try it again with a different subject. To copy the original wording, including the braces, choose **Copy prompt**.
+The saved prompt still says `{{topic}}`. Choose **Clear values** to try a different subject. To copy the original wording, including the braces, choose **Copy prompt**.
 
 Save your edits before you leave. You can close the desktop window at any time. If you've [started browser access](#use-the-same-library-in-a-browser), choose **Stop Server** when you want to end it. Closing a window or browser tab leaves the server running.
 
@@ -30,7 +30,7 @@ Save your edits before you leave. You can close the desktop window at any time. 
 
 ### Write a prompt you can reuse
 
-1. Choose **New** beside **Library** and give the prompt a title, such as `Garden notes`. You can leave **Category** and **Folder** blank.
+1. Choose **+** beside the open tabs or **New** in the library and give the prompt a title, such as `Garden notes`. You can leave **Category** and **Folder** blank.
 2. On **Prompt**, write `List three herbs for a {{location}}. Explain how often to water each one.`
 3. If you used another instruction to create this prompt, save that instruction on the **Template** tab. You can leave this tab empty.
 4. Select **Save prompt**. Return to **Prompt**, choose **Fill & Copy** and enter `sunny balcony` for **location**.
@@ -40,6 +40,8 @@ Put double braces around any words you want to replace. If you use `{{location}}
 Choose **Edit** to improve the original. To try a variation, choose **Save as a new prompt**, give the copy a different title and save it. The copy starts its own history.
 
 ### Find and organize prompts
+
+Open several prompts and switch between them using the tabs across the top. The **×** closes a tab and leaves the saved prompt in your library. Choose **Library** to hide or show the list.
 
 Press **Ctrl+K** and type a few words. Search includes titles, categories, folder names, prompts, templates and earlier versions. If you find a match but can’t see the words in the current prompt, check **Template** and **Version history**. The copy icon beside a search result copies the current main prompt.
 
@@ -77,7 +79,7 @@ To remove a regular prompt, choose **… → Move to Trash** above the prompt. Y
 
 Use **Story Mode** when the sequence matters. For example, a rooftop garden story could start with an empty roof, show neighbors planting herbs and finish with a shared supper.
 
-1. Choose **Story Mode → New story**, enter a title and select **Create story**.
+1. Switch to **Story Mode**, choose **+** beside the tabs, enter a title and select **Create story**.
 2. Choose **Add prompt**. Enter an optional scene title and the prompt text. Press **Ctrl+Enter** in the text box to save. Repeat for each scene.
 3. Select a title in **Outline** to jump to that scene. Drag its dotted handle or use the arrows above a prompt to move it.
 
@@ -86,11 +88,13 @@ Use **Story Mode** when the sequence matters. For example, a rooftop garden stor
 4. To copy just the planting and supper scenes, choose **Copy range**. Enter `2` under **From prompt** and `3` under **Through prompt**. Choose whether to include numbers and titles, then select **Copy range** again.
 5. Select **Prompt Mode** to return to the regular library.
 
+Choose **Outline** to show or hide the scene list. Use **Stories** in that panel to open another story in a tab. To find a story by its title, a scene title or words in a scene, press **Ctrl+K**, type your search and press **Enter** to open the first match. Closing a tab keeps the saved story.
+
 **Stories and scenes skip Trash.** If you delete one by accident, select **Undo last change** immediately. Another change, a reload or closing the app can make that option unavailable.
 
 ### Adjust the text and colors
 
-Use **Zoom** beside **Prompt Mode** to resize the title, prompt, template and story text together. Choose **125%** for larger text, **80%** to fit more or **100%** to reset. The range is **50% to 200%**. Buttons and list entries stay the same size.
+Use **Zoom** in the top toolbar to resize the title, prompt, template and story text together. Choose **125%** for larger text, **80%** to fit more or **100%** to reset. The range is **50% to 200%**. Buttons and list entries stay the same size.
 
 A new profile starts with **System Default**, which follows your device as it switches between light and dark. The toolbar shows a **sun** for light and a **moon** for dark.
 

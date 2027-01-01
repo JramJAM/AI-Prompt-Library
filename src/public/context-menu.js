@@ -39,7 +39,13 @@ export function installContextMenu(document, commandsFor, reportError) {
       return;
     }
     close();
-    if (target.nodeType !== 1 || target.closest('input, textarea, select, [contenteditable], dialog, a[href]')) return;
+    if (target.nodeType !== 1) return;
+    // Suppress native menus too, including on search, zoom and the home link.
+    if (target.closest('.topbar, #documents')) {
+      event.preventDefault();
+      return;
+    }
+    if (target.closest('input, textarea, select, [contenteditable], dialog, a[href]')) return;
     const selection = window.getSelection();
     if (selection && !selection.isCollapsed && selection.containsNode(target, true)) return;
     const commands = commandsFor(target);

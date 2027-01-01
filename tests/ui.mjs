@@ -160,6 +160,26 @@ async function exercise(page, browser, client) {
   const click = selector => get(selector).first().click();
   const action = name => click('[data-action="' + name + '"]');
   const submit = () => click('#form-dialog [type=submit]');
+  async function checkHeaderMenus(mode, content, command) {
+    const menu = get('.context-menu');
+    for (const selector of ['.topbar', '.brand', '#prompt-mode', '#mode-switch', '#search', '#prompt-zoom',
+      '#themes-button', '#theme-toggle', '#server-toggle', '#documents', '.document-title', '#new-document']) {
+      await page.evaluate(() => {
+        window.headerMenuCanceled = false;
+        window.addEventListener('contextmenu', event => { window.headerMenuCanceled = event.defaultPrevented; }, { once: true });
+      });
+      const position = ['.topbar', '#documents'].includes(selector) ? { x: 2, y: 12 } : undefined;
+      await get(selector).first().click({ button: 'right', position });
+      assert.ok(await page.evaluate(() => window.headerMenuCanceled), selector);
+      assert.equal(await menu.isVisible(), false, selector);
+    }
+    await get(mode).press('Shift+F10');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await get(mode).getAttribute('aria-pressed'), 'true');
+    await get(content).first().click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: command, exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+  }
   const wait = selector => get(selector).first().waitFor();
   const showTree = async () => {
     if (await get('[data-action=show-tree]').isVisible()) await action('show-tree');
@@ -213,6 +233,7 @@ async function exercise(page, browser, client) {
   await click('#library-toggle');
   await wait('.prompt-card');
   await checkMainWindow(page, browser);
+  await checkHeaderMenus('#prompt-mode', '.prompt-card', 'Open prompt');
   const folderButton = id => get('.folder-row[data-drop="' + id + '"] [data-kind=folder]');
   const work = folderButton('work');
   const daily = folderButton('daily-tools');
@@ -498,6 +519,7 @@ async function exercise(page, browser, client) {
     await checkStorySize(scale);
   }
   await shot('story');
+  await checkHeaderMenus('#mode-switch', '.story-step .version-text', 'Edit prompt');
   await click('#library-toggle');
   assert.equal(await get('.collection').isVisible(), false);
   assert.ok(await get('#detail [data-action=add-step]').isVisible());

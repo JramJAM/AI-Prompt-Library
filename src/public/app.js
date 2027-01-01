@@ -2070,7 +2070,7 @@ function promptCommands(prompt, fromList) {
 }
 
 function libraryCommands(target) {
-  if (!library || saving || !target.closest('.workspace, .topbar')) return;
+  if (!library || saving || !target.closest('.workspace')) return;
   if (storyMode) {
     const stepId = target.closest('[data-step]')?.dataset.step;
     if (stepId) {

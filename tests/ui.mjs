@@ -462,6 +462,8 @@ async function exercise(page, browser, client) {
   await zoom.selectOption('80%');
   await click('#mode-switch');
   await wait('#mode-switch[aria-pressed=true]');
+  await wait('#global-search #search[placeholder="Search stories"]');
+  await wait('#documents[aria-label="Open stories"]');
   await click('#collection-toggle');
   await wait('#sidebar.open');
   await click('#library-more');
@@ -496,6 +498,31 @@ async function exercise(page, browser, client) {
     await checkStorySize(scale);
   }
   await shot('story');
+  await click('#library-toggle');
+  assert.equal(await get('.collection').isVisible(), false);
+  assert.ok(await get('#detail [data-action=add-step]').isVisible());
+  await click('#new-document');
+  await get('#form-dialog [name=title]').fill('Second story');
+  await submit();
+  await wait('.current .document-title:has-text("Second story")');
+  assert.equal(await get('.document-title').count(), 2);
+  await click('.document-title:has-text("The rooftop garden")');
+  await checkStorySize(1);
+  await page.keyboard.press('Control+k');
+  await get('#search').fill('wooden boxes');
+  await wait('#story-controls [data-story-select]:has-text("The rooftop garden")');
+  assert.equal(await get('#story-controls [data-story-select]').count(), 1);
+  await get('#search').press('Enter');
+  await wait('#story-controls .outline-row');
+  await click('.document:has-text("Second story") [data-action=close-document]');
+  assert.equal(await get('.document-title').count(), 1);
+  await click('#collection-toggle');
+  await click('#navigation [data-story-select]:has-text("Second story")');
+  await action('delete-story');
+  await submit();
+  await wait('.story-step');
+  await get('.outline-row button').nth(1).click();
+  assert.equal(await get('.outline-row button').nth(1).getAttribute('aria-current'), 'true');
   await zoom.selectOption('125%');
   await action('step-down');
   await wait('.story-step:first-child strong:has-text("First seedlings")');
@@ -516,6 +543,8 @@ async function exercise(page, browser, client) {
   await wait('#prompt-mode[aria-pressed=true]');
   assert.equal(await get('#mode-switch').getAttribute('aria-pressed'), 'false');
   await wait('.prompt-text');
+  await wait('#documents[aria-label="Open prompts"]');
+  assert.equal(await get('.document-title:has-text("The rooftop garden")').count(), 0);
   assert.ok(Math.abs(await fontSize('.prompt-text') - body * 1.25) < 0.01);
   await zoom.selectOption('100%');
   console.log('Story zoom, mode switching and draft cancellation checked.');
@@ -718,7 +747,11 @@ async function exercise(page, browser, client) {
     assert.equal(await toggle.getAttribute('title'),
       'Click to switch to ' + target + ' mode. Right-click or Shift-click to restore System Default.');
     assert.ok(await toggle.locator('[data-icon="' + icon + '"] svg').isVisible());
-    if (target === 'light') await toggle.press('Enter');
+    if (target === 'light') {
+      await toggle.press('Enter');
+      // Electron can apply a Windows theme change in the next view transition.
+      await wait('#theme-toggle[data-target=dark]');
+    }
   }
   assert.equal(await get('html').getAttribute('data-theme'), 'light');
   await click('#theme-toggle');

@@ -342,15 +342,15 @@ function tabs(mode) {
 }
 
 function positionSearch() {
-  if (wide.matches && !storyMode && collection.ownerDocument === document) $('#global-search').append(searchBox);
+  if (wide.matches && collection.ownerDocument === document) $('#global-search').append(searchBox);
   else $('#filters').before(searchBox);
 }
 
 function showLibrary(show) {
-  if (storyMode || collection.ownerDocument !== document) return;
-  workspace.classList.toggle('library-hidden', !show);
+  if (collection.ownerDocument !== document) return;
+  workspace.classList.toggle(storyMode ? 'outline-hidden' : 'library-hidden', !show);
   libraryToggle.setAttribute('aria-expanded', String(show));
-  if (!show) closePanel();
+  if (!show) closeSidebar();
   updateFillVisibility();
 }
 
@@ -359,11 +359,15 @@ function renderDocuments(prompt) {
     if (!opened.has(prompt.id)) opened.set(prompt.id, { title: prompt.title });
     opened.get(prompt.id).field = activeTab;
   }
-  documents.innerHTML = Array.from(opened, ([id, tab]) => {
-    const active = id === selectedId && (!draft || draft.id === id);
+  renderTabs(opened, draft ? draft.id : selectedId, 'file');
+}
+
+function renderTabs(items, currentId, glyph) {
+  documents.innerHTML = Array.from(items, ([id, tab]) => {
+    const active = id === currentId;
     const attr = `data-id="${html(id)}"`;
     return `<div class="document${active ? ' current' : ''}">
-      <button class="document-title" data-action="select-document" ${attr} aria-current="${active}" title="${html(tab.title)}">${icon('file')}<span>${html(tab.title)}</span></button>
+      <button class="document-title" data-action="select-document" ${attr} aria-current="${active}" title="${html(tab.title)}">${icon(glyph)}<span>${html(tab.title)}</span></button>
       ${iconButton('Close ' + tab.title, 'close-document', 'close', 'small', attr)}
     </div>`;
   }).join('');
@@ -394,11 +398,11 @@ function closeDocument(id) {
 }
 
 libraryToggle.addEventListener('click', () => {
-  const show = workspace.classList.contains('library-hidden');
+  const show = libraryToggle.getAttribute('aria-expanded') === 'false';
   showLibrary(show);
-  if (show) search.focus();
+  if (show) (storyMode ? $('#collection-toggle') : search).focus();
 });
-$('#new-document').addEventListener('click', () => { if (library) startEdit(true); });
+$('#new-document').addEventListener('click', () => $('#new-prompt').click());
 search.addEventListener('focus', () => showLibrary(true));
 wide.addEventListener('change', () => {
   positionSearch();
@@ -1071,6 +1075,8 @@ async function importLibrary(file) {
       resetTree();
       if (data.get('mode') === 'replace') {
         opened.clear();
+        storyTabs.clear();
+        storyId = undefined;
         expanded.clear();
         currentFolder = selectedId = null;
       }
@@ -1187,6 +1193,13 @@ async function activate(target) {
       if (result) { storyId = result.id; render(); notify('Story change undone'); }
       return;
     }
+    if (action === 'create-story') { storyForm('createStory'); return; }
+    if (action === 'browse-stories') {
+      showLibrary(true);
+      $('#collection-toggle').ownerDocument.defaultView.focus();
+      openSidebar($('#collection-toggle'));
+      return;
+    }
     if (!story) return;
     if (action === 'copy-range') { copyRange(story); return; }
     const stepId = target.closest('[data-step]')?.dataset.step;
@@ -1223,10 +1236,12 @@ async function activate(target) {
       startEdit(true, false, { kind: 'folder', id });
       break;
     case 'select-document':
-      if (opened.has(id)) openPrompt(id, true);
+      if (storyMode) selectStory(id);
+      else if (opened.has(id)) openPrompt(id, true);
       break;
     case 'close-document':
-      closeDocument(id);
+      if (storyMode) closeStoryTab(id);
+      else closeDocument(id);
       break;
     case 'open-prompt':
       openPrompt(id);
@@ -1362,8 +1377,14 @@ historyDialog.addEventListener('change', event => {
 });
 
 function updateSearch() {
+  if (storyMode) {
+    closeSidebar();
+    showLibrary(true);
+    render();
+    return;
+  }
   if (!draft && library) workspace.classList.remove('show-detail');
-  if (!storyMode && !draft && search.value.trim()) {
+  if (!draft && search.value.trim()) {
     searchSelection ??= { selectedId, activeTab };
   } else if (searchSelection) {
     ({ selectedId, activeTab } = searchSelection);
@@ -1375,6 +1396,12 @@ function updateSearch() {
 }
 
 search.addEventListener('input', updateSearch);
+search.addEventListener('keydown', event => {
+  if (storyMode && event.key === 'Enter' && !event.isComposing && search.value.trim()) {
+    event.preventDefault();
+    $('#story-controls [data-story-select]')?.click();
+  }
+});
 $('#clear-search').addEventListener('click', () => { search.value = ''; updateSearch(); search.focus(); });
 $('#sort').addEventListener('change', () => {
   if (library) renderList();
@@ -1435,7 +1462,56 @@ function dismissOutside(event) {
   if (sidebarOpener && !target.closest(inside)) closeSidebar();
 }
 
-let storyId = null;
+// Undefined selects the first available story. Null keeps the last closed tab closed.
+let storyId;
+const storyTabs = new Map();
+
+function selectStory(id) {
+  if (saving) return;
+  storyId = id;
+  search.value = '';
+  closeSidebar();
+  render();
+  detail.scrollTop = 0;
+  const step = storyTabs.get(id)?.step;
+  if (step) {
+    $(`.story-step[data-step="${step}"]`, detail)?.scrollIntoView({ block: 'nearest' });
+    $('.outline-row [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+  $('.current .document-title', documents)?.focus();
+}
+
+function closeStoryTab(id) {
+  if (saving || !storyTabs.has(id)) return;
+  const ids = [...storyTabs.keys()];
+  const index = ids.indexOf(id);
+  storyTabs.delete(id);
+  if (storyId === id) selectStory(ids[index + 1] ?? ids[index - 1] ?? null);
+  else {
+    renderTabs(storyTabs, storyId, 'list');
+    $('.current .document-title', documents)?.focus();
+  }
+  if (!storyId) {
+    showLibrary(true);
+    $('#collection-toggle').focus();
+  }
+}
+
+detail.addEventListener('focusin', event => {
+  const step = event.target.closest('.story-step');
+  if (!step) return;
+  const id = step.dataset.step;
+  const tab = storyTabs.get(storyId);
+  if (tab) tab.step = id;
+  for (const row of $('#story-controls').querySelectorAll('.outline-row')) {
+    $('button', row).setAttribute('aria-current', String(row.dataset.step === id));
+  }
+});
+
+function storyResults(stories, selected) {
+  return stories.map(item => `<div class="nav-row ${item === selected ? 'active' : ''}"><button class="nav-link" data-story-select="${item.id}" ${item === selected ? 'aria-current="page"' : ''}>${icon('list')}<span class="nav-name">${html(item.title)}</span><span class="nav-count">${item.steps.length}</span></button></div>`).join('');
+}
+
 let draggingStep = null;
 let undoStory = null;
 
@@ -1464,27 +1540,59 @@ function renderStories() {
     const text = [story.title, ...story.steps.map(step => (step.stepTitle ?? '') + '\n' + step.text)].join('\n').toLocaleLowerCase();
     return terms.every(term => text.includes(term));
   });
-  const story = stories.find(item => item.id === storyId) ?? stories[0];
-  storyId = story?.id ?? null;
+  const available = new Map(library.stories.map(item => [item.id, item]));
+  for (const [id, tab] of storyTabs) {
+    if (!available.has(id)) storyTabs.delete(id);
+    else tab.title = available.get(id).title;
+  }
+  const story = storyId === null ? null : available.get(storyId) ?? available.get(storyTabs.keys().next().value) ?? library.stories[0];
+  if (story) {
+    storyId = story.id;
+    if (!storyTabs.has(storyId)) storyTabs.set(storyId, { title: story.title });
+  }
+  renderTabs(storyTabs, story?.id, 'list');
   const controls = $('#story-controls');
-  const undo = undoStory?.revision === library.revision ? button('Undo last change','undo-story','history') : '';
-  controls.hidden = !story && !undo;
-  controls.replaceChildren();
+  const undo = undoStory?.revision === library.revision ? button('Undo last change','undo-story','history', 'button quiet') : '';
+  controls.hidden = false;
   $('#clear-search').hidden = !search.value;
-  $('#navigation').innerHTML = `<div class="nav-heading"><h2>Stories</h2></div>${stories.map(item =>
-    `<div class="nav-row ${item === story ? 'active' : ''}"><button class="nav-link" data-story-select="${item.id}" ${item === story ? 'aria-current="page"' : ''}>${icon('file')}<span class="nav-name">${html(item.title)}</span><span class="nav-count">${item.steps.length}</span></button></div>`).join('')}`;
+  $('#navigation').innerHTML = `<div class="nav-heading"><h2>Stories</h2></div>${storyResults(library.stories, story)}`;
+  if (terms.length || !story) {
+    controls.scrollTop = 0;
+    controls.innerHTML = `<h2>${terms.length ? 'Search results' : 'Stories'}</h2>${storyResults(stories, story) ||
+      `<p>${terms.length ? 'No matching stories' : 'No stories yet'}</p>`}`;
+  }
   if (!story) {
-    controls.innerHTML = undo;
-    detail.innerHTML = `<div class="blank-state"><span class="blank-icon">${icon('layers')}</span><h2>${terms.length ? 'No matching stories' : 'No stories yet'}</h2><p>${terms.length ? 'Try a different title or prompt.' : 'Create a story to start its prompt sequence.'}</p></div>`;
+    const empty = !library.stories.length;
+    detail.innerHTML = `<div class="blank-state"><span class="blank-icon">${icon('list')}</span><h2>${empty ? 'No stories yet' : 'Select a story'}</h2>
+      <p>${empty ? 'Create a story to start its prompt sequence.' : 'Open a story to read or arrange its prompts.'}</p>
+      ${empty ? button('New story', 'create-story', 'plus', 'button primary') : button('Browse stories', 'browse-stories', 'list')}${undo}</div>`;
     return;
   }
-  controls.innerHTML = `<header><h2 class="detail-title" title="${html(story.title)}">${html(story.title)}</h2><div class="detail-meta">${story.steps.length} ${story.steps.length === 1 ? 'prompt' : 'prompts'}</div></header>
-    <div class="story-actions">${button('Add prompt','add-step','plus','button primary')}${button('Rename story','rename-story','edit')}${button('Delete story','delete-story','trash')}${story.steps.length ? button('Copy range','copy-range','copy') : ''}${undo}</div>
-    <nav class="story-outline" aria-label="Story outline"><h3>Outline</h3>${story.steps.map((step,i) => `<div class="outline-row" data-step="${step.id}"><span class="step-handle" draggable="true" title="Drag to reorder">⠿</span><button data-action="jump-step" title="${html(step.stepTitle || step.text.slice(0,100))}">${i+1}. ${html(step.stepTitle || step.text.trim().split(/\r?\n/)[0].slice(0,64) || 'Untitled prompt')}</button></div>`).join('')}</nav>`;
-  detail.innerHTML = `<div class="story-list"><ol class="story-sequence">${story.steps.map((step,index) => `<li class="story-step" tabindex="-1" data-step="${step.id}"><div class="step-tools"><span draggable="true" class="step-handle" title="Drag to reorder">⠿</span><strong>Prompt ${index + 1}${step.stepTitle ? ` · ${html(step.stepTitle)}` : ''}</strong>
+  const count = `${story.steps.length} ${story.steps.length === 1 ? 'prompt' : 'prompts'}`;
+  const add = button('Add prompt', 'add-step', 'plus', 'button primary');
+  const tab = storyTabs.get(story.id);
+  if (!story.steps.some(step => step.id === tab.step)) tab.step = story.steps[0]?.id;
+  if (!terms.length) {
+    controls.innerHTML = `<header>${icon('list')}<h2>${html(story.title)}</h2></header>
+      <nav class="story-outline" aria-label="Story outline"><h3>Outline <span>${story.steps.length}</span></h3>${story.steps.map((step,i) => {
+        const label = step.stepTitle || step.text.trim().split(/\r?\n/)[0].slice(0,64) || 'Untitled prompt';
+        return `<div class="outline-row" data-step="${step.id}"><span class="step-handle" draggable="true" title="Drag to reorder">⠿</span><button data-action="jump-step" aria-current="${step.id === tab.step}" title="${html(label)}"><span>${i+1}</span>${html(label)}</button></div>`;
+      }).join('')}</nav>${collection.ownerDocument !== document ? add : ''}`;
+  }
+  detail.innerHTML = `<div class="detail-inner reader story-list">
+    <div class="reader-tools">
+      <div class="breadcrumbs"><button data-action="browse-stories">Stories</button>${icon('chevron-right')}<span>${html(story.title)}</span></div>
+      ${iconButton('Rename story','rename-story','edit')}${iconButton('Delete story','delete-story','trash')}
+    </div>
+    <header class="detail-header"><h2 class="detail-title">${html(story.title)}</h2>
+      <div class="detail-meta"><span class="category-label">Story</span><span>${count}</span></div>
+    </header>
+    <ol class="story-sequence">${story.steps.map((step,index) => `<li class="story-step" tabindex="-1" data-step="${step.id}"><div class="step-tools"><span draggable="true" class="step-handle" title="Drag to reorder">⠿</span><strong><span>Prompt ${index + 1}</span>${step.stepTitle ? ` · ${html(step.stepTitle)}` : ''}</strong>
       ${iconButton('Move up','step-up','chevron-down','step-up',index === 0 ? 'disabled' : '')}
       ${iconButton('Move down','step-down','chevron-down','',index === story.steps.length-1 ? 'disabled' : '')}
-      ${iconButton('Copy prompt','step-copy','copy')}${iconButton('Edit prompt','edit-step','edit')}${iconButton('Delete prompt','delete-step','trash')}</div><pre class="version-text"></pre></li>`).join('')}</ol></div>`;
+      ${iconButton('Copy prompt','step-copy','copy')}${iconButton('Edit prompt','edit-step','edit')}${iconButton('Delete prompt','delete-step','trash')}</div><pre class="version-text"></pre></li>`).join('')}</ol>
+    ${story.steps.length ? '' : '<p class="empty-text">Add the first prompt to begin your story.</p>'}
+    <div class="detail-actions">${undo}${story.steps.length ? button('Copy range','copy-range','copy') : ''}${add}</div></div>`;
   detail.querySelectorAll('.version-text').forEach((element,index) => { element.textContent = story.steps[index].text; });
 }
 
@@ -1582,7 +1690,11 @@ function storyForm(action, story, step, recovered) {
     onSubmit: async data => {
       const result = await change(action, story?.id ?? null, { title: data.get('title'), stepTitle: data.get('stepTitle')?.trim(), text: raw, stepId: step?.id });
       if (!result) return;
-      if (action === 'createStory') { storyId = result.id; search.value = ''; }
+      if (action === 'createStory') {
+        storyId = result.id;
+        search.value = '';
+        detail.scrollTop = 0;
+      }
       closeDialog(formDialog);
       closeSidebar();
       render();
@@ -1648,14 +1760,9 @@ surface.addEventListener('drop', event => {
 });
 surface.addEventListener('dragend', () => { draggingStep = null; clearStepDrop(); });
 }
-$('#navigation').addEventListener('click', event => {
+collection.addEventListener('click', event => {
   const target = event.target.closest('[data-story-select]');
-  if (target) {
-    storyId = target.dataset.storySelect;
-    closeSidebar();
-    render();
-    $('[data-action="add-step"]')?.focus();
-  }
+  if (target) selectStory(target.dataset.storySelect);
 });
 $('#mode-switch').addEventListener('click', () => switchMode(true));
 $('#prompt-mode').addEventListener('click', () => switchMode(false));
@@ -1663,7 +1770,12 @@ function switchMode(stories) {
   if (!library || storyMode === stories || !discardDraft()) return;
   if (searchSelection) ({ selectedId, activeTab } = searchSelection);
   storyMode = stories;
-  $('#documents').hidden = stories;
+  $('#documents').setAttribute('aria-label', stories ? 'Open stories' : 'Open prompts');
+  $('#index-label').textContent = stories ? 'Outline' : 'Library';
+  libraryToggle.setAttribute('aria-expanded', String(!workspace.classList.contains(stories ? 'outline-hidden' : 'library-hidden')));
+  $('#new-document').title = stories ? 'New story' : 'New prompt';
+  $('#new-document').setAttribute('aria-label', $('#new-document').title);
+  $('#filters-toggle').hidden = stories;
   fillPanel.hidden = true;
   positionSearch();
   search.value = '';
@@ -1682,6 +1794,7 @@ function switchMode(stories) {
   search.placeholder = storyMode ? 'Search stories' : 'Search prompts';
   search.setAttribute('aria-label', storyMode ? 'Search stories' : 'Search prompts');
   detail.setAttribute('aria-label', storyMode ? 'Selected story' : 'Selected prompt');
+  detail.scrollTop = 0;
   render();
 }
 $('#new-prompt').addEventListener('click', () => {
@@ -2012,7 +2125,10 @@ function connectDocument(doc) {
 
 const closeMainMenu = connectDocument(document);
 installLicenseDialog($('.topbar'), $('#license-dialog'));
-const closeSidebarMenu = installSidebarWindow(workspace, collection, connectDocument, message => notify(message, true), positionSearch);
+const closeSidebarMenu = installSidebarWindow(workspace, collection, connectDocument, message => notify(message, true), () => {
+  positionSearch();
+  if (storyMode && library) renderStories();
+});
 function closeContextMenu() {
   closeMainMenu();
   closeSidebarMenu();

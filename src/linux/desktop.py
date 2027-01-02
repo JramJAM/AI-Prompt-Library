@@ -215,6 +215,8 @@ class Library(Gtk.Application):
         self.window.set_child(self.view)
         self.setup_appearance()
         manager = self.view.get_user_content_manager()
+        manager.register_script_message_handler_with_reply("chooseLibrary")
+        manager.connect("script-message-with-reply-received::chooseLibrary", self.choose_library)
         manager.register_script_message_handler_with_reply("saveExport")
         manager.connect("script-message-with-reply-received::saveExport", self.export)
         manager.register_script_message_handler_with_reply("saveThemes")
@@ -360,6 +362,30 @@ class Library(Gtk.Application):
                     animate=self.settings.props.gtk_enable_animations)
         self.view.evaluate_javascript("window.dispatchEvent(new CustomEvent('desktop-style', {detail:" +
                                       json.dumps(info) + "}))", -1, None, None, None, None)
+
+    def choose_library(self, manager, value, reply):
+        if self.view.get_uri() != HOME or not value.is_string() or value.to_string() not in ("create", "connect"):
+            reply.return_error_message("Invalid request")
+            return True
+        create = value.to_string() == "create"
+        dialog = Gtk.FileDialog(title="Choose a new shared file" if create else "Connect to a shared library")
+        if create:
+            dialog.set_initial_name("Library.json")
+
+        def chosen(dialog, task):
+            try:
+                finish = dialog.save_finish if create else dialog.open_finish
+                path = finish(task).get_path()
+            except GLib.Error as error:
+                path = "" if error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED) else None
+            if path is None:
+                reply.return_error_message("Choose a local or mounted folder")
+            else:
+                reply.return_value(value.new_string(value.get_context(), path))
+
+        choose = dialog.save if create else dialog.open
+        choose(self.window, None, chosen)
+        return True
 
     def export(self, manager, value, reply, themes=False):
         if self.view.get_uri() != HOME or not value.is_string():

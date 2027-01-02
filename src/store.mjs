@@ -29,7 +29,7 @@ const unavailable = { status: 503, body: { error: 'Library storage is unavailabl
 function dispatch(request) {
   if (!worker) {
     const thread = new Worker(new URL('./storage-worker.mjs', import.meta.url), {
-      workerData: dataDirectory, execArgv: [],
+      workerData: { directory: dataDirectory, isolated: Boolean(override) }, execArgv: [],
     });
     worker = thread;
     thread.on('error', () => { if (worker === thread) worker = null; });

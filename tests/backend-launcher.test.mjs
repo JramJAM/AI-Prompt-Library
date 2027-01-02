@@ -156,6 +156,7 @@ test(linux ? 'Linux browser server uses isolated data and preserves local and fo
       for (const host of [short, '127.0.0.1:' + port]) {
         const forwarded = { host, 'x-forwarded-host': short, origin: 'http://' + short };
         assert.equal((await get('/api/library', forwarded)).status, 200);
+        assert.equal((await get('/api/library', { ...post, ...forwarded }, '{"action":"sharing"}')).status, 403);
         assert.equal((await get('/api/library', { ...forwarded, origin: 'http://other.invalid' })).status, 403);
       }
       assert.equal((await get('/api/library', { origin: 'null' })).status, 403);

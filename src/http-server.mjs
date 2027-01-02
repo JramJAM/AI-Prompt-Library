@@ -102,6 +102,12 @@ async function handle(request, response) {
         stopServer(this);
         return json(response, 200, { stopping: true });
       }
+      // A forwarded browser may edit entries but cannot choose files on the host.
+      if (command?.action === 'sharing' && (!local.test(request.headers.host) ||
+          request.headers['x-forwarded-host'] || request.headers['x-forwarded-for'] ||
+          request.headers.forwarded || request.headers['tailscale-user-login'])) {
+        return json(response, 403, { error: 'Manage shared files on the computer running this library.' });
+      }
       const result = await storage(command);
       if (result.status >= 500) logFailure('Storage unavailable. Check free disk space and data folder permissions.');
       return json(response, result.status, result.body);

@@ -6,14 +6,15 @@ import {
   realpathSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { parentPort, workerData as directory } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 import { applyAction, newLibrary, readLibrary, purgeExpired } from './library.mjs';
 import { jamFile as defaults } from './assets.mjs';
 import './public/palette.js';
 
+const { directory, isolated } = workerData;
 const database = resolve(directory, 'library.json');
 const personal = resolve(directory, 'User Themes.json');
 const { maxBytes: themeLimit, parse, stringify, combine, remove, fold } = globalThis.JamPalette;
@@ -230,12 +231,12 @@ function processThemes(command) {
   return reply(200, { defaults: readThemes(defaults).result, personal: readThemes(personal).result });
 }
 
-function snapshot(reason) {
+function snapshot(reason, source = database) {
   mkdirSync(backups, { recursive: true, mode: 0o700 });
   if (!lstatSync(backups).isDirectory()) throw storageError('The backups folder is unavailable. Check the data folder permissions.');
   const stamp = new Date().toISOString().replaceAll(':', '-');
   const path = resolve(backups, `before-${reason}-${stamp}-${randomUUID()}.json`);
-  const original = readFileSync(database);
+  const original = readFileSync(source);
   writeAtomic(path, original, temporary => {
     if (!original.equals(readFileSync(temporary))) throw storageError('Backup verification failed. The library was left unchanged.');
   });
@@ -279,36 +280,203 @@ function load() {
   }
 }
 
-function processRequest(command, revision) {
-  let library = load();
+function processRequest(command, revision, source, now = Date.now()) {
+  let library = source?.library ?? load();
+  const expose = value => source ? { ...value, shared: { id: source.id, stamp: source.stamp } } : value;
+  const save = (next, backup) => source ? persistShared(source, next, backup) : persist(next, backup);
   const clean = { ...library };
-  if (purgeExpired(clean)) {
+  if (purgeExpired(clean, now)) {
     clean.revision++;
-    library = persist(clean);
+    library = save(clean);
   }
   if (command === undefined) {
-    const unchanged = revision === String(library.revision) || revision === 'maintenance';
-    return reply(200, unchanged ? { unchanged: true } : library);
+    const unchanged = revision === (source?.stamp ?? String(library.revision)) || revision === 'maintenance';
+    return reply(200, unchanged ? { unchanged: true } : expose(library));
   }
-  if (command?.revision !== library.revision) {
-    return reply(409, { error: 'The library changed in another window.', library });
+  if (command?.revision !== library.revision || command?.shared?.id !== source?.id ||
+      command?.shared?.stamp !== source?.stamp) {
+    return reply(409, { error: 'The library changed in another window.', library: expose(library) });
   }
   const next = structuredClone(library);
   let id;
   if (command.action === 'undoStory') {
-    if (!storyUndo || storyUndo.revision !== library.revision || command.values?.token !== storyUndo.token) {
-      return reply(409, { error: 'This change can no longer be undone.', library });
+    if (!storyUndo || storyUndo.revision !== library.revision || storyUndo.stamp !== source?.stamp || command.values?.token !== storyUndo.token) {
+      return reply(409, { error: 'This change can no longer be undone.', library: expose(library) });
     }
     next.stories = storyUndo.stories;
     id = storyUndo.id;
+  } else if (source && command.action === 'copyStory') {
+    id = randomUUID();
+    next.stories.push({ ...command.values?.story, id });
   } else {
     id = applyAction(next, command, randomUUID);
   }
   next.revision++;
-  const saved = persist(next, command.action === 'import');
-  const storyAction = ['createStory','renameStory','deleteStory','addStep','editStep','deleteStep','moveStep'].includes(command.action);
-  storyUndo = storyAction ? { revision: saved.revision, token: randomUUID(), stories: library.stories, id } : null;
-  return reply(200, { library: saved, id, undoToken: storyUndo?.token });
+  const saved = save(next, command.action === 'import');
+  const storyAction = ['createStory','copyStory','renameStory','deleteStory','addStep','editStep','deleteStep','moveStep'].includes(command.action);
+  storyUndo = storyAction ? { stamp: source?.stamp, revision: saved.revision, token: randomUUID(), stories: library.stories, id } : null;
+  return reply(200, { library: expose(saved), id, undoToken: storyUndo?.token });
+}
+
+// The connection belongs to this installation. Never include the path in a
+// response, backup, portable Windows upgrade or the shared document itself.
+const connection = process.platform === 'win32' && !isolated && process.env.LOCALAPPDATA
+  ? resolve(process.env.LOCALAPPDATA, 'JAM AI Prompt Library', 'Connections', themeRevision(directory.toLowerCase()) + '.json')
+  : resolve(directory, 'shared-connection.json');
+
+function readConnection() {
+  if (!fileIdentity(connection)) return null;
+  try {
+    const value = JSON.parse(readFileSync(connection, 'utf8'));
+    if (typeof value.id === 'string' && value.id && isAbsolute(value.path) && /\.json$/i.test(value.path)) return value;
+  } catch { /* Keep malformed settings intact. */ }
+  throw storageError('Cannot read the shared library setting. Repair the local connection file before continuing.');
+}
+
+function sharedPath(path) {
+  if (typeof path !== 'string' || !isAbsolute(path) || !/\.json$/i.test(path) ||
+      (process.platform === 'win32' && (!/^(?:[a-z]:[\\/]|[\\/]{2}[^?.\\/])/i.test(path) || path.slice(2).includes(':')))) {
+    throw storageError('Enter the full path to a .json file in an existing folder.', 400);
+  }
+  const parent = realpathSync(dirname(path));
+  const inside = relative(realpathSync(directory), parent);
+  if (!inside || (!isAbsolute(inside) && inside !== '..' && !inside.startsWith('..' + sep))) {
+    throw storageError('Choose a file outside the app’s private data folder.', 400);
+  }
+  return resolve(path);
+}
+
+let lastShared;
+const sharedStamp = (id, bytes) => themeRevision(id + themeRevision(bytes));
+
+function readShared({ path, id }) {
+  const expected = fileIdentity(path);
+  if (!expected) throw storageError('Shared library missing. Reconnect the folder or restore the file, then retry.');
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let bytes, file;
+  try {
+    file = fstatSync(fd, { bigint: true });
+    if (identity(file) !== expected || file.nlink !== 1n) throw storageError('Choose a regular shared library file without links.');
+    bytes = readFileSync(fd);
+  } finally { closeSync(fd); }
+  if (fileIdentity(path) !== expected) throw storageError('The shared file changed while opening. Retry.');
+  const stamp = sharedStamp(id, bytes);
+  const source = { path, id, stamp, mode: Number(file.mode) & 0o777 };
+  // Hash the actual bytes even if the network reports unchanged metadata.
+  // The validated snapshot stays immutable. Commands edit a structured clone.
+  if (stamp === lastShared?.stamp) return { ...source, library: lastShared.library };
+  try {
+    const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    const library = readLibrary(raw);
+    if (!isDeepStrictEqual({ stories: [], revision: 0, ...raw }, library)) throw new Error();
+    lastShared = { stamp, library };
+    return { ...source, library };
+  } catch {
+    throw storageError('Invalid or unsupported shared library. The file was left untouched. Repair or restore it and retry.', 422);
+  }
+}
+
+// Exclusive creation works across cooperating hosts on a coherent share.
+// Never steal a lock by age. A disconnected writer may still be alive.
+async function withWriter(path, run) {
+  const lock = path + '.lock';
+  const token = randomUUID();
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try { writeFileSync(lock, token, { flag: 'wx', mode: 0o600 }); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      await delay(50);
+      continue;
+    }
+    const owned = () => readFileSync(lock, 'utf8') === token;
+    try { return run(owned); }
+    finally { if (owned()) unlinkSync(lock); }
+  }
+  throw storageError('Shared library busy. Retry shortly. Remove its .lock file only after closing all writers on every device.');
+}
+
+function persistShared(source, next, backup) {
+  const library = readLibrary(next);
+  accessSync(source.path, constants.W_OK);
+  if (backup) snapshot('import', source.path);
+  const bytes = JSON.stringify(library);
+  writeAtomic(source.path, bytes, temporary => {
+    if (process.platform === 'linux') {
+      const fd = openSync(temporary, 'r');
+      try { fchmodSync(fd, source.mode); } finally { closeSync(fd); }
+    }
+    if (readFileSync(temporary, 'utf8') !== bytes || !source.owned() || readShared(source).stamp !== source.stamp) {
+      throw storageError('The shared library changed before saving. Review the latest copy and retry.');
+    }
+  });
+  source.stamp = sharedStamp(source.id, bytes);
+  lastShared = { stamp: source.stamp, library };
+  return library;
+}
+
+async function configure(command, active) {
+  const { mode, path } = command.values ?? {};
+  if (mode === 'disable') {
+    if (!active || command.shared?.id !== active.id) throw storageError('The connection changed. Refresh and retry.', 409);
+    if (!fileIdentity()) throw storageError('Restore the missing local library before disconnecting.');
+    const library = load();
+    unlinkSync(connection);
+    lastShared = undefined;
+    storyUndo = null;
+    return reply(200, { library });
+  }
+  if (active || command.shared || !['create', 'connect'].includes(mode) || command.revision !== load().revision) {
+    throw storageError('The library changed. Refresh before choosing a shared file.', 409);
+  }
+  const config = { path: sharedPath(path), id: randomUUID() };
+  return withWriter(config.path, owned => {
+    if (mode === 'create') {
+      // Exclusive first creation never replaces an existing file, even if a
+      // non-participating writer created it while the dialog was open.
+      if (fileIdentity(config.path)) throw storageError('This file already exists. Connect to it or choose a new name.', 409);
+      const initial = load();
+      if (initial.revision !== command.revision) throw storageError('Refresh before creating the shared file.', 409);
+      const fd = openSync(config.path, 'wx', 0o600);
+      try {
+        writeFileSync(fd, JSON.stringify(initial));
+        fsyncSync(fd);
+      } finally { closeSync(fd); }
+    }
+    const source = readShared(config);
+    accessSync(source.path, constants.W_OK);
+    if (mode === 'create' && !isDeepStrictEqual(source.library, load())) {
+      throw storageError('The new file could not be verified. Check it before connecting.');
+    }
+    mkdirSync(dirname(connection), { recursive: true, mode: 0o700 });
+    writeAtomic(connection, JSON.stringify(config), () => {
+      if (!owned() || fileIdentity(connection)) throw storageError('The connection changed. Refresh and retry.');
+    });
+    storyUndo = null;
+    return reply(200, { library: { ...source.library, shared: { id: source.id, stamp: source.stamp } } });
+  });
+}
+
+async function routeLibrary(command, revision) {
+  const active = readConnection();
+  if (!active && command?.action !== 'sharing') return processRequest(command, revision);
+  try {
+    if (command?.action === 'sharing') return await configure(command, active);
+    // Reads see whole files across atomic replacements. Expiry is a mutation
+    // and must re-read under the same lock as explicit saves.
+    if (command === undefined) {
+      const source = readShared(active);
+      const now = Date.now();
+      if (!purgeExpired({ ...source.library }, now)) return processRequest(command, revision, source, now);
+    }
+    return await withWriter(active.path, owned =>
+      processRequest(command, revision, { ...readShared(active), owned }));
+  } catch (error) {
+    const safe = [400, 409, 413, 422, 503].includes(error.status);
+    return reply(safe ? error.status : 503, {
+      error: safe ? error.message : 'Cannot confirm shared file access. Check the network, file and folder permissions, then retry.',
+      sharingId: active?.id,
+    });
+  }
 }
 
 parentPort.on('message', async ({ command, revision, themes }) => {
@@ -319,7 +487,7 @@ parentPort.on('message', async ({ command, revision, themes }) => {
       // Several profiles can share an editable installation. Lock that file
       // after the profile lock so reads cannot observe a partial batch.
       const shared = themes ? await acquire(defaults) : null;
-      try { result = themes ? processThemes(command) : processRequest(command, revision); }
+      try { result = themes ? processThemes(command) : await routeLibrary(command, revision); }
       finally { if (shared) await new Promise(done => shared.close(done)); }
     } finally {
       await new Promise(done => lock.close(done));

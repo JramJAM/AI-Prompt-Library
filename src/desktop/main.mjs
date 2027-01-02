@@ -179,6 +179,20 @@ else {
         nativeTheme.themeSource = mode;
       }
     });
+    ipcMain.handle('choose-library', async (event, mode) => {
+      if (!fromLibrary(event) || !['create', 'connect'].includes(mode)) throw new Error('Invalid request.');
+      const filters = [{ name: 'Shared library', extensions: ['json'] }];
+      if (mode === 'create') {
+        const result = await dialog.showSaveDialog(window, {
+          title: 'Choose a new shared file', defaultPath: 'Library.json', filters,
+        });
+        return result.canceled ? '' : result.filePath;
+      }
+      const result = await dialog.showOpenDialog(window, {
+        title: 'Connect to a shared library', properties: ['openFile'], filters,
+      });
+      return result.canceled ? '' : result.filePaths[0];
+    });
     ipcMain.handle('save-themes', async (event, files) => {
       if (!fromLibrary(event) || themeExport) throw new Error('Theme export unavailable.');
       try {

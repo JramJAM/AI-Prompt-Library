@@ -10,7 +10,8 @@ function isLibrary(value) {
 export async function requestLibrary({ revision, command, shutdown = false } = {}) {
   const post = command !== undefined || shutdown;
   let url = shutdown ? '/api/shutdown' : '/api/library';
-  if (!post && Number.isSafeInteger(revision)) url += '?revision=' + revision;
+  const conditional = Number.isSafeInteger(revision) || /^[a-f0-9]{64}$/.test(revision);
+  if (!post && conditional) url += '?revision=' + revision;
   const options = { signal: AbortSignal.timeout?.(post ? 60000 : 15000), cache: 'no-store' };
   if (post) {
     options.method = 'POST';
@@ -26,9 +27,9 @@ export async function requestLibrary({ revision, command, shutdown = false } = {
       : 'Could not reach the library. Check that the app is running and try again.');
   }
   if (response.status === 409 && isLibrary(body?.library)) return { conflict: true, library: body.library, error: body.error };
-  if (!response.ok) throw new Error(body?.error || 'The library is unavailable. Try again.');
+  if (!response.ok) throw Object.assign(new Error(body?.error || 'The library is unavailable. Try again.'), { sharingId: body?.sharingId });
   if (shutdown && body?.stopping === true) return body;
-  if (!post && Number.isSafeInteger(revision) && body?.unchanged === true) return body;
+  if (!post && conditional && body?.unchanged === true) return body;
   if (shutdown || !isLibrary(post ? body?.library : body)) {
     throw new Error('Unexpected response. Check that you opened the right library.');
   }

@@ -359,6 +359,8 @@ h1, h2, h3, p { margin: 0; }
 .editor-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .form-fields { display: grid; gap: 15px; }
+.shared-path { grid-template-columns: minmax(0, 1fr) auto; align-items: end; margin-top: 15px; }
+#conflict-dialog .version-text { max-height: 42vh; overflow: auto; }
 .editor-fields { grid-template-columns: repeat(auto-fit, minmax(clamp(40%, 9rem, 100%), 1fr)); margin-bottom: 20px; }
 .full-field { grid-column: 1/-1; }
 .field { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; color: var(--body); font-size: .875rem; font-weight: 610; }
@@ -706,6 +708,8 @@ body:has(> #documents:not([hidden])) { grid-template-rows: auto auto minmax(0, 1
 #documents > button, .document .icon-button { color: inherit; }
 #documents button:hover { background: var(--hover); color: var(--text); }
 #documents :focus-visible { outline-offset: -3px; }
+#shared-status { margin-inline-start: auto; flex: none; }
+#shared-status[data-error] { color: var(--danger); }
 #library-toggle { flex: none; padding-inline: .5rem; }
 .document { flex: none; border-inline: 1px solid transparent; padding-right: .4rem; }
 .document-title { border: none; background: transparent; color: inherit; gap: .55rem; padding: .8rem .3rem .8rem 1rem; font-size: .9rem; }

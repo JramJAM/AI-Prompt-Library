@@ -6,9 +6,9 @@ import { catalog, themeFile } from './themes.mjs';
 import { checkLicense, checkMainWindow } from './license.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, access, mkdir, writeFile, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, rename, access, mkdir, writeFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { copyApp } from './backend-fixture.mjs';
+import { copyApp, isolate } from './backend-fixture.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -957,6 +957,105 @@ async function exercise(page, browser, client) {
   return first.id;
 }
 
+async function checkSharing(page, mode, client) {
+  const { dir, cleanup } = await isolate('JAM live library ');
+  const path = join(dir, 'Garden team.json');
+  const previous = process.env.PROMPT_LIBRARY_DATA;
+  let peer;
+  try {
+    process.env.PROMPT_LIBRARY_DATA = join(dir, 'peer');
+    peer = await import('../src/store.mjs?peer=' + mode);
+    const read = async () => (await peer.libraryRequest()).body;
+    const write = async (action, id, values) => {
+      const { revision, shared } = await read();
+      const { status, body } = await peer.libraryRequest({ action, id, values, revision, shared });
+      assert.equal(status, 200, body.error);
+      return body;
+    };
+    const submit = '#form-dialog [type=submit]';
+    const save = '#prompt-editor [type=submit]';
+    await page.waitForSelector('[data-action=edit-prompt]');
+    await page.click('#library-toggle');
+    await page.click('#library-more');
+    await page.click('#sharing');
+    await page.check('[name=mode][value=create]');
+    if (mode === 'desktop') {
+      await client.evaluate(({ dialog }, filePath) => {
+        globalThis.originalSave = dialog.showSaveDialog;
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+      }, path);
+      try {
+        await page.click('[data-action=browse-share]');
+        await page.waitForFunction(path => document.querySelector('[name=path]').value === path, path);
+      } finally {
+        await client.evaluate(({ dialog }) => { dialog.showSaveDialog = globalThis.originalSave; });
+      }
+    } else await page.fill('[name=path]', path);
+    await page.click(submit);
+    await page.waitForSelector('#shared-status');
+    await write('sharing', null, { mode: 'connect', path });
+    const id = await page.getAttribute('.document.current .document-title', 'data-id');
+    const update = async (title, text) => {
+      const p = (await read()).prompts.find(item => item.id === id);
+      await write('savePrompt', id, { title, prompt: text, template: p.template.at(-1).text,
+        folderId: p.folderId, categoryId: p.categoryId });
+    };
+    await update('Shared garden', 'First draft');
+    await page.waitForSelector('.detail-title:has-text("Shared garden")');
+    await page.click('[data-action=edit-prompt]');
+    await page.fill('.text-editor', 'New flowers');
+    await update('Garden renamed', 'First draft');
+    await page.click(save);
+    await page.waitForSelector('.detail-title:has-text("Garden renamed")');
+    assert.equal((await read()).prompts.find(p => p.id === id).prompt.at(-1).text, 'New flowers');
+
+    await page.click('[data-action=edit-prompt]');
+    await page.fill('.text-editor', 'Local flowers');
+    await update('Garden renamed', 'Remote herbs');
+    await page.click(save);
+    await page.click('#conflict-dialog [value=cancel]');
+    assert.equal(await page.inputValue('.text-editor'), 'Local flowers');
+    await page.click(save);
+    await page.click('#conflict-dialog [value=copy]');
+    await page.waitForSelector('[data-action=edit-prompt]');
+    const prompts = (await read()).prompts;
+    assert.equal(prompts.find(p => p.id === id).prompt.at(-1).text, 'Remote herbs');
+    assert.ok(prompts.some(p => p.id !== id && p.prompt.at(-1).text === 'Local flowers'));
+
+    const story = await write('createStory', null, { title: 'A garden tour' });
+    await write('addStep', story.id, { text: 'At the gate' });
+    await page.reload();
+    await page.waitForSelector('#shared-status');
+    await page.click('#mode-switch');
+    await page.click('[data-action=edit-step]');
+    await page.fill('#form-dialog [name=text]', 'Through the gate');
+    await write('deleteStory', story.id);
+    await page.click(submit);
+    await page.click('#conflict-dialog [value=copy]');
+    await page.waitForSelector('.story-step .version-text:has-text("Through the gate")');
+    const stories = (await read()).stories;
+    assert.equal(stories.length, 1);
+    assert.notEqual(stories[0].id, story.id);
+
+    await rename(path, path + '.offline');
+    await page.reload();
+    await page.waitForSelector('#shared-status[data-error]');
+    await rename(path + '.offline', path);
+    await page.waitForSelector('#shared-status:not([data-error])');
+    await page.click('#shared-status');
+    await page.click(submit);
+    await page.waitForSelector('#shared-status', { state: 'hidden' });
+    await page.waitForSelector('[data-action=edit-prompt]');
+    assert.equal((await read()).prompts.length, 7);
+    await page.reload();
+    console.log('Shared file, auto-refresh, merge, conflicts and reconnect passed.');
+  } finally {
+    if (previous === undefined) delete process.env.PROMPT_LIBRARY_DATA;
+    else process.env.PROMPT_LIBRARY_DATA = previous;
+    try { await peer?.closeLibrary(); } finally { await cleanup(); }
+  }
+}
+
 async function run(mode) {
   const browser = mode === 'browser';
   const dir = await mkdtemp(join(tmpdir(), 'JAM UI café '));
@@ -1029,6 +1128,7 @@ async function run(mode) {
       address = 'http://127.0.0.1:' + String(port).trim();
     }
     await launch();
+    await checkSharing(page, mode, client);
     await page.waitForSelector('#themes-button:enabled');
     await openPicker(page);
     assert.ok(await page.isChecked('.system-card input'));

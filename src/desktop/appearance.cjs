@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktopAppearance', {
   setTheme: mode => ipcRenderer.send('set-theme', mode),
+  chooseLibrary: mode => ipcRenderer.invoke('choose-library', mode),
   saveThemes: files => ipcRenderer.invoke('save-themes', files),
 });
 

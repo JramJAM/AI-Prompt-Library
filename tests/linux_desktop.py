@@ -14,7 +14,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = Path(os.environ.get('JAM_TEST_APP', ROOT / 'src')).resolve()
-BUNDLED = json.loads((ROOT / 'src' / 'assets' / 'JAM Themes.json.in').read_text())
+BUNDLED = json.loads(subprocess.check_output([
+    'node', '--input-type=module', '-e',
+    "import { pairedCatalog } from './tests/themes.mjs'; console.log(JSON.stringify(pairedCatalog))"
+], cwd=ROOT, text=True))
 # Split Strawberry between the two sources to exercise cross-file pairing and every export path.
 DEFAULTS = BUNDLED['themes'][:1] + BUNDLED['themes'][2:]
 PERSONAL_DARK = BUNDLED['themes'][1]
@@ -39,11 +42,13 @@ function type(selector, text) {
   input.dispatchEvent(new Event('input', { bubbles:true }));
 }
 await wait(() => get('.prompt-card') && get('#themes-button:enabled'), 'startup');
-if (get('#library-toggle').getAttribute('aria-expanded') === 'false') click('#library-toggle');
+const libraryOpen = get('#library-toggle').getAttribute('aria-expanded') === 'true';
+if (!libraryOpen) click('#library-toggle');
 const toggle = '#server-toggle';
 const ready = label => wait(() => get(toggle).textContent === label && !get(toggle).disabled, label);
 """
 EDIT = """
+if (libraryOpen) throw Error("Library should start closed");
 if (location.protocol !== 'library:' || !window.isSecureContext) throw Error('offline origin');
 if ((await fetch('/data/library.json')).status !== 404) throw Error('private asset');
 if ((await fetch('/api/server/start', {method:'POST'})).status !== 403) throw Error('start header');
@@ -174,6 +179,7 @@ if (document.documentElement.dataset.customTheme !== 'test-gold') throw Error('c
 return 'ok';
 """
 RECONNECT = """
+if (!libraryOpen) throw Error("Library did not reopen");
 await ready('Stop Server');
 if (window.open(location.href, 'jam-library-sidebar')) throw Error('unexpected popup URL');
 const stray = window.open('', 'unexpected');
@@ -207,9 +213,11 @@ const popup = button.ownerDocument.defaultView;
 popup.document.querySelector('#library-more').click();
 button.click();
 await wait(() => popup.closed && button.ownerDocument === document, 'dock button');
+click('#library-toggle');
 return 'ok';
 """
 REOPEN = """
+if (libraryOpen) throw Error("Library did not stay closed");
 for (const label of ['Stop Server', 'Start Server', 'Stop Server']) {
   await ready(label);
   click(toggle);

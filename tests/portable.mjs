@@ -118,7 +118,7 @@ async function launch(path) {
   assert.ok(bounds.width > 0 && bounds.height > 0);
 }
 
-async function inspect(path, runtime, callback, port = 0) {
+async function inspect(path, runtime, callback, { port = 0, libraryVisible } = {}) {
   const desktop = join(appPath(path), 'desktop');
   const client = await _electron.launch({ executablePath: runtime, args: [desktop],
     env: { ...env, PROMPT_LIBRARY_DATA: dataPath(path), PROMPT_LIBRARY_PORT: String(port) }, timeout: 20000 });
@@ -127,6 +127,10 @@ async function inspect(path, runtime, callback, port = 0) {
     const page = await client.firstWindow({ timeout: 15000 });
     page.setDefaultTimeout(10000);
     await page.waitForSelector('.prompt-card', { state: 'attached' });
+    if (libraryVisible !== undefined) {
+      assert.equal(await page.getAttribute('#library-toggle', 'aria-expanded'), String(libraryVisible));
+      assert.equal(await page.locator('.prompt-card').first().isVisible(), libraryVisible);
+    }
     if (await page.locator('#library-toggle[aria-expanded=false]').isVisible()) await page.click('#library-toggle');
     await page.waitForSelector('.prompt-card');
     await callback(page);
@@ -190,7 +194,7 @@ async function browserLaunch(path, previous, bundled = false) {
       const runtime = join(folder, 'desktop', 'runtime', 'electron.exe');
       const stop = page => page.getByRole('button', { name: 'Stop Server', exact: true });
       const start = page => page.getByRole('button', { name: 'Start Server', exact: true });
-      await inspect(path, runtime, page => stop(page).waitFor(), port);
+      await inspect(path, runtime, page => stop(page).waitFor(), { port });
       assert.ok(await ours(), 'Closing the desktop must leave a standalone server running');
       await inspect(path, runtime, async page => {
         await stop(page).click();
@@ -199,14 +203,14 @@ async function browserLaunch(path, previous, bundled = false) {
         await start(page).click();
         await stop(page).waitFor();
         assert.ok(await ours());
-      }, port);
+      }, { port });
       assert.ok(await ours(), 'The desktop-started server must survive window and app exit');
       assert.deepEqual(await (await fetch(api + 'library')).json(), JSON.parse(previous));
       await inspect(path, runtime, async page => {
         await stop(page).click();
         await start(page).waitFor();
         assert.equal(await ours(), false);
-      }, port);
+      }, { port });
     }
   } finally {
     try {
@@ -262,8 +266,9 @@ try {
   assert.deepEqual((await readdir(fresh)).sort(), ['JAM Prompt Library Server.bat', 'JAM Prompt Library.exe', 'app']);
   await assert.rejects(access(dataPath(fresh)), { code: 'ENOENT' });
   const manual = await readFile(join(fresh, 'app', 'README.md'), 'utf8');
-  const bundled = await readFile(join(root, 'src', 'assets', 'JAM Themes.json.in'));
-  assert.deepEqual(await readFile(join(fresh, 'app', 'assets', 'JAM Themes.json')), bundled);
+  for (const name of ['JAM Themes.json', 'JAM Themes.json.in']) {
+    await assert.rejects(access(join(appPath(fresh), 'assets', name)), { code: 'ENOENT' });
+  }
   assert.deepEqual(await readFile(join(fresh, 'app', 'LICENSE')), await readFile(join(root, 'LICENSE')));
   if (reviewed) assert.ok(manual.includes('https://github.com/JramJAM/Prompt-Library/archive/' + reviewed + '.zip'));
   for (const [, image] of manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) {
@@ -287,19 +292,21 @@ try {
   const runtime = join(moved, 'app', 'desktop', 'runtime', 'electron.exe');
   await inspect(moved, runtime, async page => {
     await page.click('#themes-button');
-    await checkPicker(page, JSON.parse(bundled).themes);
-    await page.click('#close-themes');
-    const jam = join(appPath(moved), 'assets', 'JAM Themes.json');
-    const aside = join(dir, 'removed-defaults.json');
-    await rename(jam, aside);
-    await page.click('#themes-button');
     await checkPicker(page, []);
     assert.ok(await page.isChecked('.system-card input'));
     await page.click('#close-themes');
-    await assert.rejects(access(jam), { code: 'ENOENT' });
+    await assert.rejects(access(join(appPath(moved), 'assets', 'JAM Themes.json')), { code: 'ENOENT' });
     await assert.rejects(access(join(dataPath(moved), 'User Themes.json')), { code: 'ENOENT' });
-    await rename(aside, jam);
-  });
+  }, { libraryVisible: false });
+  await inspect(moved, runtime, async page => {
+    await page.click('#library-toggle');
+    await page.waitForSelector('.prompt-card', { state: 'hidden' });
+  }, { libraryVisible: true });
+  await inspect(moved, runtime, async page => {
+    assert.equal(await page.getAttribute('html', 'data-custom-theme'), null);
+    assert.equal(await page.getAttribute('html', 'data-theme'), null);
+  }, { libraryVisible: false });
+  console.log('System Default without a catalog and both Library states across restarts passed.');
   const oldSettings = page => page.evaluate(() => [
     localStorage.getItem('prompt-library.appearance'), localStorage.getItem('prompt-library.themes'),
   ]);
@@ -347,9 +354,7 @@ try {
     assert.deepEqual(await oldSettings(page), previousSettings);
     assert.equal(await page.getAttribute('html', 'data-custom-theme'), currentFormat ? theme : null);
     assert.equal(await page.isChecked('.system-card input'), !currentFormat);
-    const expected = JSON.parse(bundled).themes;
-    if (currentFormat) expected.push(...catalog.themes);
-    await checkPicker(page, expected);
+    await checkPicker(page, currentFormat ? catalog.themes : []);
     if (!currentFormat) await assert.rejects(access(join(dataPath(moved), 'User Themes.json')), { code: 'ENOENT' });
     await page.click('#close-themes');
     assert.equal(await page.textContent('.prompt-text'), 'Synthetic upgrade check');

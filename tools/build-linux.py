@@ -22,7 +22,7 @@ FILES = [
     'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
     'app/public/index.html', 'app/public/style.css', 'app/public/icon.svg', 'app/public/app.js',
     'app/public/appearance.js', 'app/public/context-menu.js', 'app/public/drafts.js',
-    'app/public/palette.js', 'app/assets/JAM Themes.json',
+    'app/public/palette.js',
     'app/public/icons.js', 'app/public/license.js', 'app/public/requests.js', 'app/public/sidebar-window.js', 'app/public/text.js',
 ]
 
@@ -37,8 +37,6 @@ def sources(head):
             raise SystemExit('Use the builder and full commit ID from the checked out, reviewed revision.')
 
     def read(name):
-        if name == 'app/assets/JAM Themes.json':
-            name += '.in'
         if name.startswith('app/'):
             name = 'src/' + name[4:]
         if head:

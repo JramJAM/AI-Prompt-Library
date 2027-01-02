@@ -1,19 +1,18 @@
 // SPDX-FileCopyrightText: 2026 JramJAM
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import '../src/public/palette.js';
-import { catalog } from './themes.mjs';
+import { catalog, pairedCatalog } from './themes.mjs';
 
 const p = globalThis.JamPalette;
-const defaults = p.parse(await readFile(new URL('../src/assets/JAM Themes.json.in', import.meta.url), 'utf8'));
+const defaults = p.parse(JSON.stringify(pairedCatalog));
 const sample = () => structuredClone(catalog.themes[0]);
 const read = data => p.parse(JSON.stringify(data));
 const reopen = data => p.parse(p.stringify(data));
 const source = 'https://github.com/JramJAM';
 
-test('fresh picker offers every default once, in file order, with reciprocal links and 40 valid roles', () => {
+test('optional collection offers every theme once, in file order, with reciprocal links and 40 valid roles', () => {
   const installed = p.combine(defaults, { themes: [] });
   assert.deepEqual(installed.themes, defaults.themes);
   assert.equal(p.roles.length, 40);

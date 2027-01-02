@@ -107,7 +107,7 @@ class Launcher(unittest.TestCase):
         expected = {
             NAME, 'app/LICENSE', 'app/README.md', 'app/linux/desktop.py', 'app/linux/bridge.mjs',
             'app/linux/' + APP_ID + '.svg', 'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs',
-            'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs', 'app/assets/JAM Themes.json',
+            'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
             *('app/public/' + x for x in json.loads(assets)),
             *('app/' + image for image in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', (ROOT / 'README.md').read_text())),
         }
@@ -120,8 +120,6 @@ class Launcher(unittest.TestCase):
                 self.assertEqual(member.mode, 0o755 if name == NAME else 0o644)
                 if name != 'app/README.md':
                     source = name[4:] if name == 'app/LICENSE' or name.startswith('app/docs/') else name.replace('app/', 'src/', 1)
-                    if name == 'app/assets/JAM Themes.json':
-                        source += '.in'
                     self.assertEqual(archive.extractfile(member).read(), (ROOT / source).read_bytes())
             archive.extractall(self.home, filter='data')
         package = self.home / 'JAM Prompt Library'
@@ -161,12 +159,11 @@ class Launcher(unittest.TestCase):
         # Seed the old default path, then reopen it using the isolated XDG defaults.
         self.env['PROMPT_LIBRARY_DATA'] = str(self.home / 'share/jam-ai-prompt-library')
         filename = 'app/assets/JAM Themes.json'
-        bundled = (package / filename).read_bytes()
+        self.assertFalse((package / filename).exists())
         personal = self.home / 'share/jam-ai-prompt-library/User Themes.json'
         for revision in [0, 1]:
             if revision == 1:
                 del self.env['PROMPT_LIBRARY_DATA']
-                (package / filename).unlink()
             launcher = package / NAME
             self.command(launcher, '--browser')
             url = (self.home / 'url').read_text().strip()
@@ -193,8 +190,7 @@ class Launcher(unittest.TestCase):
                 request('/assets/User%20Themes.json', status=404)
                 themes = request('/api/themes')
                 if revision == 0:
-                    defaults = json.loads(bundled)
-                    self.assertEqual(json.loads(themes['defaults']['text']), defaults)
+                    self.assertIsNone(themes['defaults']['text'])
                     self.assertIsNone(themes['personal']['text'])
                     self.assertFalse(personal.exists())
                     fixture = (ROOT / 'tests/themes.mjs').as_uri()
@@ -206,7 +202,7 @@ class Launcher(unittest.TestCase):
                         'action': 'add', 'text': json.dumps({'themes': [sample]}),
                         'revisions': {key: value['revision'] for key, value in themes.items()},
                     })
-                    self.assertEqual((package / filename).read_bytes(), bundled)
+                    self.assertFalse((package / filename).exists())
                     document = json.loads(personal.read_bytes())
                     self.assertEqual([item['id'] for item in document['themes']], [sample['id']])
                     self.assertEqual(document['Source'], 'https://github.com/JramJAM')

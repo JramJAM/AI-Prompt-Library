@@ -26,7 +26,6 @@ function source(name) {
 const originals = ['app/' + server, 'README.md', 'LICENSE', 'app/ThirdParty.md', 'Start JAM Prompt Library.cmd', 'app/Start JAM Prompt Library.ps1',
   'app/server.mjs', 'app/http-server.mjs', 'app/server-control.mjs', 'app/assets.mjs', 'app/library.mjs', 'app/store.mjs', 'app/storage-worker.mjs',
   'app/desktop/package.json', 'app/desktop/appearance.cjs', 'app/desktop/main.mjs', 'app/desktop/window-state.mjs',
-  'app/assets/JAM Themes.json',
   ...Array.from(assets.values(), ([name]) => 'app/public/' + name)];
 const manual = readFileSync(join(root, 'README.md'), 'utf8');
 const images = Array.from(manual.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g), match => match[1]);
@@ -35,9 +34,7 @@ test('the editable JAM file lives outside the public asset map', () => {
   assert.equal(assets.has('/assets/JAM%20Themes.json'), false);
   assert.equal(assets.get('/palette.js')?.[0], 'palette.js');
   assert.equal(jamFile, source('app/assets/JAM Themes.json'));
-  const catalog = JSON.parse(readFileSync(jamFile));
-  assert.equal(catalog.Source, 'https://github.com/JramJAM');
-  assert.ok(Array.isArray(catalog.themes));
+  assert.ok(!originals.includes('app/assets/JAM Themes.json'));
 });
 
 test('Windows ZIP manifest covers the shared assets, desktop and browser entry points', () => {

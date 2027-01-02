@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-MIT-Commons-Clause-1.0
 // Run with Playwright in a fresh profile against a private server.
 import assert from 'node:assert/strict';
-import { catalog, themeFile } from './themes.mjs';
+import { catalog, themeFile, pairedCatalog as bundled } from './themes.mjs';
 import { checkLicense, checkMainWindow } from './license.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -17,8 +17,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const { chromium, _electron } = createRequire(import.meta.url)('playwright');
 const root = resolve(import.meta.dirname, '..');
 const app = join(root, 'src');
-const originalBundle = await readFile(join(app, 'assets', 'JAM Themes.json.in'), 'utf8');
-const bundled = JSON.parse(originalBundle);
+const originalBundle = JSON.stringify(bundled);
 const pairCount = bundled.themes.length / 2;
 const managerIds = themes => [...themes].sort((a, b) =>
   a.name.localeCompare(b.name) || b.appearance.localeCompare(a.appearance)).map(t => t.id);
@@ -1153,7 +1152,17 @@ async function run(mode) {
       address = 'http://127.0.0.1:' + String(port).trim();
     }
     await launch();
+    await page.waitForSelector('#library-toggle[aria-expanded=false]');
     await checkSharing(page, mode, client);
+    await page.waitForSelector('.document-title');
+    for (const open of [true, false]) {
+      if (await page.isVisible('.collection') !== open) await page.click('#library-toggle');
+      await restart();
+      await page.waitForSelector('.document-title');
+      assert.equal(await page.getAttribute('#library-toggle', 'aria-expanded'), String(open));
+      assert.equal(await page.isVisible('.collection'), open);
+    }
+    console.log('Library reopened and stayed closed across separate restarts.');
     await page.waitForSelector('#themes-button:enabled');
     await openPicker(page);
     assert.ok(await page.isChecked('.system-card input'));

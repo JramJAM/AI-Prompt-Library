@@ -62,6 +62,7 @@ for (const element of document.querySelectorAll('[data-icon]')) {
 }
 
 search.title = /Mac/i.test(navigator.platform) ? 'Search (⌘ K)' : 'Search (Ctrl+K)';
+const libraryVisibleKey = 'prompt-library.sidebar-visible';
 const sidebarPositionKey = 'prompt-library.sidebar-position';
 const sidebarPositionButton = $('#sidebar-position');
 
@@ -371,6 +372,11 @@ function positionSearch() {
 
 function showLibrary(show) {
   if (collection.ownerDocument !== document) return;
+  // Narrow windows use list/detail navigation, independent of the desktop index.
+  if (!storyMode && wide.matches && libraryToggle.getAttribute('aria-expanded') !== String(show)) {
+    try { localStorage.setItem(libraryVisibleKey, String(show)); }
+    catch { notify('Could not save Library visibility.', true); }
+  }
   workspace.classList.toggle(storyMode ? 'outline-hidden' : 'library-hidden', !show);
   libraryToggle.setAttribute('aria-expanded', String(show));
   if (!show) closeSidebar();
@@ -427,7 +433,14 @@ libraryToggle.addEventListener('click', () => {
 });
 $('#new-document').addEventListener('click', () => $('#new-prompt').click());
 search.addEventListener('focus', () => { showLibrary(true); checkShared(); });
+function restoreLibraryVisibility() {
+  const show = savedPreference(libraryVisibleKey) === 'true';
+  workspace.classList.toggle('library-hidden', !show);
+  if (!storyMode) libraryToggle.setAttribute('aria-expanded', String(show));
+}
+restoreLibraryVisibility();
 wide.addEventListener('change', () => {
+  if (wide.matches) restoreLibraryVisibility();
   positionSearch();
   updateFillVisibility();
 });

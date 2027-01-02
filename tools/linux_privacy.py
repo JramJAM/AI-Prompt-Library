@@ -12,6 +12,12 @@ import unicodedata
 SEED = "0b312e965ead1fd54669d1ca18ef1d4a9a2e334d"
 # A binary file cannot be cleared on the strength of a text scan alone.
 IMAGES = {
+    "docs/screenshots/conflict.png": {
+        "906436e3e382c92543c592d35d0f417690cc2d7d",
+    },
+    "docs/screenshots/sharing.png": {
+        "23188ef58e2bf360789355488d77a2000cc5fac6",
+    },
     "docs/screenshots/fill.png": {
         "0b643aec35583caac1eae34d22e10f6449ac1ffe",
         "dc3ce966abdcbe94f5c552f8acaab2265e7d9e38",
@@ -41,11 +47,13 @@ IMAGES = {
         "b776c9d19d98d9d6128f9a148b7b001a15cb2eb7",
     },
     "docs/screenshots/theme-manager.png": {
+        "2140e91729d8d045acae91cd07445dabbd7d5bd3",
         "3c3251ea9761879a260c2cb5771fe50c4e9197c5",
         "3d10fa0ea27a9b28625c1c85571ead5b72f67732",
         "bb2fc11627c51683cf7eae9afa69ccd0198584ec",
     },
     "docs/screenshots/themes.png": {
+        "407810d6a6dd065f443ee4186f1c169867c6838a",
         "bd61ab4136d54401c9f442d70c28cf6bc85ad9ce",
         "35a36ecbae776817cf5de79a5909b3e1256173ad",
         "c1b2bc84575b7c77ddaec29c7d6726c6ea3f298b",

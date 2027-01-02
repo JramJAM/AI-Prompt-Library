@@ -61,7 +61,7 @@ For the owner's linked Linux checkout, run these steps automatically on authoriz
 Linux privacy policy (one JSON line for the owner helper)
 
 ```json
-{"repository":"Prompt-Library","id":1492994681,"branch":"main","scanner":"tools/linux_privacy.py","sha256":"3b175ad730f7f661a95d2c47a004824366762700f8a4a05504218641edb293b4","mode":"range"}
+{"repository":"Prompt-Library","id":1492994681,"branch":"main","scanner":"tools/linux_privacy.py","sha256":"24217e0eb778294f5ec2828bbe291d66f67e94119cf93790cc456369e5483f4f","mode":"range"}
 ```
 
 Set `helper="${CODEX_HOME:-$HOME/.codex}/shared/project_sync.py"`. Before first use or a policy change, independently verify the destination, scanner, mode and SHA-256 against reviewed history. During migration compare with the previous trusted pin. After review run `python3 -I -B "$helper" --approve-policy DIGEST` with the SHA-256 of the exact JSON line without its newline. Never approve based solely on checkout contents. Keep approvals outside this repository on each computer. Changes to this scanner require an updated policy here and a fresh local review. Preserve existing hooks throughout migration.

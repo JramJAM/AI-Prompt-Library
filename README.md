@@ -4,7 +4,7 @@
 
 JAM Prompt Library keeps the instructions you reuse in AI chats on your computer. Save a prompt once, leave blanks for the details that change and fill them in each time you copy it. You can also compare earlier drafts or put several prompts in order with **Story Mode**.
 
-The library works offline. You decide what to paste into a chat and when to send it. Your entries stay on this computer unless you share them or [move a backup](#back-up-or-move-your-library).
+Your library starts on this computer and works offline. You decide what to paste into a chat and when to send it. To work on more than one computer, you can [share a single library file](#share-a-library-file) or [move a backup](#back-up-or-move-your-library).
 
 New here? [Check the requirements](#system-requirements) and [install the app](#installation) first. Already have a library? [Follow the upgrade steps](#upgrade-without-losing-your-library) before opening a new copy.
 
@@ -57,6 +57,8 @@ Right-click a prompt or folder for more options. With the keyboard, focus the it
 
 ### Give the editor more room
 
+On a wide screen, choose **Library** beside the tabs to show or hide the list. It starts closed. When you reopen the same desktop or browser profile, the list returns to the state you left it in. Each profile remembers this separately, even when several computers share a library.
+
 Open **Library actions** and choose **Move sidebars left** to switch sides. Choose **Pop out sidebar** to move the library index into a separate window. You can search, browse folders or follow a story outline there while the main window shows the selected text. If a dialog is open in the main window, finish it before using the index again. Close the separate window or choose **Dock sidebar** from its menu to bring the list back.
 
 If your browser blocks the new window, allow pop-ups for the library address. On a narrow screen, use **Library navigation** to return to the list.
@@ -104,7 +106,7 @@ A new profile starts with **System Default**, which follows your device as it sw
 
 ### Preview and choose a theme
 
-Open **Color themes** with the palette button. The starting JAM collection from Theme Builder has **13 themes**, each with a light and dark version.
+Open **Color themes** with the palette button. A fresh installation offers **System Default**. To see cards like the ones below, [add your own themes](#add-export-or-remove-themes). The examples in these pictures are imported samples.
 
 1. Click the sun or moon on a card to preview its other version. The small **Travel journal** example shows how the search box, selected prompt and **Copy** button will look. Your library stays the same.
 2. Click the card itself to apply the version on display. A theme with only one version shows its mode without a preview switch.
@@ -120,9 +122,9 @@ Choose **Color themes → Add/remove themes**. Light and dark versions appear on
 
 Choose **Add themes…** and select one or more Theme Builder JSON files. You can add individual themes or collections. Select **Close** to return to the cards and apply a theme.
 
-Two files supply the colors on both Windows and Linux.
+Theme files stay on the computer even when you share a library.
 
-- **Installed themes** come from `app/assets/JAM Themes.json` inside the extracted application folder. Replacing this file replaces the entire set of defaults. Close and reopen **Color themes** to see the new set.
+- **Installed themes** can come from an optional `app/assets/JAM Themes.json` inside the extracted application folder. This download leaves it out. If you supply one, reopen **Color themes** to see the change.
 - **Personal themes** go into `User Themes.json` in the [library folder](#i-see-the-six-examples-instead-of-my-prompts). The app creates it on the first import that adds a theme. Personal themes still work if the installed file changes or disappears.
 
 Themes can share a name. If a personal theme has the same ID as an installed theme, even with different capitalization, the personal one appears. Importing an unchanged default or an ID already in your personal file skips that entry.
@@ -141,6 +143,37 @@ For several themes, check their rows and choose **Export selected…**. Each lin
 To remove one version, choose **Remove…** beside it. For several, check their rows and choose **Remove selected**. Review the confirmation and choose **Remove**. **Removal edits the file shown on each row.** Removing a personal override reveals the matching installed theme. Removing the active version restores **System Default**.
 
 The desktop and browser use the same files for the same installation and library. Each profile remembers its own choice and zoom. Use **Export whole collection…** to save a separate backup of the visible themes before removing any.
+
+### Share a library file
+
+Use this option to work on the same prompts and stories from two computers. Each computer runs the app and saves directly to one JSON file. You can also use a file on a local drive. For a one-time transfer, [export a backup](#back-up-or-move-your-library).
+
+**Choose a trusted folder.** Anyone with read access can see your prompts, earlier versions, stories and Trash. Give each computer permission to read, create, replace and remove files in that folder. Use a drive that supports exclusive file creation and atomic renames so only one app can save at a time and readers see complete files. Avoid cloud sync folders that keep separate copies on each computer.
+
+1. On the computer with the library you want to share, finish editing and [export a backup](#back-up-or-move-your-library).
+2. Open **Prompt Mode → Library → Library actions** (**…** beside **New**) and choose **Shared library**.
+3. Select **Create from this library**. Choose **Browse…** and give the file a new name outside the app’s data folder. Select **Create and connect**. If you already have a shared file, skip creation and connect to it instead.
+4. On the second computer, open **Shared library**, select **Connect to an existing file**, choose the same file and select **Connect**. The folder may have a different drive letter or mount point here. Connecting keeps this computer’s local entries separate.
+
+![Creating a shared library in a fictional Garden Club folder](docs/screenshots/sharing.png)
+
+On Linux, mount the network folder first. In a browser on the computer running the server, enter the full path instead of browsing. Manage the connection on that computer, even if you also use the app through a remote browser.
+
+**Shared** beside the tabs means changes go to the shared file. The app checks it when you reopen or return to the app, browse the library or start an edit. It leaves the file alone while idle and keeps your draft in place while you type. Each save checks the latest file again. Imports, deletions and moves affect everyone using that file. Themes, drafts and display preferences stay local.
+
+To return to your previous library, finish any edit and choose **Shared → Disconnect**. Both files stay in place. To bring shared changes back to your local library, export the shared library before disconnecting, then import that backup with **Merge with library**.
+
+#### If two people edit at once
+
+The app combines independent changes when it can. For example, you can change a prompt’s title while someone else edits its text. If you both change the same text, or one person deletes an item the other is editing, compare **Your edit** with **Shared version**.
+
+![Two edits to Garden notes, one about herbs and the other about flowers](docs/screenshots/conflict.png)
+
+- **Keep editing** returns to your draft.
+- **Save as a copy** keeps the shared version and saves your edit separately. For a story, the copy includes the scene sequence you started with.
+- **Discard my edit** drops your draft and shows the shared version. For actions such as deleting an item, you can cancel or use the shared version and review it before trying again.
+
+If you lose the connection, [restore access before saving](#the-shared-library-is-offline-or-busy). The app does not queue offline changes.
 
 ### Back up or move your library
 
@@ -173,7 +206,7 @@ If you already use Tailscale, you can use [Tailscale Serve](https://tailscale.co
 
 ## System Requirements
 
-You need an internet connection to download the app and any missing software. Keep the library on a local drive where you can save files.
+You need an internet connection to download the app and any missing software. Keep the app and its private data folder on a writable local drive. A shared JSON file can live on a [compatible network drive](#share-a-library-file).
 
 | System | Desktop app | Browser mode |
 | --- | --- | --- |
@@ -217,13 +250,21 @@ After installing the shortcut, look for **JAM Prompt Library** in the applicatio
 
 - **Windows on the same PC** — Before opening the new copy, copy the entire old `app\data` folder (called `App\data` in some versions) into the new `app` folder. You should now have `app\data\library.json`. This brings over the library and desktop profile. If the destination already has data, leave both folders intact and use **Import → Merge with library**.
 - **Linux under the same account** — Open the new copy to use your existing library. If you use a shortcut, run `./jam-prompt-library --install` from the new folder.
-- **Another computer** — [Transfer and import your export](#back-up-or-move-your-library). Keep each computer’s live library on its own drive.
+- **Another computer** — [Transfer and import your export](#back-up-or-move-your-library). To keep working on the same entries, [connect both computers to one shared file](#share-a-library-file).
 
-Check your prompts, versions, stories and settings before retiring the old copy. The app is now called **JAM Prompt Library**. It leaves older combined theme libraries untouched and ignores them. A previous custom selection returns to **System Default**. Standard light and dark choices still work. You can [import compatible theme files](#add-export-or-remove-themes) again.
+Check your prompts, versions, stories and settings before retiring the old copy. If you used a shared file, look for **Shared** beside the tabs. A new Windows installation folder has its own connection setting. Choose **Connect to an existing file** to reopen the same JSON file.
 
-Keep the new installation’s **JAM Themes.json** to get updated defaults. This can bring back installed themes you removed. Your **User Themes.json** travels with your library folder and stays separate from the new defaults. If you edited the installed file yourself, keep a backup before upgrading.
+Personal themes in `User Themes.json` stay with your local library folder. This version ships without the previous theme collection. If you want to keep colors from the old installation, use **Color themes → Add/remove themes → Export whole collection…** in the old app before upgrading. [Import the exported file](#add-export-or-remove-themes) in the new app. If a selected theme is unavailable, the app follows **System Default**.
 
 ## Troubleshooting
+
+### The shared library is offline or busy
+
+Keep any unfinished text somewhere private. Check the network connection, the folder permissions and the filename. Restore the drive or mount, then choose **Retry** if shown or return to the app. Check the saved entry before repeating a save that could not be confirmed. The app will not replace a missing or unreadable shared file with sample entries.
+
+If the file is damaged, close all copies of the app and stop all library servers before restoring a known good backup. Keep the damaged file for recovery. If you need your separate local library while the share is offline, choose **Shared · offline → Disconnect** after protecting your draft.
+
+If the file stays busy, another computer may be saving. Wait and try again. A crash can leave a small lock file such as `Prompts.json.lock` next to `Prompts.json`. **Only remove the lock after confirming that every app and server using that library has stopped on every computer.** Leave the JSON file in place.
 
 ### I see the six examples instead of my prompts
 
@@ -257,7 +298,7 @@ If you just upgraded, [check which theme files are in use](#upgrade-without-losi
 
 Each theme file must fit within **16 MiB**. Check that you can write to the file shown on the row and its folder. If the installed file is missing or damaged, you can still import and use personal themes. If both files are missing, the palette offers **System Default** and the toolbar still switches light and dark modes.
 
-To recover a damaged file, close the desktop and stop the server. Keep a private copy of the damaged file. Restore **User Themes.json** from your own backup or copy **JAM Themes.json** from a fresh download into `app/assets/`. Replacing the installed file restores all the defaults from that download.
+To recover a damaged file, close the desktop and stop the server. Keep a private copy of the damaged file. Restore the affected file from your own backup or import the themes again from a saved export.
 
 ### My backup is over 64 MB
 

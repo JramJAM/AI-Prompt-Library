@@ -458,6 +458,9 @@ async function configure(command, active) {
 
 async function routeLibrary(command, revision) {
   const active = readConnection();
+  // Local Trash maintenance must never open a network file while idle.
+  // Shared expiry runs on the next foreground read or locked mutation.
+  if (active && command === undefined && revision === 'maintenance') return reply(200, { unchanged: true });
   if (!active && command?.action !== 'sharing') return processRequest(command, revision);
   try {
     if (command?.action === 'sharing') return await configure(command, active);

@@ -1000,16 +1000,35 @@ async function checkSharing(page, mode, client) {
       await write('savePrompt', id, { title, prompt: text, template: p.template.at(-1).text,
         folderId: p.folderId, categoryId: p.categoryId });
     };
+    await page.evaluate(() => {
+      const request = window.fetch;
+      window.libraryReads = 0;
+      window.fetch = (url, options) => {
+        if (String(url).startsWith('/api/library') && !options?.method) window.libraryReads++;
+        return request(url, options);
+      };
+    });
+    const reads = () => page.evaluate(() => window.libraryReads);
     await update('Shared garden', 'First draft');
+    await delay(12_500);
+    assert.equal(await reads(), 0, 'no idle shared reads');
+    await page.click('#library-toggle');
     await page.waitForSelector('.detail-title:has-text("Shared garden")');
     await page.click('[data-action=edit-prompt]');
-    await page.fill('.text-editor', 'New flowers');
+    await page.waitForSelector('.text-editor');
+    const beforeTyping = await reads();
+    await page.fill('.text-editor', '');
+    await page.locator('.text-editor').pressSequentially('New flowers');
+    assert.equal(await reads(), beforeTyping, 'typing does not poll');
     await update('Garden renamed', 'First draft');
     await page.click(save);
     await page.waitForSelector('.detail-title:has-text("Garden renamed")');
     assert.equal((await read()).prompts.find(p => p.id === id).prompt.at(-1).text, 'New flowers');
 
+    await update('Garden renamed', 'Latest flowers');
     await page.click('[data-action=edit-prompt]');
+    await page.waitForSelector('.text-editor');
+    assert.equal(await page.inputValue('.text-editor'), 'Latest flowers');
     await page.fill('.text-editor', 'Local flowers');
     await update('Garden renamed', 'Remote herbs');
     await page.click(save);
@@ -1027,7 +1046,12 @@ async function checkSharing(page, mode, client) {
     await page.reload();
     await page.waitForSelector('#shared-status');
     await page.click('#mode-switch');
+    await page.waitForSelector('[data-action=edit-step]');
+    const stepId = (await read()).stories[0].steps[0].id;
+    await write('editStep', story.id, { stepId, text: 'At the arch' });
     await page.click('[data-action=edit-step]');
+    await page.waitForSelector('#form-dialog [name=text]');
+    assert.equal(await page.inputValue('#form-dialog [name=text]'), 'At the arch');
     await page.fill('#form-dialog [name=text]', 'Through the gate');
     await write('deleteStory', story.id);
     await page.click(submit);
@@ -1041,6 +1065,7 @@ async function checkSharing(page, mode, client) {
     await page.reload();
     await page.waitForSelector('#shared-status[data-error]');
     await rename(path + '.offline', path);
+    await page.click('[data-action=retry]');
     await page.waitForSelector('#shared-status:not([data-error])');
     await page.click('#shared-status');
     await page.click(submit);
@@ -1048,7 +1073,7 @@ async function checkSharing(page, mode, client) {
     await page.waitForSelector('[data-action=edit-prompt]');
     assert.equal((await read()).prompts.length, 7);
     await page.reload();
-    console.log('Shared file, auto-refresh, merge, conflicts and reconnect passed.');
+    console.log('Shared file, idle silence, interaction refresh, merge, conflicts and reconnect passed.');
   } finally {
     if (previous === undefined) delete process.env.PROMPT_LIBRARY_DATA;
     else process.env.PROMPT_LIBRARY_DATA = previous;

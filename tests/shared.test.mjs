@@ -117,6 +117,7 @@ test('missing and corrupt shares block writes, recover on reconnect and permit o
   const edit = command(first, 'createStory', { title: 'Rain garden' });
   await rename(path, path + '.offline');
   const restarted = await open('first');
+  assert.deepEqual(await restarted(undefined, 'maintenance'), { status: 200, body: { unchanged: true } });
   for (const result of [await restarted(), await restarted(edit)]) {
     assert.ok(result.status >= 400);
     assert.equal(result.body.sharingId, first.shared.id);

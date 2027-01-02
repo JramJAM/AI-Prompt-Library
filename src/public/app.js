@@ -48,7 +48,7 @@ let sidebarOpener = null;
 let panelOpener = null;
 let searchSelection = null;
 let toastTimer;
-let refreshing = false;
+let refreshing;
 let refreshFailed = false;
 let browserStopped = false;
 let storyDirty = false;
@@ -426,7 +426,7 @@ libraryToggle.addEventListener('click', () => {
   if (show) (storyMode ? $('#collection-toggle') : search).focus();
 });
 $('#new-document').addEventListener('click', () => $('#new-prompt').click());
-search.addEventListener('focus', () => showLibrary(true));
+search.addEventListener('focus', () => { showLibrary(true); checkShared(); });
 wide.addEventListener('change', () => {
   positionSearch();
   updateFillVisibility();
@@ -531,8 +531,11 @@ function promptFields(prompt) {
     prompt: current(prompt), template: current(prompt, 'template') };
 }
 
-function startEdit(isNew, duplicate = false, location = view) {
+async function startEdit(isNew, duplicate = false, location = view, recovering = false) {
   if (!discardDraft()) return;
+  if (!recovering && library.shared && !await readyForAction()) return;
+  if (!recovering && ((location.kind === 'folder' && location.id && !byFolder.has(location.id)) ||
+      (location.kind === 'category' && !byCategory.has(location.id)))) return;
   searchSelection = null;
   const prompt = isNew ? null : library.prompts.find(item => item.id === selectedId);
   if (!isNew && !prompt) return;
@@ -898,9 +901,37 @@ function paused() {
   return saving || browserStopped || draft || formDialog.open || historyDialog.open || dragged || draggingStep;
 }
 
-async function refresh() {
-  if (refreshing || paused()) return;
-  refreshing = true;
+function refresh() {
+  if (paused()) return;
+  // A single gesture can focus the window, open the index and focus search.
+  refreshing ??= readLatest().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function checkShared() {
+  if (library?.shared || unavailableId) return refresh();
+}
+
+// Wait for the current file before populating an editor. Never retarget a
+// delayed click to the next selection if the original vanished during refresh.
+async function readyForAction() {
+  const source = library.shared.id;
+  const selected = storyMode ? storyId : selectedId;
+  const mode = storyMode;
+  // Navigation may have started a read before another device finished saving.
+  // An edit must see a snapshot requested after the edit gesture.
+  if (refreshing) await refreshing;
+  if (paused() || mode !== storyMode || source !== library.shared?.id) return false;
+  await refresh();
+  if (paused() || refreshFailed || mode !== storyMode) return false;
+  if (source !== library.shared?.id || selected !== (storyMode ? storyId : selectedId)) {
+    notify('The selection changed. Choose the item again.', true);
+    return false;
+  }
+  return true;
+}
+
+async function readLatest() {
   const previous = library;
   try {
     const next = await requestLibrary({ revision: library?.shared?.stamp ?? library?.revision });
@@ -927,8 +958,6 @@ async function refresh() {
     $('#collection-count').textContent = 'Library unavailable';
     $('#collection-count').setAttribute('aria-busy', 'false');
     detail.innerHTML = `<div class="blank-state" role="alert"><span class="blank-icon">${icon('alert')}</span><h2>Could not load the library</h2><p>${html(error.message)}</p>${button('Retry', 'retry', null)}</div>`;
-  } finally {
-    refreshing = false;
   }
 }
 
@@ -981,7 +1010,9 @@ function openForm({ title, content, submit, glyph, onSubmit, secondary = '', dan
   (form.querySelector('[autofocus]') ?? form.querySelector('[data-action="close-form"]')).focus();
 }
 
-function openCategory(id) {
+async function openCategory(id) {
+  if (library.shared && !await readyForAction()) return;
+  if (id && !byCategory.has(id)) return;
   const category = byCategory.get(id);
   openForm({
     title: category ? 'Edit category' : 'New category',
@@ -999,7 +1030,9 @@ function openCategory(id) {
   });
 }
 
-function openFolder(id, parentId = null) {
+async function openFolder(id, parentId = null) {
+  if (library.shared && !await readyForAction()) return;
+  if ((id && !byFolder.has(id)) || (parentId && !byFolder.has(parentId))) return;
   const folder = byFolder.get(id);
   const parent = folder ? folder.parentId : parentId;
   openForm({
@@ -1164,7 +1197,8 @@ function versionName(index, history) {
   return `Version ${index + 1}${label ? ` · ${label}` : ''}${index === history.length - 1 ? ' · Current' : ''}`;
 }
 
-function openHistory() {
+async function openHistory() {
+  if (library.shared && !await readyForAction()) return;
   if (collection.ownerDocument !== document) window.focus();
   const prompt = library.prompts.find(item => item.id === selectedId);
   if (!prompt) return;
@@ -1405,6 +1439,8 @@ async function togglePromptFlag(prompt, action) {
 async function activate(target) {
   const { action, kind, field } = target.dataset;
   const id = target.dataset.id || null;
+  if (library?.shared && ['copy-current', 'copy-range', 'copy-result', 'step-copy', 'fill-copy'].includes(action)
+      && !paused() && !await readyForAction()) return;
   const prompt = library?.prompts.find(item => item.id === selectedId);
   if (storyMode && target.closest('#detail, #story-controls')) {
     const story = library.stories.find(item => item.id === storyId);
@@ -1433,7 +1469,7 @@ async function activate(target) {
     }
     const forms = { 'add-step': 'addStep', 'edit-step': 'editStep', 'delete-step': 'deleteStep', 'rename-story': 'renameStory', 'delete-story': 'deleteStory' };
     if (forms[action]) storyForm(forms[action], story, step);
-    if (action === 'step-copy') await copy(step.text, 'Story prompt copied');
+    if (action === 'step-copy' && step) await copy(step.text, 'Story prompt copied');
     if (action === 'step-up' && index > 0) await moveStoryStep(stepId, story.steps[index - 1].id);
     if (action === 'step-down' && index < story.steps.length - 1) await moveStoryStep(stepId, story.steps[index + 2]?.id ?? null);
     return;
@@ -1577,6 +1613,11 @@ async function activate(target) {
 function handleAction(event) {
   const target = event.target.closest('[data-action]');
   if (target) activate(target).catch(error => notify(error.message, true));
+  if (event.target.closest('#library-toggle, #library-more, #collection-toggle, #mode-switch, #prompt-mode, #sidebar-toggle, [data-story-select]') ||
+      ['navigate', 'open-prompt', 'select-document', 'show-tree', 'show-selected', 'tab',
+        'expand-all', 'collapse-all', 'jump-step', 'back', 'cancel-editor'].includes(target?.dataset.action)) {
+    checkShared();
+  }
 }
 
 for (const dialog of [formDialog, historyDialog]) {
@@ -1869,7 +1910,7 @@ function offerRecovery() {
           return;
         }
         if (storyMode) $('#prompt-mode').click();
-        startEdit(true);
+        startEdit(true, false, view, true);
         draft.fields.title = v.stepTitle || 'Recovered story prompt';
         draft.fields.prompt = v.text;
         notify('The original story was removed. Recovered the text as a new prompt.');
@@ -1898,7 +1939,15 @@ function offerRecovery() {
   });
 }
 
-function storyForm(action, story, step, recovered) {
+async function storyForm(action, story, step, recovered) {
+  if (!recovered && library.shared && !action.startsWith('delete')) {
+    if (!await readyForAction()) return;
+    const currentStory = story && itemById(library.stories, story.id);
+    const currentStep = step && currentStory && itemById(currentStory.steps, step.id);
+    if ((story && !currentStory) || (step && !currentStep)) return notify('The story or scene was removed.', true);
+    story = currentStory;
+    step = currentStep;
+  }
   const titles = { createStory: 'New story', renameStory: 'Rename story', deleteStory: 'Delete story', addStep: 'Add prompt', editStep: 'Edit prompt', deleteStep: 'Delete story prompt' };
   const deleting = action.startsWith('delete');
   const editingText = ['addStep','editStep'].includes(action);
@@ -2117,7 +2166,7 @@ function manageSharing() {
   if (!library && !shared) return;
   openForm({
     title: 'Shared library',
-    content: shared ? `<p>This device saves directly to the shared JSON file. Other connected devices see your changes.</p>
+    content: shared ? `<p>The app checks the shared file when you return, browse the library or start editing. Each save checks again before writing. There are no background checks while you’re idle.</p>
       <p>Disconnect to reopen your previous local library. Both files stay in place. Changes are not copied between them.</p>` :
       `<p>Use one live file on this computer or a trusted network drive. Your local library stays here.</p>
       <div class="import-choices" role="group" aria-label="Shared file">
@@ -2319,19 +2368,26 @@ function promptCommands(prompt, fromList) {
   const inDetail = action => () => {
     if (open()) return activate($(`[data-action="${action}"]`, detail));
   };
-  const commands = fromList ? [['Open prompt', open]] : [];
+  const commands = fromList ? [['Open prompt', () => { if (open()) checkShared(); }]] : [];
   if (prompt.trashedAt) return [...commands, ['Restore prompt', inDetail('restore-prompt')]];
-  const content = current(prompt, field);
-  if (content) commands.push([`Copy ${field}`, () => copy(content, `${fieldLabel(field)} copied`)]);
-  if (fromList && current(prompt, 'template')) commands.push(['Copy template', () => copy(current(prompt, 'template'), 'Template copied')]);
+  const copyField = async name => {
+    if (library.shared && !paused() && !await readyForAction()) return;
+    const latest = itemById(library.prompts, id);
+    if (latest && !latest.trashedAt) await copy(current(latest, name), `${fieldLabel(name)} copied`);
+  };
+  if (current(prompt, field)) commands.push([`Copy ${field}`, () => copyField(field)]);
+  if (fromList && current(prompt, 'template')) commands.push(['Copy template', () => copyField('template')]);
   commands.push(
     ['Edit prompt', inDetail('edit-prompt')],
     ['Duplicate prompt', inDetail('duplicate')],
-    ['Move to folder…', () => {
+    ['Move to folder…', async () => {
       if (draft?.id === id && !open()) return;
+      if (library.shared && !await readyForAction()) return;
+      const latest = itemById(library.prompts, id);
+      if (!latest || latest.trashedAt) return;
       openForm({
         title: 'Move prompt to folder',
-        content: `<label class="field">Folder${selectField('folderId', folderOptions(prompt.folderId))}</label>`,
+        content: `<label class="field">Folder${selectField('folderId', folderOptions(latest.folderId))}</label>`,
         submit: 'Move prompt',
         onSubmit: async data => {
           const folderId = data.get('folderId') || null;
@@ -2422,9 +2478,9 @@ window.addEventListener('beforeunload', event => {
     event.returnValue = true;
   }
 });
-let poll = 0;
+// Preserve local multi-window updates. Shared files are interaction-driven.
 setInterval(() => {
-  if ((library?.shared || unavailableId || ++poll % 6 === 0) &&
+  if (library && !library.shared && !unavailableId &&
       (!document.hidden || !collection.ownerDocument.hidden)) refresh();
-}, 2000);
+}, 12_000);
 refresh();
